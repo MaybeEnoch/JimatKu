@@ -9,6 +9,15 @@ const channelTitle: Record<string, string> = {
   tax: "Tax relief",
 };
 
+/** Tax rows are shared relief groups (e.g. medical+dental under one cap);
+ * company/insurance rows are single categories. */
+export function balanceRowLabel(row: BalanceRow): string {
+  if (row.group && row.categories && row.categories.length > 0) {
+    return row.categories.join(" + ");
+  }
+  return row.category ?? row.group ?? "";
+}
+
 export default function BalanceBar({ row, channel }: { row: BalanceRow; channel: string }) {
   const theme = channelTheme[channel as keyof typeof channelTheme];
   const pct = row.limit > 0 ? Math.min(100, Math.round((row.used / row.limit) * 100)) : 0;
@@ -16,7 +25,7 @@ export default function BalanceBar({ row, channel }: { row: BalanceRow; channel:
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
         <span className="text-sm font-semibold capitalize text-ink">
-          {row.category}
+          {balanceRowLabel(row)}
           {row.lhdn_section && (
             <span className="ml-1.5 text-[11px] font-medium text-ink-faint">
               {row.lhdn_section}
@@ -59,7 +68,11 @@ export function BalanceSection({ channel, rows }: { channel: string; rows: Balan
       </div>
       <div className="mt-4 space-y-4">
         {rows.map((row) => (
-          <BalanceBar key={`${row.channel}-${row.category}`} row={row} channel={channel} />
+          <BalanceBar
+            key={`${row.channel}-${row.group ?? row.category}`}
+            row={row}
+            channel={channel}
+          />
         ))}
       </div>
     </section>

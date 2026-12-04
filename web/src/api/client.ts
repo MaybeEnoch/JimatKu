@@ -7,6 +7,8 @@ export type CheckStatus =
   | "not_eligible"
   | "limit_reached";
 
+export type ClaimStatus = "pending" | "submitted" | "paid" | "rejected";
+
 export interface Profile {
   name: string;
   employer: string;
@@ -21,10 +23,12 @@ export interface Receipt {
   date: string;
   category: string;
   patient: string;
-  image_path: string | null;
+  image_id: string | null;
   confidence: number | null;
   created_at: string;
-  claims?: { channel: Channel; status: string; amount: number }[];
+  claims?: { channel: Channel; status: ClaimStatus; amount: number }[];
+  check?: SavedCheck | null;
+  needs_review?: boolean;
 }
 
 export interface ChannelResult {
@@ -36,23 +40,33 @@ export interface ChannelResult {
   deadline?: string;
 }
 
-export interface CheckResponse {
-  receipt_id: string;
+export interface SavedCheck {
   out_of_pocket: number;
+  out_of_pocket_is_estimate: boolean;
   results: ChannelResult[];
+}
+
+export interface CheckResponse extends SavedCheck {
+  receipt_id: string;
 }
 
 export interface BalanceRow {
   channel: Channel;
-  category: string;
+  /** Company/insurance rows have a category; tax rows use a shared relief group. */
+  category?: string;
+  group?: string;
+  categories?: string[];
   lhdn_section?: string;
   limit: number;
   used: number;
   remaining: number;
   deadline?: string;
+  period?: number;
 }
 
 export interface Balances {
+  period: number;
+  as_of: string;
   company: BalanceRow[];
   insurance: BalanceRow[];
   tax: BalanceRow[];
@@ -69,11 +83,13 @@ export interface Claim {
   id: string;
   receipt_id: string;
   channel: Channel;
-  status: "pending" | "submitted" | "paid" | "rejected";
+  status: ClaimStatus;
   amount: number;
   merchant: string | null;
   category: string | null;
   receipt_date: string | null;
+  /** Present only in history mode: false for rejected/superseded rows. */
+  is_active?: boolean;
 }
 
 async function json<T>(res: Response): Promise<T> {
@@ -111,10 +127,10 @@ export const api = {
   deleteReceipt: (id: string) =>
     fetch(`/api/receipts/${id}`, { method: "DELETE" }).then((r) => json<{ deleted: true }>(r)),
 
-  claims: (opts?: { all?: boolean }) =>
-    fetch(`/api/claims${opts?.all ? "?all=1" : ""}`).then((r) => json<Claim[]>(r)),
+  claims: (history = false) =>
+    fetch(`/api/claims${history ? "?history=1" : ""}`).then((r) => json<Claim[]>(r)),
 
-  patchClaim: (id: string, status: Claim["status"]) =>
+  patchClaim: (id: string, status: ClaimStatus) =>
     fetch(`/api/claims/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },

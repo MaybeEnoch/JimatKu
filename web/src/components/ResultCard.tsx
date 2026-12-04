@@ -80,9 +80,16 @@ export default function ResultCard({ check }: { check: CheckResponse }) {
               <>
                 <p className="text-2xl font-extrabold tracking-tight">
                   {rm(check.out_of_pocket)} out of pocket
+                  {check.out_of_pocket_is_estimate && (
+                    <span className="ml-2 align-middle text-xs font-semibold text-white/70">
+                      (est.)
+                    </span>
+                  )}
                 </p>
                 <p className="text-sm text-white/80">
                   {rm(totalClaimable)} claimable across your channels.
+                  {check.out_of_pocket_is_estimate &&
+                    " Final amount once pending claims are paid."}
                 </p>
               </>
             )}
