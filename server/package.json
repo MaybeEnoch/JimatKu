@@ -7,7 +7,8 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "seed:reset": "tsx src/scripts/reset.ts"
+    "seed:reset": "tsx src/scripts/reset.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "better-sqlite3": "^12.2.0",
@@ -20,6 +21,7 @@
     "@types/multer": "^1.4.12",
     "@types/node": "^24.0.0",
     "tsx": "^4.20.0",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "vitest": "^5.1.2"
   }
 }

@@ -1,24 +1,36 @@
 import { Router } from "express";
 import multer from "multer";
 import path from "node:path";
-import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { db } from "../db/index.js";
 import { DEFAULT_USER_ID } from "../db/seed.js";
-import { checkCompany, checkInsurance, checkTax } from "../rules/index.js";
+import { runCheck, invalidatePendingClaims, hasCommittedClaims } from "../services/check.js";
 import { MockReceiptParser } from "../parsers/mockParser.js";
 import { LlmReceiptParser } from "../parsers/llmParser.js";
-import type { ReceiptParser } from "../parsers/index.js";
+import type { ParserInput, ReceiptParser } from "../parsers/index.js";
 import type { ReceiptRow } from "../types.js";
+import { rmToSen, senToRm, isValidIsoDate, isValidCategory, nonEmptyString, jsonError } from "../util.js";
 
 export const receiptsRouter = Router();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const uploadDir = path.resolve(__dirname, "../../data/uploads");
+const uploadDir = process.env.JIMATKU_UPLOAD_DIR
+  ? path.resolve(process.env.JIMATKU_UPLOAD_DIR)
+  : path.resolve(__dirname, "../../data/uploads");
 mkdirSync(uploadDir, { recursive: true });
 
-const upload = multer({ dest: uploadDir });
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+const upload = multer({
+  dest: uploadDir,
+  limits: { fileSize: MAX_UPLOAD_BYTES },
+  fileFilter: (_req, file, cb) => {
+    if (/^image\//.test(file.mimetype)) cb(null, true);
+    else cb(new Error("only image files are accepted"));
+  },
+});
 
 const parser: ReceiptParser = process.env.RECEIPT_AI_API_KEY
   ? new LlmReceiptParser(process.env)
@@ -27,11 +39,11 @@ const parser: ReceiptParser = process.env.RECEIPT_AI_API_KEY
 const receiptToApi = (r: ReceiptRow) => ({
   id: `r_${String(r.id).padStart(3, "0")}`,
   merchant: r.merchant,
-  amount: r.amount,
+  amount: senToRm(r.amount_sen),
   date: r.receipt_date,
   category: r.category,
   patient: r.patient,
-  image_path: r.image_path,
+  image_id: r.image_path ? path.basename(r.image_path) : null,
   confidence: r.confidence,
   created_at: r.created_at,
 });
@@ -44,62 +56,105 @@ const getReceipt = (idParam: string): ReceiptRow | undefined => {
     | undefined;
 };
 
-/** Usage per category from claims that are pending, submitted or paid. */
-function priorUsage(userId: number) {
-  const company: Record<string, number> = {};
-  const insurance: Record<string, number> = {};
-  const tax: Record<string, number> = {};
-  const rows = db
-    .prepare(
-      `SELECT c.channel, r.category, c.amount FROM claims c
-       JOIN receipts r ON r.id = c.receipt_id
-       WHERE r.user_id = ? AND c.status IN ('pending','submitted','paid')`
-    )
-    .all(userId) as { channel: string; category: string; amount: number }[];
-  for (const row of rows) {
-    const target = row.channel === "company" ? company : row.channel === "insurance" ? insurance : tax;
-    target[row.category] = (target[row.category] ?? 0) + row.amount;
-  }
-  return { company, insurance, tax };
+const familyMembers = (): string[] => {
+  const profile = db
+    .prepare("SELECT family_members FROM users WHERE id = ?")
+    .get(DEFAULT_USER_ID) as { family_members: string };
+  return JSON.parse(profile.family_members) as string[];
+};
+
+function savedCheck(receiptId: number) {
+  const row = db
+    .prepare("SELECT out_of_pocket_sen, results_json FROM receipt_checks WHERE receipt_id = ?")
+    .get(receiptId) as { out_of_pocket_sen: number; results_json: string } | undefined;
+  if (!row) return undefined;
+  const parsed = JSON.parse(row.results_json) as {
+    out_of_pocket_is_estimate: boolean;
+    results: { channel: string; status: string; amount_sen: number; remaining_sen: number | null; reason: string; deadline?: string }[];
+  };
+  return {
+    out_of_pocket: senToRm(row.out_of_pocket_sen),
+    out_of_pocket_is_estimate: parsed.out_of_pocket_is_estimate,
+    results: parsed.results.map((r) => ({
+      channel: r.channel,
+      status: r.status,
+      amount: senToRm(r.amount_sen),
+      remaining: r.remaining_sen === null ? null : senToRm(r.remaining_sen),
+      reason: r.reason,
+      deadline: r.deadline,
+    })),
+  };
 }
 
 // 5 ⭐ POST /api/receipts — upload and parse a receipt
-receiptsRouter.post("/", upload.single("image"), async (req, res) => {
-  const patient = typeof req.body.patient === "string" && req.body.patient.trim() ? req.body.patient.trim() : "";
-  if (!req.file) {
-    res.status(400).json({ error: "image file is required" });
-    return;
-  }
-  if (!patient) {
-    res.status(400).json({ error: "patient (who the treatment was for) is required" });
-    return;
-  }
+receiptsRouter.post("/", (req, res) => {
+  upload.single("image")(req, res, async (err) => {
+    if (err) {
+      jsonError(res, err.message, 400);
+      return;
+    }
+    const file = req.file;
+    try {
+      const patient = nonEmptyString(req.body?.patient, 100);
+      if (!patient) {
+        if (file) rmSync(file.path, { force: true });
+        jsonError(res, "patient (who the treatment was for) is required", 400);
+        return;
+      }
 
-  let parsed;
-  try {
-    parsed = await parser.parse(req.file.originalname);
-  } catch (err) {
-    res.status(502).json({ error: `receipt parsing failed: ${(err as Error).message}` });
-    return;
-  }
+      // Patient must be a known profile member (single seeded user v1).
+      if (!familyMembers().includes(patient)) {
+        if (file) rmSync(file.path, { force: true });
+        jsonError(res, `patient "${patient}" is not a profile member`, 400);
+        return;
+      }
 
-  const info = db
-    .prepare(
-      "INSERT INTO receipts (user_id, merchant, amount, receipt_date, category, patient, image_path, confidence) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-    )
-    .run(
-      DEFAULT_USER_ID,
-      parsed.merchant,
-      parsed.amount,
-      parsed.date,
-      parsed.category,
-      patient,
-      req.file.path,
-      parsed.confidence
-    );
+      if (!file) {
+        jsonError(res, "image file is required", 400);
+        return;
+      }
 
-  const receipt = getReceipt(String(info.lastInsertRowid))!;
-  res.status(201).json(receiptToApi(receipt));
+      let parsed;
+      try {
+        const imageBytes = await readFile(file.path);
+        const input: ParserInput = {
+          imageBytes,
+          originalFilename: file.originalname,
+          mimetype: file.mimetype,
+        };
+        parsed = await parser.parse(input);
+      } catch (e) {
+        rmSync(file.path, { force: true });
+        jsonError(res, `receipt could not be read: ${(e as Error).message}`, 422);
+        return;
+      }
+
+      const info = db
+        .prepare(
+          "INSERT INTO receipts (user_id, merchant, amount_sen, receipt_date, category, patient, image_path, image_mimetype, confidence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        )
+        .run(
+          DEFAULT_USER_ID,
+          parsed.merchant,
+          rmToSen(parsed.amount),
+          parsed.date,
+          parsed.category,
+          patient,
+          file.path,
+          file.mimetype,
+          parsed.confidence
+        );
+
+      const receipt = getReceipt(String(info.lastInsertRowid))!;
+      // A fresh receipt is not auto-checked: the client reviews the extraction first.
+      res.status(201).json({ ...receiptToApi(receipt), needs_review: parsed.confidence < 0.9 });
+    } catch (e) {
+      // Full-operation catch: DB/conversion failures must clean the file and
+      // return JSON (Express 4 does not handle rejected async callbacks).
+      if (file) rmSync(file.path, { force: true });
+      jsonError(res, `upload failed: ${(e as Error).message}`, 500);
+    }
+  });
 });
 
 // 6 ⭐ GET /api/receipts — history
@@ -110,50 +165,98 @@ receiptsRouter.get("/", (_req, res) => {
   res.json(rows.map(receiptToApi));
 });
 
-// 7 ⭐ GET /api/receipts/:id — one receipt with its check results
+// 7 ⭐ GET /api/receipts/:id — one receipt with saved results
 receiptsRouter.get("/:id", (req, res) => {
   const receipt = getReceipt(req.params.id);
   if (!receipt) {
-    res.status(404).json({ error: "receipt not found" });
+    jsonError(res, "receipt not found", 404);
     return;
   }
   const claims = db
-    .prepare("SELECT channel, status, amount FROM claims WHERE receipt_id = ?")
-    .all(receipt.id) as { channel: string; status: string; amount: number }[];
-  res.json({ ...receiptToApi(receipt), claims });
+    .prepare("SELECT channel, status, amount_sen FROM claims WHERE receipt_id = ? AND is_active = 1")
+    .all(receipt.id)
+    .map((c) => {
+      const row = c as { channel: string; status: string; amount_sen: number };
+      return { channel: row.channel, status: row.status, amount: senToRm(row.amount_sen) };
+    });
+  res.json({ ...receiptToApi(receipt), claims, check: savedCheck(receipt.id) ?? null });
 });
 
-// 8 ⭐ PATCH /api/receipts/:id — fix misread details
+// 8 ⭐ PATCH /api/receipts/:id — correct misread details
 receiptsRouter.patch("/:id", (req, res) => {
   const receipt = getReceipt(req.params.id);
   if (!receipt) {
-    res.status(404).json({ error: "receipt not found" });
-    return;
-  }
-  const { merchant, amount, category, patient, date } = req.body ?? {};
-  if (amount !== undefined && (!Number.isFinite(Number(amount)) || Number(amount) < 0)) {
-    res.status(400).json({ error: "amount must be a non-negative number" });
-    return;
-  }
-  if (category !== undefined && !["dental", "medical", "optical", "wellness"].includes(category)) {
-    res.status(400).json({ error: "category must be dental|medical|optical|wellness" });
-    return;
-  }
-  if (date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(String(date))) {
-    res.status(400).json({ error: "date must be YYYY-MM-DD" });
+    jsonError(res, "receipt not found", 404);
     return;
   }
 
-  db.prepare(
-    "UPDATE receipts SET merchant = ?, amount = ?, category = ?, patient = ?, receipt_date = ?, confidence = 1 WHERE id = ?"
-  ).run(
-    typeof merchant === "string" ? merchant : receipt.merchant,
-    amount !== undefined ? Math.round(Number(amount)) : receipt.amount,
-    typeof category === "string" ? category : receipt.category,
-    typeof patient === "string" ? patient : receipt.patient,
-    date !== undefined ? String(date) : receipt.receipt_date,
-    receipt.id
-  );
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const { merchant, amount, category, patient, date } = body;
+
+  let amountSen: number;
+  try {
+    amountSen = amount === undefined ? receipt.amount_sen : rmToSen(amount);
+  } catch (e) {
+    jsonError(res, (e as Error).message, 400);
+    return;
+  }
+  if (merchant !== undefined && !nonEmptyString(merchant, 200)) {
+    jsonError(res, "merchant must be a non-empty string", 400);
+    return;
+  }
+  if (category !== undefined && !isValidCategory(category)) {
+    jsonError(res, "category must be dental|medical|optical|wellness", 400);
+    return;
+  }
+  if (patient !== undefined && !nonEmptyString(patient, 100)) {
+    jsonError(res, "patient must be a non-empty string", 400);
+    return;
+  }
+  // Patient is eligibility-sensitive: same membership rule as upload.
+  if (patient !== undefined && !familyMembers().includes(nonEmptyString(patient, 100)!)) {
+    jsonError(res, `patient "${patient}" is not a profile member`, 400);
+    return;
+  }
+  if (date !== undefined && !isValidIsoDate(date)) {
+    jsonError(res, "date must be a valid YYYY-MM-DD calendar date", 400);
+    return;
+  }
+
+  // Financial or eligibility-sensitive edits are blocked once claims are
+  // submitted/paid: committed history stays truthful.
+  const financialEdit =
+    amount !== undefined || category !== undefined || date !== undefined || patient !== undefined;
+  if (financialEdit && hasCommittedClaims(receipt.id)) {
+    jsonError(
+      res,
+      "receipt has submitted or paid claims; amount/category/date/patient cannot be edited",
+      409
+    );
+    return;
+  }
+
+  // Confidence tracks only the fields actually confirmed by a human edit.
+  const editedFields = [merchant, amount, category, patient, date].filter((f) => f !== undefined).length;
+  const newConfidence = editedFields > 0 ? 1 : receipt.confidence;
+
+  const tx = db.transaction(() => {
+    db.prepare(
+      "UPDATE receipts SET merchant = ?, amount_sen = ?, category = ?, patient = ?, receipt_date = ?, confidence = ? WHERE id = ?"
+    ).run(
+      typeof merchant === "string" ? merchant.trim() : receipt.merchant,
+      amountSen,
+      typeof category === "string" ? category : receipt.category,
+      typeof patient === "string" ? patient : receipt.patient,
+      date !== undefined ? date : receipt.receipt_date,
+      newConfidence,
+      receipt.id
+    );
+    // Corrected values invalidate pending reservations AND the saved result
+    // card (history must not present stale results as current).
+    if (financialEdit) invalidatePendingClaims(receipt.id);
+  });
+  tx();
+
   res.json(receiptToApi(getReceipt(req.params.id)!));
 });
 
@@ -161,10 +264,18 @@ receiptsRouter.patch("/:id", (req, res) => {
 receiptsRouter.delete("/:id", (req, res) => {
   const receipt = getReceipt(req.params.id);
   if (!receipt) {
-    res.status(404).json({ error: "receipt not found" });
+    jsonError(res, "receipt not found", 404);
     return;
   }
-  db.prepare("DELETE FROM receipts WHERE id = ?").run(receipt.id);
+  if (hasCommittedClaims(receipt.id)) {
+    jsonError(res, "receipt has submitted or paid claims and cannot be deleted", 409);
+    return;
+  }
+  const remove = db.transaction(() => {
+    db.prepare("DELETE FROM receipts WHERE id = ?").run(receipt.id);
+  });
+  remove();
+  if (receipt.image_path) rmSync(receipt.image_path, { force: true });
   res.json({ deleted: true });
 });
 
@@ -172,58 +283,24 @@ receiptsRouter.delete("/:id", (req, res) => {
 receiptsRouter.post("/:id/check", (req, res) => {
   const receipt = getReceipt(req.params.id);
   if (!receipt) {
-    res.status(404).json({ error: "receipt not found" });
+    jsonError(res, "receipt not found", 404);
     return;
   }
-
-  const user = db
-    .prepare("SELECT employer, insurance_plan FROM users WHERE id = ?")
-    .get(DEFAULT_USER_ID) as { employer: string; insurance_plan: string };
-
-  const benefits = db
-    .prepare("SELECT category, annual_limit, reset_month, deadline FROM benefits WHERE employer = ?")
-    .all(user.employer) as { category: string; annual_limit: number; reset_month: number; deadline: string }[];
-  const insuranceRules = db
-    .prepare("SELECT category, covered, annual_limit, exclusion_notes FROM insurance WHERE plan = ?")
-    .all(user.insurance_plan) as {
-    category: string;
-    covered: number;
-    annual_limit: number;
-    exclusion_notes: string;
-  }[];
-  const reliefRules = db
-    .prepare("SELECT category, lhdn_section, relief_limit, eligibility_notes FROM relief_rules")
-    .all() as { category: string; lhdn_section: string; relief_limit: number; eligibility_notes: string }[];
-
-  // Exclude this receipt's own claims so re-running a check is idempotent
-  const usage = priorUsage(DEFAULT_USER_ID);
-  db.prepare("SELECT channel, amount FROM claims WHERE receipt_id = ?").all(receipt.id).forEach((row) => {
-    const c = row as { channel: string; amount: number };
-    const map = c.channel === "company" ? usage.company : c.channel === "insurance" ? usage.insurance : usage.tax;
-    map[receipt.category] = Math.max(0, (map[receipt.category] ?? 0) - c.amount);
-  });
-
-  const companyResult = checkCompany(receipt, benefits, usage.company);
-  const insuranceResult = checkInsurance(receipt, insuranceRules, usage.insurance);
-  const taxResult = checkTax(receipt, reliefRules, usage.tax);
-
-  // Record claims for every channel that could return money to the user
-  db.prepare("DELETE FROM claims WHERE receipt_id = ? AND status = 'pending'").run(receipt.id);
-  const insertClaim = db.prepare(
-    "INSERT INTO claims (receipt_id, channel, status, amount) VALUES (?, ?, 'pending', ?)"
-  );
-  for (const result of [companyResult, insuranceResult, taxResult]) {
-    if (result.amount > 0) insertClaim.run(receipt.id, result.channel, result.amount);
+  try {
+    const result = runCheck(receipt);
+    res.json({
+      receipt_id: result.receipt_id,
+      out_of_pocket: senToRm(result.out_of_pocket_sen),
+      out_of_pocket_is_estimate: result.out_of_pocket_is_estimate,
+      results: result.results.map((r) => ({
+        ...r,
+        amount: senToRm(r.amount_sen),
+        remaining: r.remaining_sen === null ? null : senToRm(r.remaining_sen),
+        amount_sen: undefined,
+        remaining_sen: undefined,
+      })),
+    });
+  } catch (e) {
+    jsonError(res, (e as Error).message, 409);
   }
-
-  const outOfPocket = Math.max(
-    0,
-    receipt.amount - companyResult.amount - insuranceResult.amount
-  );
-
-  res.json({
-    receipt_id: `r_${String(receipt.id).padStart(3, "0")}`,
-    out_of_pocket: outOfPocket,
-    results: [companyResult, insuranceResult, taxResult],
-  });
 });

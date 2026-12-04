@@ -1,9 +1,10 @@
 import type { ParsedReceipt } from "../types.js";
-import type { ReceiptParser } from "./index.js";
+import { validateParsed, type ParserInput, type ReceiptParser } from "./index.js";
 
 /**
  * Fixtures keyed by demo image filename (e.g. "dental-receipt.png").
- * Any non-matching filename falls back to the generic dental demo receipt.
+ * Unknown filenames throw so untrusted input never becomes fabricated
+ * financial data — the caller surfaces the error for manual review.
  */
 const fixtures: Record<string, ParsedReceipt> = {
   "dental-receipt.png": {
@@ -30,13 +31,14 @@ const fixtures: Record<string, ParsedReceipt> = {
 };
 
 export class MockReceiptParser implements ReceiptParser {
-  async parse(originalFilename: string): Promise<ParsedReceipt> {
-    const key = originalFilename.toLowerCase().replace(/\s+/g, "-");
+  async parse(input: ParserInput): Promise<ParsedReceipt> {
+    const key = input.originalFilename.toLowerCase().replace(/\s+/g, "-");
     const hit = fixtures[key];
-    if (hit) return { ...hit };
-
-    // Fallback so uploads never hard-fail in the demo
-    console.warn(`MockReceiptParser: no fixture for "${originalFilename}", using dental default`);
-    return { ...fixtures["dental-receipt.png"], confidence: 0.4 };
+    if (!hit) {
+      throw new Error(
+        `no fixture for "${input.originalFilename}" — mock parser only recognizes demo images; configure RECEIPT_AI_* for real parsing`
+      );
+    }
+    return validateParsed(hit);
   }
 }

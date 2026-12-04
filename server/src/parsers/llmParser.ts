@@ -1,22 +1,25 @@
 import type { ParsedReceipt } from "../types.js";
-import type { ReceiptParser } from "./index.js";
+import { validateParsed, type ParserInput, type ReceiptParser } from "./index.js";
 
 /**
- * Calls a vision-capable LLM to extract receipt fields.
+ * Calls a vision-capable LLM with the actual image bytes (base64 data URL).
  * Configured via env vars:
  *   RECEIPT_AI_API_KEY  — required to enable this parser
- *   RECEIPT_AI_URL      — endpoint (default: ILMU-compatible /chat/completions)
+ *   RECEIPT_AI_URL      — chat-completions compatible endpoint
  *   RECEIPT_AI_MODEL    — model name
+ * The exact provider request format still needs verification against real docs.
  */
 export class LlmReceiptParser implements ReceiptParser {
   private readonly url: string;
   private readonly model: string;
   private readonly apiKey: string;
+  private readonly timeoutMs: number;
 
   constructor(env: NodeJS.ProcessEnv) {
     this.apiKey = env.RECEIPT_AI_API_KEY ?? "";
     this.url = env.RECEIPT_AI_URL ?? "";
     this.model = env.RECEIPT_AI_MODEL ?? "";
+    this.timeoutMs = Number(env.RECEIPT_AI_TIMEOUT_MS ?? 30000);
     if (!this.apiKey || !this.url || !this.model) {
       throw new Error(
         "LlmReceiptParser requires RECEIPT_AI_API_KEY, RECEIPT_AI_URL and RECEIPT_AI_MODEL"
@@ -24,54 +27,54 @@ export class LlmReceiptParser implements ReceiptParser {
     }
   }
 
-  async parse(originalFilename: string): Promise<ParsedReceipt> {
+  async parse(input: ParserInput): Promise<ParsedReceipt> {
     const systemPrompt = `You extract structured data from Malaysian medical/dental receipts.
-Return ONLY a JSON object with keys: merchant (string), amount (number, whole Ringgit),
-date (YYYY-MM-DD), category (one of: dental, medical, optical, wellness),
-confidence (0-1). No markdown, no explanation.`;
+Return ONLY a JSON object with keys: merchant (string), amount (number, Ringgit,
+may include cents), date (YYYY-MM-DD), category (one of: dental, medical, optical,
+wellness), confidence (0-1, your certainty in the extraction). If a field is
+unreadable, set confidence below 0.5. No markdown, no explanation.`;
 
-    const res = await fetch(this.url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${this.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: this.model,
-        messages: [
-          { role: "system", content: systemPrompt },
-          {
-            role: "user",
-            content: `Parse the receipt in this upload: "${originalFilename}".`,
-          },
-        ],
-        response_format: { type: "json_object" },
-      }),
-    });
+    const dataUrl = `data:${input.mimetype || "image/png"};base64,${input.imageBytes.toString("base64")}`;
 
-    if (!res.ok) {
-      throw new Error(`Receipt AI request failed: ${res.status} ${await res.text()}`);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    try {
+      const res = await fetch(this.url, {
+        method: "POST",
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${this.apiKey}`,
+        },
+        body: JSON.stringify({
+          model: this.model,
+          messages: [
+            { role: "system", content: systemPrompt },
+            {
+              role: "user",
+              content: [
+                { type: "text", text: "Parse the receipt in this image." },
+                { type: "image_url", image_url: { url: dataUrl } },
+              ],
+            },
+          ],
+          response_format: { type: "json_object" },
+        }),
+      });
+
+      if (!res.ok) {
+        throw new Error(`receipt AI request failed: ${res.status} ${await res.text()}`);
+      }
+
+      const body = (await res.json()) as { choices: { message: { content: string } }[] };
+      return validateParsed(JSON.parse(body.choices[0].message.content));
+    } catch (e) {
+      if ((e as Error).name === "AbortError") {
+        throw new Error(`receipt AI request timed out after ${this.timeoutMs}ms`);
+      }
+      throw e;
+    } finally {
+      clearTimeout(timer);
     }
-
-    const body = (await res.json()) as { choices: { message: { content: string } }[] };
-    return this.validate(JSON.parse(body.choices[0].message.content));
-  }
-
-  private validate(raw: unknown): ParsedReceipt {
-    const o = (raw ?? {}) as Record<string, unknown>;
-    const amount = Number(o.amount);
-    const confidence = Number(o.confidence);
-    const category = String(o.category ?? "");
-    if (!o.merchant || !Number.isFinite(amount) || amount < 0 || !/^\d{4}-\d{2}-\d{2}$/.test(String(o.date))) {
-      throw new Error("Receipt AI returned incomplete data");
-    }
-    const validCategories = ["dental", "medical", "optical", "wellness"];
-    return {
-      merchant: String(o.merchant),
-      amount: Math.round(amount),
-      date: String(o.date),
-      category: validCategories.includes(category) ? category : "medical",
-      confidence: Number.isFinite(confidence) ? Math.min(1, Math.max(0, confidence)) : 0.5,
-    };
   }
 }
