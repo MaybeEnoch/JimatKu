@@ -4,7 +4,7 @@ import path from "node:path";
 import multer from "multer";
 import { db } from "../db/index.js";
 import { env } from "../config/env.js";
-import { badRequest, unprocessable } from "./errors.js";
+import { AppError, unprocessable } from "./errors.js";
 
 export const upload = multer({
   storage: multer.memoryStorage(),
@@ -25,7 +25,7 @@ const MAGIC: { mime: string; test: (b: Buffer) => boolean }[] = [
 /** Detect the real MIME from magic bytes; throws 415 for anything unrecognised. */
 export function sniffMime(buffer: Buffer): string {
   const hit = MAGIC.find((m) => m.test(buffer));
-  if (!hit) throw badRequest("unsupported_file_type", "file is not a supported image or PDF");
+  if (!hit) throw new AppError(415, "unsupported_file_type", "file is not a supported image or PDF");
   if (hit.mime === "application/pdf") assertPdfNotEncrypted(buffer);
   return hit.mime;
 }

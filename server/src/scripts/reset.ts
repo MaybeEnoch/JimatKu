@@ -32,7 +32,7 @@ export function resetDatabase(): void {
   seedIfEmptyDb(db);
 }
 
-function clearUploads(): void {
+export function clearUploads(): void {
   if (existsSync(env.JIMATKU_UPLOAD_DIR)) {
     for (const name of readdirSync(env.JIMATKU_UPLOAD_DIR)) {
       rmSync(path.join(env.JIMATKU_UPLOAD_DIR, name), { force: true, recursive: true });
