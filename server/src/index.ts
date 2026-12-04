@@ -2,9 +2,10 @@ import { openDatabase } from "./db/index.js";
 import { seedIfEmptyDb } from "./db/seed.js";
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
+import { failInterruptedJobs } from "./ai/extractPolicy.js";
 
-openDatabase();
 seedIfEmptyDb(openDatabase());
+failInterruptedJobs();
 
 const port = env.PORT;
 createApp().listen(port, () => {

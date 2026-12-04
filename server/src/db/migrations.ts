@@ -214,11 +214,21 @@ const migration2 = (db: Database.Database): void => {
   `);
 };
 
+const migration3 = (db: Database.Database): void => {
+  // Extraction jobs report a 0-100 progress value that the policy pages poll.
+  db.exec(`ALTER TABLE extraction_jobs ADD COLUMN progress INTEGER NOT NULL DEFAULT 0`);
+};
+
 const migrations: Migration[] = [
   {
     version: 2,
     name: "v2 schema: integer sen, policy versions, claims state machine",
     up: migration2,
+  },
+  {
+    version: 3,
+    name: "extraction job progress",
+    up: migration3,
   },
 ];
 
