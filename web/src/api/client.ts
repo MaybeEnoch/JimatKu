@@ -101,7 +101,7 @@ export const api = {
   checkReceipt: (id: string) =>
     fetch(`/api/receipts/${id}/check`, { method: "POST" }).then((r) => json<CheckResponse>(r)),
 
-  patchReceipt: (id: string, patch: Partial<Pick<Receipt, "amount" | "category" | "patient" | "date">>) =>
+  patchReceipt: (id: string, patch: Partial<Pick<Receipt, "merchant" | "amount" | "category" | "patient" | "date">>) =>
     fetch(`/api/receipts/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -111,7 +111,8 @@ export const api = {
   deleteReceipt: (id: string) =>
     fetch(`/api/receipts/${id}`, { method: "DELETE" }).then((r) => json<{ deleted: true }>(r)),
 
-  claims: () => fetch("/api/claims").then((r) => json<Claim[]>(r)),
+  claims: (opts?: { all?: boolean }) =>
+    fetch(`/api/claims${opts?.all ? "?all=1" : ""}`).then((r) => json<Claim[]>(r)),
 
   patchClaim: (id: string, status: Claim["status"]) =>
     fetch(`/api/claims/${id}`, {
