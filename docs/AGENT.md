@@ -71,10 +71,10 @@ Result shape per channel (from the proposal):
 ## Demo runbook (60 seconds)
 
 1. `server/ npm run dev`, `web/ npm run dev`, open `http://localhost:5173`.
-2. (Optional) `npm run seed:reset` in `server/` for a clean state.
-3. Upload the demo receipt image from `web/public/demo/`, tag it for "Aina".
-4. Show the result card: company claimable, insurance not covered, tax eligible.
-5. Show the dashboard: balance bars dropped, reminder banner shows the year-end deadline.
+2. (Optional) stop the server, delete `server/data/`, restart — seed data reloads for a clean state.
+3. On the Snap tab click **Use demo receipt (RM180 dental)** (or upload `web/public/demo/dental-receipt.png`), tag it for "Aina Rahman".
+4. Click **Check my benefits** and show the result card: company claimable, insurance not covered, tax eligible, out-of-pocket RM0.
+5. Switch to the Dashboard tab: balance bars dropped, pending claims listed, reminder banners show the year-end deadline.
 
 ## Known non-goals in v1
 

@@ -44,7 +44,6 @@ export default function App() {
 
   const onChecked = () => {
     refresh();
-    setTab("dashboard");
   };
 
   if (data.error) {
