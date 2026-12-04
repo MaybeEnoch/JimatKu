@@ -1,17 +1,49 @@
-import { rmSync } from "node:fs";
-import { DB_PATH, initSchema, db } from "../db/index.js";
-import { seedIfEmpty } from "../db/seed.js";
+import { existsSync, readdirSync, rmSync } from "node:fs";
+import path from "node:path";
+import { env } from "../config/env.js";
+import { openDatabase, closeDatabase, db } from "../db/index.js";
+import { seedIfEmptyDb } from "../db/seed.js";
 
-// Wipe receipts/claims and re-seed the profile + rule tables from scratch.
-db.close();
-rmSync(DB_PATH, { force: true });
-for (const suffix of ["-wal", "-shm"]) {
-  rmSync(`${DB_PATH}${suffix}`, { force: true });
+const TABLES = [
+  "tax_relief_records",
+  "claims",
+  "check_results",
+  "receipt_line_items",
+  "receipts",
+  "receipt_batches",
+  "extraction_jobs",
+  "policy_versions",
+  "policy_documents",
+  "files",
+  "family_members",
+  "users",
+];
+
+export function resetDatabase(): void {
+  openDatabase();
+  const wipe = db.transaction(() => {
+    db.prepare("PRAGMA foreign_keys = OFF").run();
+    for (const table of TABLES) {
+      db.prepare(`DELETE FROM ${table}`).run();
+    }
+    db.prepare("PRAGMA foreign_keys = ON").run();
+  });
+  wipe();
+  seedIfEmptyDb(db);
 }
 
-// Re-open (import side effects created the first handle; this is the fresh one)
-const { db: freshDb } = await import("../db/index.js");
-void freshDb;
-initSchema();
-seedIfEmpty();
-console.log(`Database reset: ${DB_PATH}`);
+function clearUploads(): void {
+  if (existsSync(env.JIMATKU_UPLOAD_DIR)) {
+    for (const name of readdirSync(env.JIMATKU_UPLOAD_DIR)) {
+      rmSync(path.join(env.JIMATKU_UPLOAD_DIR, name), { force: true, recursive: true });
+    }
+  }
+}
+
+// Run directly: `npm run reset`
+if (import.meta.url === `file://${process.argv[1].replace(/\\/g, "/")}` || process.argv[1]?.endsWith("reset.ts")) {
+  resetDatabase();
+  clearUploads();
+  closeDatabase();
+  console.log("Database reset and re-seeded; uploads cleared.");
+}
