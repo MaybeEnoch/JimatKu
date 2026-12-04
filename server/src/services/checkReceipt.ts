@@ -1,0 +1,278 @@
+import { db } from "../db/index.js";
+import { DEFAULT_USER_ID } from "../db/seed.js";
+import { today } from "../lib/dates.js";
+import { AppError } from "../lib/errors.js";
+import { getReliefTable, marginalTaxRatePercent } from "../config/reliefs.js";
+import type { CompanyPolicy, InsurancePolicy } from "../config/policyTypes.js";
+import {
+  companyPeriodKey,
+  emptyUsage,
+  insurancePeriod,
+  runCheck,
+  type CheckResult,
+  type EngineInput,
+  type LockedClaim,
+  type LockedRelief,
+  type UsageSnapshot,
+} from "../engine/index.js";
+import { getActiveVersion } from "./policyStore.js";
+import {
+  getLineItems,
+  getMember,
+  getReceiptRow,
+  reviewIssues,
+  type LineItemRow,
+  type ReceiptRow,
+} from "./receipts.js";
+
+interface UserRow {
+  employment_type: string;
+  employment_start_date: string | null;
+  est_annual_chargeable_income_sen: number;
+}
+
+/** Usage by other receipts in the periods this receipt falls in. */
+export function buildUsage(
+  receiptId: number,
+  memberId: number,
+  date: string,
+  company: CompanyPolicy | null,
+  insurance: InsurancePolicy | null
+): UsageSnapshot {
+  const u = emptyUsage();
+  const uid = DEFAULT_USER_ID;
+  const ACTIVE = "('pending','submitted','paid')";
+
+  if (company) {
+    const period = companyPeriodKey(company);
+    const rows = db
+      .prepare(
+        `SELECT pool_key, month_key, benefit_id, member_id, amount_sen FROM claims
+          WHERE user_id = ? AND channel = 'company' AND period_key = ? AND status IN ${ACTIVE} AND receipt_id <> ?`
+      )
+      .all(uid, period, receiptId) as { pool_key: string; month_key: string | null; benefit_id: string | null; member_id: number | null; amount_sen: number }[];
+    for (const r of rows) {
+      u.company[r.pool_key] = (u.company[r.pool_key] ?? 0) + r.amount_sen;
+      if (r.month_key) {
+        const k = `${r.pool_key}|${r.month_key}`;
+        u.companyMonth[k] = (u.companyMonth[k] ?? 0) + r.amount_sen;
+      }
+      if (r.benefit_id && r.member_id != null) {
+        const list = (u.companyMembers[r.benefit_id] ??= []);
+        if (!list.includes(r.member_id)) list.push(r.member_id);
+      }
+    }
+    // Frequency rules: earlier receipts for this member, this benefit, with an item of the rule's types,
+    // inside the look-back window (the rule's number of benefit years, ending with this one).
+    for (const b of company.benefits) {
+      (b.frequency ?? []).forEach((f, i) => {
+        const since = `${Number(company.benefitYear.start.slice(0, 4)) - (f.periodYears - 1)}${company.benefitYear.start.slice(4)}`;
+        const placeholders = f.expenseTypes.map(() => "?").join(",");
+        const n = db
+          .prepare(
+            `SELECT COUNT(DISTINCT c.receipt_id) AS n FROM claims c JOIN receipts r ON r.id = c.receipt_id
+              WHERE c.user_id = ? AND c.channel = 'company' AND c.benefit_id = ? AND c.member_id = ? AND c.status IN ${ACTIVE}
+                AND c.receipt_id <> ? AND r.receipt_date >= ?
+                AND EXISTS (SELECT 1 FROM receipt_line_items li WHERE li.receipt_id = r.id AND li.expense_type IN (${placeholders}))`
+          )
+          .get(uid, b.id, memberId, receiptId, since, ...f.expenseTypes) as { n: number };
+        u.frequency[`${b.id}#${i}`] = n.n;
+      });
+    }
+  }
+
+  if (insurance) {
+    const period = insurancePeriod(insurance, date).key;
+    const rows = db
+      .prepare(
+        `SELECT pool_key, benefit_id, member_id, amount_sen, insured_share_sen FROM claims
+          WHERE user_id = ? AND channel = 'insurance' AND period_key = ? AND status IN ${ACTIVE} AND receipt_id <> ?`
+      )
+      .all(uid, period, receiptId) as { pool_key: string; benefit_id: string | null; member_id: number | null; amount_sen: number; insured_share_sen: number }[];
+    for (const r of rows) {
+      u.insurance[r.pool_key] = (u.insurance[r.pool_key] ?? 0) + r.amount_sen;
+      if (r.member_id === memberId) {
+        u.insuranceOverallUsed += r.amount_sen;
+        if (r.benefit_id === "hospitalisation") u.coInsuranceUsed += r.insured_share_sen;
+      }
+    }
+  }
+
+  const ya = Number(date.slice(0, 4));
+  const reliefRows = db
+    .prepare(`SELECT pool_code, item_code, amount_sen FROM tax_relief_records WHERE user_id = ? AND ya = ? AND status <> 'cancelled' AND receipt_id <> ?`)
+    .all(uid, ya, receiptId) as { pool_code: string; item_code: string; amount_sen: number }[];
+  for (const r of reliefRows) {
+    u.relief[r.pool_code] = (u.relief[r.pool_code] ?? 0) + r.amount_sen;
+    const k = `${r.pool_code}:${r.item_code}`;
+    u.relief[k] = (u.relief[k] ?? 0) + r.amount_sen;
+  }
+  return u;
+}
+
+export function buildEngineInput(r: ReceiptRow, items: LineItemRow[]): EngineInput {
+  const member = getMember(r.patient_member_id);
+  if (!member || !r.receipt_date) throw new AppError(422, "receipt_incomplete", "the receipt needs a patient and a date");
+  const companyV = getActiveVersion("company");
+  const insuranceV = getActiveVersion("insurance");
+  const company = (companyV?.config as CompanyPolicy | undefined) ?? null;
+  const insurance = (insuranceV?.config as InsurancePolicy | undefined) ?? null;
+  const user = db
+    .prepare("SELECT employment_type, employment_start_date, est_annual_chargeable_income_sen FROM users WHERE id = ?")
+    .get(DEFAULT_USER_ID) as UserRow;
+  const ya = Number(r.receipt_date.slice(0, 4));
+  const table = getReliefTable(ya);
+  const rateTable = table ?? getReliefTable(2026);
+  const locked = db
+    .prepare("SELECT channel, benefit_id, amount_sen, insured_share_sen, status, submitted_at, pool_key FROM claims WHERE receipt_id = ? AND status IN ('submitted','paid')")
+    .all(r.id) as { channel: "company" | "insurance"; benefit_id: string | null; amount_sen: number; insured_share_sen: number; status: "submitted" | "paid"; submitted_at: string | null; pool_key: string }[];
+  const lockedReliefs = db
+    .prepare("SELECT pool_code, item_code, amount_sen, status FROM tax_relief_records WHERE receipt_id = ? AND status IN ('kept','filed')")
+    .all(r.id) as { pool_code: string; item_code: string; amount_sen: number; status: "kept" | "filed" }[];
+
+  return {
+    receipt: {
+      id: r.id,
+      documentType: (r.document_type as EngineInput["receipt"]["documentType"]) ?? null,
+      date: r.receipt_date,
+      dischargeDate: r.discharge_date,
+      diagnosis: r.diagnosis,
+      totalSen: r.total_sen,
+      preApprovalConfirmed: r.pre_approval_confirmed === 1,
+      lineItems: items.map((li) => ({
+        id: li.id,
+        description: li.description,
+        quantity: li.quantity,
+        unitPriceSen: li.unit_price_sen,
+        amountSen: li.amount_sen,
+        expenseType: li.expense_type,
+        flags: JSON.parse(li.flags_json),
+      })),
+    },
+    member: {
+      id: member.id,
+      name: member.name,
+      aliases: JSON.parse(member.aliases),
+      relationship: member.relationship,
+      dob: member.dob,
+      isStudying: member.is_studying === 1,
+    },
+    company: companyV && company ? { versionId: companyV.id, config: company } : null,
+    insurance: insuranceV && insurance ? { versionId: insuranceV.id, config: insurance } : null,
+    reliefTable: table,
+    profile: {
+      employmentType: user.employment_type,
+      employmentStartDate: user.employment_start_date,
+      marginalTaxRatePercent: rateTable ? marginalTaxRatePercent(rateTable, user.est_annual_chargeable_income_sen) : 0,
+    },
+    today: today(),
+    usage: buildUsage(r.id, member.id, r.receipt_date, company, insurance),
+    lockedClaims: locked.map<LockedClaim>((c) => ({
+      channel: c.channel,
+      benefitId: c.benefit_id,
+      amountSen: c.amount_sen,
+      insuredShareSen: c.insured_share_sen,
+      status: c.status,
+      submittedAt: c.submitted_at,
+      poolKey: c.pool_key,
+    })),
+    lockedReliefs: lockedReliefs.map<LockedRelief>((l) => ({ poolCode: l.pool_code, itemCode: l.item_code, amountSen: l.amount_sen, status: l.status })),
+  };
+}
+
+/**
+ * Run the engine for a receipt and save the result, claims and relief records in one
+ * immediate transaction. Re-running on unchanged data keeps claim ids and amounts.
+ */
+export function checkReceipt(receiptId: number): CheckResult {
+  const tx = db.transaction((): CheckResult => {
+    const r = getReceiptRow(receiptId);
+    if (!r) throw new AppError(404, "not_found", "receipt not found");
+    if (r.status !== "ready" && r.status !== "checked") {
+      const items = getLineItems(receiptId);
+      const company = getActiveVersion("company")?.config as CompanyPolicy | undefined;
+      throw new AppError(422, "receipt_incomplete", "review the receipt before checking it", reviewIssues(r, items, company ?? null));
+    }
+    const items = getLineItems(receiptId);
+    const input = buildEngineInput(r, items);
+    const { result, claims, reliefs } = runCheck(input);
+
+    const version =
+      (db.prepare("SELECT COALESCE(MAX(version), 0) AS v FROM check_results WHERE receipt_id = ?").get(receiptId) as { v: number }).v + 1;
+    const full: CheckResult = { receiptId, checkVersion: version, checkedAt: new Date().toISOString(), ...result };
+    const checkId = Number(
+      db
+        .prepare(
+          `INSERT INTO check_results (receipt_id, version, company_policy_version_id, insurance_policy_version_id, relief_ya, result_json, out_of_pocket_sen)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(receiptId, version, result.policyVersions.company, result.policyVersions.insurance, result.reliefYa, JSON.stringify(full), result.outOfPocketSen)
+        .lastInsertRowid
+    );
+    db.prepare("UPDATE receipts SET current_check_id = ?, status = 'checked', confirmed_at = COALESCE(confirmed_at, datetime('now')), updated_at = datetime('now') WHERE id = ?").run(
+      checkId,
+      receiptId
+    );
+
+    // Claims: update pending in place, insert new ones, cancel pending ones no longer produced.
+    const pending = db
+      .prepare("SELECT id, channel, benefit_id FROM claims WHERE receipt_id = ? AND status = 'pending'")
+      .all(receiptId) as { id: number; channel: string; benefit_id: string | null }[];
+    const kept = new Set<number>();
+    for (const c of claims) {
+      const existing = pending.find((p) => p.channel === c.channel && p.benefit_id === c.benefitId);
+      if (existing) {
+        kept.add(existing.id);
+        db.prepare(
+          `UPDATE claims SET amount_sen = ?, deadline = ?, check_id = ?, policy_version_id = ?, period_key = ?, pool_key = ?,
+                  month_key = ?, insured_share_sen = ?, member_id = ?, updated_at = datetime('now') WHERE id = ?`
+        ).run(c.amountSen, c.deadline, checkId, c.policyVersionId, c.periodKey, c.poolKey, c.monthKey, c.insuredShareSen, input.member.id, existing.id);
+      } else {
+        db.prepare(
+          `INSERT INTO claims (user_id, receipt_id, check_id, channel, benefit_id, policy_version_id, period_key, pool_key, member_id,
+                               amount_sen, status, deadline, insured_share_sen, month_key)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`
+        ).run(DEFAULT_USER_ID, receiptId, checkId, c.channel, c.benefitId, c.policyVersionId, c.periodKey, c.poolKey, input.member.id, c.amountSen, c.deadline, c.insuredShareSen, c.monthKey);
+      }
+    }
+    for (const p of pending) {
+      if (!kept.has(p.id)) db.prepare("UPDATE claims SET status = 'cancelled', updated_at = datetime('now') WHERE id = ?").run(p.id);
+    }
+
+    // Relief records: same pattern with planned records.
+    const planned = db
+      .prepare("SELECT id, item_code FROM tax_relief_records WHERE receipt_id = ? AND status = 'planned'")
+      .all(receiptId) as { id: number; item_code: string }[];
+    const keptRelief = new Set<number>();
+    for (const rr of reliefs) {
+      const existing = planned.find((p) => p.item_code === rr.itemCode);
+      if (existing) {
+        keptRelief.add(existing.id);
+        db.prepare("UPDATE tax_relief_records SET amount_sen = ?, pool_code = ?, ya = ?, check_id = ?, member_id = ?, updated_at = datetime('now') WHERE id = ?").run(
+          rr.amountSen,
+          rr.poolCode,
+          rr.ya,
+          checkId,
+          input.member.id,
+          existing.id
+        );
+      } else {
+        db.prepare(
+          `INSERT INTO tax_relief_records (user_id, receipt_id, check_id, ya, pool_code, item_code, member_id, amount_sen, status)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'planned')`
+        ).run(DEFAULT_USER_ID, receiptId, checkId, rr.ya, rr.poolCode, rr.itemCode, input.member.id, rr.amountSen);
+      }
+    }
+    for (const p of planned) {
+      if (!keptRelief.has(p.id)) db.prepare("UPDATE tax_relief_records SET status = 'cancelled', updated_at = datetime('now') WHERE id = ?").run(p.id);
+    }
+    return full;
+  });
+  return tx.immediate();
+}
+
+export function currentCheck(r: ReceiptRow): CheckResult | null {
+  if (!r.current_check_id) return null;
+  const row = db.prepare("SELECT result_json FROM check_results WHERE id = ?").get(r.current_check_id) as { result_json: string } | undefined;
+  return row ? (JSON.parse(row.result_json) as CheckResult) : null;
+}

@@ -5,6 +5,7 @@ import { DEFAULT_USER_ID } from "../db/seed.js";
 import { today, diffDays } from "../lib/dates.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
 import { badRequest, conflict, notFound } from "../lib/errors.js";
+import { checkReceipt } from "../services/checkReceipt.js";
 
 export const claimsRouter = Router();
 
@@ -160,12 +161,22 @@ claimsRouter.patch(
       } else if (body.status === "cancelled") {
         db.prepare("UPDATE claims SET status = 'cancelled', updated_at = ? WHERE id = ?").run(now, id);
       } else if (body.status === "pending") {
-        // rejected -> pending (re-open). Pool room is re-checked by the rule engine in Part 3;
-        // until then re-opening is allowed with the previously computed amount.
+        // rejected -> pending (re-open); the receipt is re-checked below so the amount fits the pool room left.
+        const active = db
+          .prepare(
+            `SELECT id FROM claims WHERE receipt_id = ? AND channel = ? AND COALESCE(benefit_id,'') = COALESCE(?,'')
+               AND status IN ('pending','submitted','paid') AND id <> ?`
+          )
+          .get(claim.receipt_id, claim.channel, claim.benefit_id, id) as { id: number } | undefined;
+        if (active) throw conflict("claim_exists", `claim ${active.id} already covers this benefit for the receipt`);
         db.prepare("UPDATE claims SET status = 'pending', rejected_reason = NULL, updated_at = ? WHERE id = ?").run(now, id);
       }
     });
     tx();
+    if (body.status === "pending") {
+      const receipt = db.prepare("SELECT status FROM receipts WHERE id = ?").get(claim.receipt_id) as { status: string } | undefined;
+      if (receipt?.status === "checked") checkReceipt(claim.receipt_id);
+    }
 
     const updated = db.prepare("SELECT * FROM claims WHERE id = ?").get(id) as ClaimRow;
     const receipt = db
