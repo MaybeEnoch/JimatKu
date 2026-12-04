@@ -7,59 +7,71 @@ export type CheckStatus =
   | "not_eligible"
   | "limit_reached";
 
-export interface CompanyBenefit {
-  id: number;
+export type ClaimStatus = "pending" | "submitted" | "paid" | "rejected";
+
+export interface CompanyBenefitRule {
   category: string;
-  annual_limit: number;
+  annual_limit_sen: number;
   reset_month: number;
+  period: number;
   deadline: string;
 }
 
-export interface InsuranceRule {
-  id: number;
+export interface InsurancePlanRule {
   category: string;
   covered: 0 | 1;
-  annual_limit: number;
+  annual_limit_sen: number;
   exclusion_notes: string;
 }
 
-export interface ReliefRule {
-  id: number;
+export interface ReliefRuleData {
   category: string;
   lhdn_section: string;
-  limit: number;
+  limit_group: string;
+  relief_limit_sen: number;
   eligibility_notes: string;
+  period: number;
 }
 
-export interface ReceiptRow {
-  id: number;
-  user_id: number;
-  merchant: string;
-  amount: number;
-  receipt_date: string;
+export interface ReceiptLike {
   category: string;
-  patient: string;
-  image_path: string | null;
-  confidence: number | null;
-  created_at: string;
+  amount_sen: number;
+  date: string;
+}
+
+export interface ChannelResult {
+  channel: Channel;
+  status: CheckStatus;
+  amount_sen: number;
+  remaining_sen: number | null;
+  reason: string;
+  deadline?: string;
 }
 
 export interface ClaimRow {
   id: number;
   receipt_id: number;
   channel: Channel;
-  status: "pending" | "submitted" | "paid" | "rejected";
-  amount: number;
+  status: ClaimStatus;
+  amount_sen: number;
+  category: string;
+  period: number;
   created_at: string;
+  updated_at: string;
 }
 
-export interface ChannelResult {
-  channel: Channel;
-  status: CheckStatus;
-  amount: number;
-  remaining: number | null;
-  reason: string;
-  deadline?: string;
+export interface ReceiptRow {
+  id: number;
+  user_id: number;
+  merchant: string;
+  amount_sen: number;
+  receipt_date: string;
+  category: string;
+  patient: string;
+  image_path: string | null;
+  image_mimetype: string | null;
+  confidence: number | null;
+  created_at: string;
 }
 
 export interface ParsedReceipt {
@@ -70,8 +82,12 @@ export interface ParsedReceipt {
   confidence: number;
 }
 
-export interface CheckResponse {
-  receipt_id: string;
-  out_of_pocket: number;
-  results: ChannelResult[];
-}
+export const CATEGORIES = ["dental", "medical", "optical", "wellness"] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+export const CLAIM_TRANSITIONS: Record<ClaimStatus, ClaimStatus[]> = {
+  pending: ["submitted", "rejected"],
+  submitted: ["paid", "rejected"],
+  rejected: ["pending"],
+  paid: [],
+};

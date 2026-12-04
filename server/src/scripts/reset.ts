@@ -1,17 +1,44 @@
 import { rmSync } from "node:fs";
-import { DB_PATH, initSchema, db } from "../db/index.js";
-import { seedIfEmpty } from "../db/seed.js";
+import { pathToFileURL } from "node:url";
+import path from "node:path";
 
-// Wipe receipts/claims and re-seed the profile + rule tables from scratch.
-db.close();
-rmSync(DB_PATH, { force: true });
-for (const suffix of ["-wal", "-shm"]) {
-  rmSync(`${DB_PATH}${suffix}`, { force: true });
-}
+/**
+ * Reset to a clean demo state: initializes/validates the schema first (works
+ * on a fresh directory and upgrades/archives a v1 database), then wipes all
+ * rows and re-seeds. The API server must be stopped first — this script
+ * opens the same database file. Uploaded receipt images are also removed.
+ *
+ * The db module is re-imported in a child process boundary sense via a
+ * query-string bust so a reset can be invoked repeatedly in tests; in the
+ * CLI it runs once.
+ */
+const dbModuleUrl = pathToFileURL(path.resolve("src/db/index.js")).href;
+const { DB_PATH, db, initSchema } = (await import(`${dbModuleUrl}?reset=${Date.now()}`)) as typeof import("../db/index.js");
+const { seedIfEmpty } = (await import(`${pathToFileURL(path.resolve("src/db/seed.js")).href}?reset=${Date.now()}`)) as typeof import("../db/seed.js");
 
-// Re-open (import side effects created the first handle; this is the fresh one)
-const { db: freshDb } = await import("../db/index.js");
-void freshDb;
+// Schema first: safe on fresh dirs and archives old v1 schemas.
 initSchema();
-seedIfEmpty();
-console.log(`Database reset: ${DB_PATH}`);
+
+const reset = db.transaction(() => {
+  db.exec(`
+    DELETE FROM claims;
+    DELETE FROM receipt_checks;
+    DELETE FROM receipts;
+    DELETE FROM relief_rules;
+    DELETE FROM insurance;
+    DELETE FROM benefits;
+    DELETE FROM users;
+    DELETE FROM sqlite_sequence WHERE name IN ('users','benefits','insurance','relief_rules','receipts','claims');
+  `);
+});
+
+try {
+  reset();
+  seedIfEmpty();
+  // Remove uploaded receipt images: they belong to the wiped receipts.
+  const uploads = path.join(path.dirname(DB_PATH), "uploads");
+  rmSync(uploads, { recursive: true, force: true });
+  console.log(`Database reset and re-seeded: ${DB_PATH}`);
+} finally {
+  db.close();
+}

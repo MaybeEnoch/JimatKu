@@ -1,83 +1,90 @@
 import { Router } from "express";
 import { db } from "../db/index.js";
 import { DEFAULT_USER_ID } from "../db/seed.js";
+import { senToRm, usageByChannel } from "../util.js";
+import { periodForDate } from "../rules/index.js";
 
 export const remindersRouter = Router();
 
-interface PendingClaim {
-  channel: string;
-  amount: number;
-  category: string | null;
-  merchant: string | null;
-}
-
-const COMPANY_DEADLINE = "2026-12-31";
-const TAX_DEADLINE = "2026-12-31";
-
-// 14 ⭐ GET /api/reminders — upcoming resets and deadlines
+// 14 ⭐ GET /api/reminders — deadlines derived from period rule data.
+// Benefits with zero usage also produce "use it or lose it" reminders.
 remindersRouter.get("/", (_req, res) => {
+  const today = new Date().toISOString().slice(0, 10);
+  const period = periodForDate(today);
+
   const pending = db
     .prepare(
-      `SELECT c.channel, c.amount, r.category, r.merchant FROM claims c
+      `SELECT c.channel, c.amount_sen, c.category, c.period, r.merchant, r.receipt_date FROM claims c
        LEFT JOIN receipts r ON r.id = c.receipt_id
-       WHERE c.status = 'pending'`
+       WHERE c.is_active = 1 AND c.status = 'pending' AND c.period = ? AND r.user_id = ?`
     )
-    .all() as PendingClaim[];
+    .all(period, DEFAULT_USER_ID) as {
+    channel: string;
+    amount_sen: number;
+    category: string | null;
+    period: number;
+    merchant: string | null;
+    receipt_date: string | null;
+  }[];
 
-  const reminders: {
-    type: string;
-    title: string;
-    detail: string;
-    date: string;
-  }[] = [];
+  const user = db
+    .prepare("SELECT employer FROM users WHERE id = ?")
+    .get(DEFAULT_USER_ID) as { employer: string };
+
+  const usage = usageByChannel(DEFAULT_USER_ID, period);
+  const benefits = db
+    .prepare(
+      "SELECT category, annual_limit_sen, deadline FROM benefits WHERE employer = ? AND period = ?"
+    )
+    .all(user.employer, period) as {
+    category: string;
+    annual_limit_sen: number;
+    deadline: string;
+  }[];
+
+  const reminders: { type: string; title: string; detail: string; date: string }[] = [];
 
   const companyPending = pending.filter((c) => c.channel === "company");
   if (companyPending.length > 0) {
-    const total = companyPending.reduce((s, c) => s + c.amount, 0);
+    const totalSen = companyPending.reduce((s, c) => s + c.amount_sen, 0);
+    const earliest = companyPending
+      .map((c) => benefits.find((b) => b.category === c.category)?.deadline)
+      .filter((d): d is string => Boolean(d))
+      .sort()[0] ?? `${period}-12-31`;
     reminders.push({
       type: "deadline",
       title: "Submit company claims before benefits reset",
-      detail: `${companyPending.length} pending company claim(s), RM${total} total — submit to HR before the deadline or lose it.`,
-      date: COMPANY_DEADLINE,
+      detail: `${companyPending.length} pending company claim(s), RM${senToRm(totalSen)} total — submit to HR before the deadline or lose it.`,
+      date: earliest,
     });
   }
 
   const taxPending = pending.filter((c) => c.channel === "tax");
   if (taxPending.length > 0) {
-    const total = taxPending.reduce((s, c) => s + c.amount, 0);
+    const totalSen = taxPending.reduce((s, c) => s + c.amount_sen, 0);
     reminders.push({
       type: "deadline",
-      title: "File tax relief receipts before year-end",
-      detail: `RM${total} in eligible receipts — keep them for your LHDN e-Filing (claim by ${TAX_DEADLINE}).`,
-      date: TAX_DEADLINE,
+      title: "Keep tax-relief receipts for LHDN e-Filing",
+      detail: `RM${senToRm(totalSen)} in relief-eligible receipts — retain them for e-Filing in the ${period + 1} season. Filing deadline must be confirmed with LHDN.`,
+      date: `${period}-12-31`,
     });
   }
 
-  // Benefits that reset each year — warn when the window is closing
-  const user = db
-    .prepare("SELECT employer FROM users WHERE id = ?")
-    .get(DEFAULT_USER_ID) as { employer: string };
-  const benefits = db
-    .prepare("SELECT category, annual_limit, deadline FROM benefits WHERE employer = ?")
-    .all(user.employer) as { category: string; annual_limit: number; deadline: string }[];
-  const usage = db
-    .prepare(
-      `SELECT r.category, SUM(c.amount) AS used FROM claims c
-       JOIN receipts r ON r.id = c.receipt_id
-       WHERE c.channel = 'company' AND c.status IN ('pending','submitted','paid')
-       GROUP BY r.category`
-    )
-    .all() as { category: string; used: number }[];
-
+  // Unused-benefit reminders cover both partially used and untouched
+  // allowances: every category with room left before its deadline.
   for (const b of benefits) {
-    const used = usage.find((u) => u.category === b.category)?.used ?? 0;
-    if (used === 0) continue;
-    const remaining = b.annual_limit - used;
-    if (remaining <= 0) continue;
+    const usedSen = usage.company[b.category] ?? 0;
+    const remainingSen = b.annual_limit_sen - usedSen;
+    if (remainingSen <= 0 || b.deadline <= today) continue;
+    const unused = usedSen === 0;
     reminders.push({
       type: "reset",
-      title: `Unused ${b.category} benefit: RM${remaining} left`,
-      detail: `Your ${b.category} benefit (RM${b.annual_limit}/yr) still has RM${remaining} unclaimed — use it before it resets.`,
+      title: unused
+        ? `Unused ${b.category} benefit: RM${senToRm(remainingSen)} available`
+        : `Unused ${b.category} benefit: RM${senToRm(remainingSen)} left`,
+      detail: unused
+        ? `Your ${b.category} benefit (RM${senToRm(b.annual_limit_sen)}/yr) is completely unused — use it before it resets.`
+        : `Your ${b.category} benefit (RM${senToRm(b.annual_limit_sen)}/yr) still has RM${senToRm(remainingSen)} unclaimed — use it before it resets.`,
       date: b.deadline,
     });
   }

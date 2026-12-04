@@ -1,5 +1,7 @@
 import type { CheckResponse, ChannelResult } from "../api/client";
 
+export type { ChannelResult };
+
 const channelLabel: Record<string, string> = {
   company: "Company benefits",
   insurance: "Insurance",
@@ -38,13 +40,20 @@ function ChannelCard({ result }: { result: ChannelResult }) {
   );
 }
 
-export default function ResultCard({ check }: { check: CheckResponse }) {
+export default function ResultCard({
+  check,
+}: {
+  check: CheckResponse | { out_of_pocket: number; out_of_pocket_is_estimate: boolean; results: ChannelResult[] };
+}) {
   return (
     <div>
       <div className="flex items-baseline justify-between mb-3">
         <h2 className="text-lg font-semibold text-slate-900">What you can claim</h2>
         <span className="text-sm text-slate-500">
           Out of pocket: <span className="font-semibold text-slate-900">RM{check.out_of_pocket}</span>
+          {check.out_of_pocket_is_estimate && (
+            <span className="ml-1 text-xs text-amber-600">(estimate — claims not yet submitted)</span>
+          )}
         </span>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -52,6 +61,9 @@ export default function ResultCard({ check }: { check: CheckResponse }) {
           <ChannelCard key={r.channel} result={r} />
         ))}
       </div>
+      <p className="mt-2 text-xs text-slate-400">
+        Tax relief shown is an eligibility estimate, not a tax refund.
+      </p>
     </div>
   );
 }
