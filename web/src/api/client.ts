@@ -52,6 +52,7 @@ export interface CheckResponse extends SavedCheck {
 
 export interface BalanceRow {
   channel: Channel;
+  /** Company/insurance rows have a category; tax rows use a shared relief group. */
   category?: string;
   group?: string;
   categories?: string[];
@@ -116,10 +117,7 @@ export const api = {
   checkReceipt: (id: string) =>
     fetch(`/api/receipts/${id}/check`, { method: "POST" }).then((r) => json<CheckResponse>(r)),
 
-  patchReceipt: (
-    id: string,
-    patch: Partial<Pick<Receipt, "amount" | "category" | "patient" | "date" | "merchant">>
-  ) =>
+  patchReceipt: (id: string, patch: Partial<Pick<Receipt, "merchant" | "amount" | "category" | "patient" | "date">>) =>
     fetch(`/api/receipts/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
