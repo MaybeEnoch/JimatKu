@@ -1,106 +1,104 @@
-import type { ChannelResult, ReceiptRow } from "../types.js";
+import type {
+  ChannelResult,
+  CompanyBenefitRule,
+  InsurancePlanRule,
+  ReceiptLike,
+  ReliefRuleData,
+} from "../types.js";
 
-export interface CompanyBenefitRule {
-  category: string;
-  annual_limit: number;
-  reset_month: number;
-  deadline: string;
+/**
+ * Period helpers: the benefit/tax year for a receipt. Seeded rules reset in
+ * January, so the period is simply the receipt's calendar year.
+ */
+export function periodForDate(date: string, resetMonth = 1): number {
+  const year = Number(date.slice(0, 4));
+  const month = Number(date.slice(5, 7));
+  // resetMonth 1 = calendar year. A mid-year reset (e.g. 7) rolls over in July.
+  return month >= resetMonth ? year : year - 1;
 }
 
-export interface InsurancePlanRule {
-  category: string;
-  covered: number;
-  annual_limit: number;
-  exclusion_notes: string;
+/**
+ * Company-first allocation policy (documented demo default, not policy fact):
+ * reimbursement channels (company, insurance) are filled in that order and the
+ * sum never exceeds the receipt amount. Tax relief estimates apply to the
+ * out-of-pocket (unreimbursed) portion of the expense.
+ */
+export function allocateReimbursement(
+  companyAmount: number,
+  insuranceAmount: number,
+  receiptAmount: number
+): { company: number; insurance: number } {
+  const company = Math.max(0, Math.min(companyAmount, receiptAmount));
+  const insurance = Math.max(0, Math.min(insuranceAmount, receiptAmount - company));
+  return { company, insurance };
 }
-
-export interface ReliefRuleData {
-  category: string;
-  lhdn_section: string;
-  relief_limit: number;
-  eligibility_notes: string;
-}
-
-export interface PriorUsage {
-  company: Record<string, number>;
-  insurance: Record<string, number>;
-  tax: Record<string, number>;
-}
-
-export const emptyUsage = (): PriorUsage => ({
-  company: {},
-  insurance: {},
-  tax: {},
-});
 
 export function checkCompany(
-  receipt: Pick<ReceiptRow, "category" | "amount">,
+  receipt: ReceiptLike,
   benefits: CompanyBenefitRule[],
-  usage: Record<string, number>
+  groupUsageSen: number
 ): ChannelResult {
   const benefit = benefits.find((b) => b.category === receipt.category);
   if (!benefit) {
     return {
       channel: "company",
       status: "not_covered",
-      amount: 0,
-      remaining: null,
+      amount_sen: 0,
+      remaining_sen: null,
       reason: `No company benefit for "${receipt.category}"`,
     };
   }
 
-  const used = usage[receipt.category] ?? 0;
-  const remaining = Math.max(0, benefit.annual_limit - used);
-  const reason = `${receipt.category} RM${benefit.annual_limit}/yr`;
+  const remaining = Math.max(0, benefit.annual_limit_sen - groupUsageSen);
+  const reason = `${receipt.category} RM${(benefit.annual_limit_sen / 100).toFixed(0)}/yr`;
 
   if (remaining <= 0) {
     return {
       channel: "company",
       status: "limit_reached",
-      amount: 0,
-      remaining: 0,
+      amount_sen: 0,
+      remaining_sen: 0,
       reason: `${reason} already fully used`,
       deadline: benefit.deadline,
     };
   }
 
-  const amount = Math.min(receipt.amount, remaining);
+  const amount = Math.min(receipt.amount_sen, remaining);
   return {
     channel: "company",
     status: "claimable",
-    amount,
-    remaining: remaining - amount,
+    amount_sen: amount,
+    remaining_sen: remaining - amount,
     reason,
     deadline: benefit.deadline,
   };
 }
 
 export function checkInsurance(
-  receipt: Pick<ReceiptRow, "category" | "amount">,
+  receipt: ReceiptLike,
   insuranceRules: InsurancePlanRule[],
-  usage: Record<string, number>
+  groupUsageSen: number
 ): ChannelResult {
   const rule = insuranceRules.find((r) => r.category === receipt.category);
   if (!rule || !rule.covered) {
     return {
       channel: "insurance",
       status: "not_covered",
-      amount: 0,
-      remaining: rule ? rule.annual_limit : null,
+      amount_sen: 0,
+      remaining_sen: rule ? rule.annual_limit_sen : null,
       reason: rule ? rule.exclusion_notes : `No insurance coverage for "${receipt.category}"`,
     };
   }
 
-  const used = usage[receipt.category] ?? 0;
-  const remaining = Math.max(0, rule.annual_limit - used);
-  const reason = `${receipt.category} covered up to RM${rule.annual_limit}/yr`;
+  const remaining = Math.max(0, rule.annual_limit_sen - groupUsageSen);
+  const reason = `${receipt.category} covered up to RM${(rule.annual_limit_sen / 100).toFixed(0)}/yr`;
 
   if (remaining <= 0) {
     return {
       channel: "insurance",
       status: "limit_reached",
-      amount: 0,
-      remaining: 0,
+      amount_sen: 0,
+      remaining_sen: 0,
       reason: `${reason} already fully used`,
     };
   }
@@ -108,49 +106,49 @@ export function checkInsurance(
   return {
     channel: "insurance",
     status: "claimable",
-    amount: Math.min(receipt.amount, remaining),
-    remaining: remaining - Math.min(receipt.amount, remaining),
+    amount_sen: Math.min(receipt.amount_sen, remaining),
+    remaining_sen: remaining - Math.min(receipt.amount_sen, remaining),
     reason,
   };
 }
 
 export function checkTax(
-  receipt: Pick<ReceiptRow, "category" | "amount">,
+  receipt: ReceiptLike,
   reliefRules: ReliefRuleData[],
-  usage: Record<string, number>
+  groupUsageSen: number,
+  eligibleAmountSen: number
 ): ChannelResult {
   const rule = reliefRules.find((r) => r.category === receipt.category);
   if (!rule) {
     return {
       channel: "tax",
       status: "not_eligible",
-      amount: 0,
-      remaining: null,
+      amount_sen: 0,
+      remaining_sen: null,
       reason: `No tax relief for "${receipt.category}"`,
     };
   }
 
-  const used = usage[receipt.category] ?? 0;
-  const remaining = Math.max(0, rule.relief_limit - used);
-  const reason = `${rule.lhdn_section}: ${rule.eligibility_notes} (limit RM${rule.relief_limit})`;
+  const remaining = Math.max(0, rule.relief_limit_sen - groupUsageSen);
+  const limitLabel = `shared ${rule.limit_group} limit RM${(rule.relief_limit_sen / 100).toFixed(0)}`;
+  const reason = `${rule.lhdn_section}: ${rule.eligibility_notes} (${limitLabel})`;
 
   if (remaining <= 0) {
     return {
       channel: "tax",
       status: "limit_reached",
-      amount: 0,
-      remaining: 0,
-      reason: `${rule.lhdn_section} limit fully used`,
+      amount_sen: 0,
+      remaining_sen: 0,
+      reason: `${rule.lhdn_section}: ${limitLabel} fully used`,
     };
   }
 
-  const amount = Math.min(receipt.amount, remaining);
+  const amount = Math.min(eligibleAmountSen, remaining);
   return {
     channel: "tax",
     status: "eligible",
-    amount,
-    remaining: remaining - amount,
+    amount_sen: amount,
+    remaining_sen: remaining - amount,
     reason,
-    deadline: "2026-12-31",
   };
 }

@@ -30,7 +30,7 @@ export default function App() {
         api.balances(),
         api.reminders(),
         api.receipts(),
-        api.claims(),
+        api.claims(true), // all statuses: submitted claims stay visible for "Mark paid"
       ]);
       setData({ profile, balances, reminders, receipts, claims, error: "" });
     } catch (e) {

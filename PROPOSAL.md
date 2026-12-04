@@ -28,9 +28,9 @@ Dropped for v1: Flutter (emulator friction in demos), Firebase/Supabase (setup o
 ## Demo scenario
 
 RM180 dental receipt (Aina, working mum):
-- Company benefits: claimable — dental allocation RM300/yr, RM180 remaining after claim.
+- Company benefits: claimable — dental allocation RM300/yr, RM120 remaining after the RM180 claim.
 - Insurance: not covered — routine dental excluded by her plan.
-- Tax relief: eligible — counts toward the medical relief limit.
+- Tax relief: eligible — estimated RM180 toward the shared medical relief limit (demo policy: eligibility on the full expense; real rules may only allow unreimbursed amounts).
 
 ## v1 scope (rough model)
 
@@ -53,4 +53,19 @@ claims       (receipt, channel[company|insurance|tax], status, amount)
 
 ## Business model
 
-Free for users; employers pay as an HR perk. Impact metric: RM claimed per user.
+Free for users; employers pay as an HR perk. Impact metric: RM reimbursed per user (tax relief reduces assessed tax; it is not money received).
+
+## Example: POST /api/receipts/:id/check response (demo fixture, consistent with the RM180 scenario)
+
+```json
+{
+  "receipt_id": "r_001",
+  "out_of_pocket": 0,
+  "out_of_pocket_is_estimate": true,
+  "results": [
+    { "channel": "company",   "status": "claimable",   "amount": 180, "remaining": 120, "reason": "dental RM300/yr", "deadline": "2026-12-31" },
+    { "channel": "insurance", "status": "not_covered", "amount": 0,   "reason": "Routine dental excluded" },
+    { "channel": "tax",       "status": "eligible",    "amount": 180, "remaining": 8820, "reason": "Section 45(3)(a): shared medical limit RM9000 (demo value)" }
+  ]
+}
+```

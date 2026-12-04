@@ -6,13 +6,17 @@ const channelTitle: Record<string, string> = {
   tax: "Tax relief",
 };
 
-export default function BalanceBar({ row }: { row: BalanceRow }) {
+export function BalanceBar({ row }: { row: BalanceRow }) {
   const pct = row.limit > 0 ? Math.min(100, Math.round((row.used / row.limit) * 100)) : 0;
+  const label =
+    row.channel === "tax" && row.categories
+      ? row.categories.join(" / ")
+      : row.category ?? row.group ?? "";
   return (
     <div>
       <div className="flex items-baseline justify-between text-sm">
         <span className="font-medium text-slate-800">
-          {row.category}
+          {label}
           {row.lhdn_section && <span className="ml-1 text-xs text-slate-400">({row.lhdn_section})</span>}
         </span>
         <span className="text-slate-500">
@@ -25,6 +29,7 @@ export default function BalanceBar({ row }: { row: BalanceRow }) {
       <div className="mt-0.5 flex justify-between text-xs text-slate-400">
         <span>RM{row.remaining} left</span>
         {row.deadline && <span>resets {row.deadline}</span>}
+        {row.channel === "tax" && row.period && <span>YA {row.period}</span>}
       </div>
     </div>
   );
@@ -45,7 +50,7 @@ export function BalanceSection({
       </h3>
       <div className="mt-3 space-y-4">
         {rows.map((row) => (
-          <BalanceBar key={`${row.channel}-${row.category}`} row={row} />
+          <BalanceBar key={`${row.channel}-${row.category ?? row.group}`} row={row} />
         ))}
       </div>
     </section>

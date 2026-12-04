@@ -2,11 +2,17 @@ import { useRef, useState } from "react";
 import { api, type CheckResponse, type Profile, type Receipt } from "../api/client";
 import ResultCard from "../components/ResultCard";
 
+const CATEGORIES = ["dental", "medical", "optical", "wellness"] as const;
+
 interface Props {
   profile: Profile;
   onChecked: () => void;
 }
 
+/**
+ * Three-step flow: pick photo → review/correct extraction → check.
+ * The review step is mandatory before any financially consequential check.
+ */
 export default function UploadPage({ profile, onChecked }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [patient, setPatient] = useState(profile.name);
@@ -15,12 +21,18 @@ export default function UploadPage({ profile, onChecked }: Props) {
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [check, setCheck] = useState<CheckResponse | null>(null);
+  const [editAmount, setEditAmount] = useState("");
+  const [editCategory, setEditCategory] = useState("");
+
+  const resetResult = () => {
+    setReceipt(null);
+    setCheck(null);
+    setError("");
+  };
 
   const onPickFile = (f: File | null) => {
     setFile(f);
-    setError("");
-    setReceipt(null);
-    setCheck(null);
+    resetResult();
   };
 
   const useDemoReceipt = async () => {
@@ -43,7 +55,41 @@ export default function UploadPage({ profile, onChecked }: Props) {
     try {
       const r = await api.uploadReceipt(file, patient);
       setReceipt(r);
-      const c = await api.checkReceipt(r.id);
+      setEditAmount(String(r.amount));
+      setEditCategory(r.category);
+      setCheck(null);
+      // Not checked yet: the user reviews the extraction first.
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const applyCorrection = async () => {
+    if (!receipt) return;
+    setBusy(true);
+    setError("");
+    try {
+      const patch: { amount?: number; category?: string } = {};
+      const amount = Number(editAmount);
+      if (Number.isFinite(amount) && amount > 0 && amount !== receipt.amount) patch.amount = amount;
+      if (editCategory !== receipt.category) patch.category = editCategory;
+      const updated = Object.keys(patch).length > 0 ? await api.patchReceipt(receipt.id, patch) : receipt;
+      setReceipt(updated);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const runCheck = async () => {
+    if (!receipt) return;
+    setBusy(true);
+    setError("");
+    try {
+      const c = await api.checkReceipt(receipt.id);
       setCheck(c);
       onChecked();
     } catch (e) {
@@ -52,6 +98,8 @@ export default function UploadPage({ profile, onChecked }: Props) {
       setBusy(false);
     }
   };
+
+  const lowConfidence = receipt !== null && (receipt.confidence ?? 0) < 0.9;
 
   return (
     <div className="space-y-6">
@@ -105,9 +153,9 @@ export default function UploadPage({ profile, onChecked }: Props) {
           <button
             onClick={submit}
             disabled={busy}
-            className="rounded-md bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+            className="rounded-md bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
           >
-            {busy ? "Reading receipt…" : "Check my benefits"}
+            {busy ? "Reading receipt…" : "Read my receipt"}
           </button>
           {error && <p className="text-sm text-rose-600">{error}</p>}
         </div>
@@ -115,17 +163,63 @@ export default function UploadPage({ profile, onChecked }: Props) {
 
       {receipt && (
         <section className="rounded-lg border border-slate-200 bg-white p-4">
-          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
-            <span className="font-semibold text-slate-900">{receipt.merchant}</span>
-            <span className="text-slate-600">RM{receipt.amount}</span>
-            <span className="text-slate-500">{receipt.date}</span>
-            <span className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600 capitalize">
-              {receipt.category}
-            </span>
-            <span className="text-xs text-slate-400">
-              for {receipt.patient}
-              {receipt.confidence !== null && ` · ${Math.round(receipt.confidence * 100)}% confident`}
-            </span>
+          <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">
+            Review what we read
+          </h3>
+          <div className="mt-3 grid gap-4 sm:grid-cols-4">
+            <div className="sm:col-span-2">
+              <p className="font-medium text-slate-900">{receipt.merchant}</p>
+              <p className="text-xs text-slate-400">
+                {receipt.date} · for {receipt.patient}
+                {receipt.confidence !== null && ` · ${Math.round(receipt.confidence * 100)}% confident`}
+              </p>
+              {lowConfidence && (
+                <p className="mt-1 text-xs text-amber-600">
+                  Low confidence — please check the details below before claiming.
+                </p>
+              )}
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600">Amount (RM)</label>
+              <input
+                value={editAmount}
+                onChange={(e) => setEditAmount(e.target.value)}
+                type="number"
+                min="1"
+                step="0.01"
+                className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600">Category</label>
+              <select
+                value={editCategory}
+                onChange={(e) => setEditCategory(e.target.value)}
+                className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm capitalize"
+              >
+                {CATEGORIES.map((c) => (
+                  <option key={c} value={c} className="capitalize">
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="mt-3 flex items-center gap-3">
+            <button
+              onClick={applyCorrection}
+              disabled={busy}
+              className="rounded-md border border-slate-300 px-4 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              Save correction
+            </button>
+            <button
+              onClick={runCheck}
+              disabled={busy}
+              className="rounded-md bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+            >
+              {busy ? "Checking…" : "Check my benefits"}
+            </button>
           </div>
         </section>
       )}

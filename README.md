@@ -27,11 +27,12 @@ Open http://localhost:5173.
 ## 60-second demo
 
 1. On the **Snap a receipt** tab, click **Use demo receipt (RM180 dental)**.
-2. Leave "Who was it for?" on Aina Rahman and click **Check my benefits**.
-3. The result card shows all three channels at once: company claimable RM180 (RM120 left), insurance not covered, tax eligible.
-4. Switch to the **Dashboard** tab: balance bars dropped for dental, pending claims listed, reminder banners show the year-end deadline.
+2. Leave "Who was it for?" on Aina Rahman and click **Read my receipt**.
+3. The review step shows what we extracted (merchant, amount, category, confidence) — correct anything misread, then click **Check my benefits**.
+4. The result card shows all three channels at once: company claimable RM180 (RM120 left), insurance not covered, tax eligible RM180 (estimate).
+5. Switch to the **Dashboard** tab: balance bars dropped for dental, the shared medical/dental tax group, pending claims with a full lifecycle (submit → pay), reminder banners, and clicking a history row reopens its saved result card.
 
-To reset to a clean demo state: stop the server, delete `server/data/`, start it again (seed data loads automatically).
+To reset to a clean demo state: stop the server, run `npm run seed:reset` in `server/`, then restart.
 
 ## Repository
 
@@ -45,13 +46,26 @@ To reset to a clean demo state: stop the server, delete `server/data/`, start it
 
 ### Receipt AI
 
-Receipts are parsed by a pluggable `ReceiptParser`. By default a mock parser (keyed to demo image filenames) is used, so the demo never depends on an external API. To use a real vision LLM, set these env vars in `server/` before starting:
+Receipts are parsed by a pluggable `ReceiptParser`. By default a mock parser (keyed to demo image filenames) is used, so the demo never depends on an external API — unknown files are rejected rather than guessed. To use a real vision LLM (sends the actual image bytes), set these env vars in `server/` before starting:
 
 ```
 RECEIPT_AI_API_KEY=...
 RECEIPT_AI_URL=...     # chat-completions compatible endpoint
 RECEIPT_AI_MODEL=...
 ```
+
+The provider request format is OpenAI-style and has not been verified against a live endpoint — test before demoing live AI.
+
+### Tests
+
+```bash
+cd server && npm test   # 21 regression tests: claim idempotency, period scoping,
+                        # shared relief groups, validation, lifecycle, saved cards
+```
+
+### Policy assumptions
+
+All benefit limits, insurance coverage, and LHDN relief values are **demo data, not verified policy**. See "DEMO POLICY ASSUMPTIONS" in [docs/AGENT.md](./docs/AGENT.md).
 
 ### Regenerate the demo receipt image
 
