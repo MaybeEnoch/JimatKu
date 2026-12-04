@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.log
+.env
+server/data/*.sqlite
+server/uploads/
+.DS_Store
+.ilmu/
