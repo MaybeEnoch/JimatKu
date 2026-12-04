@@ -6,6 +6,7 @@ import { profileRouter } from "./routes/profile.js";
 import { claimsRouter, taxReliefRouter } from "./routes/claims.js";
 import { filesRouter } from "./routes/files.js";
 import { aiRouter } from "./routes/ai.js";
+import { policiesRouter } from "./routes/policies.js";
 import { devRouter } from "./routes/dev.js";
 import { env } from "./config/env.js";
 
@@ -23,6 +24,7 @@ export function createApp(): express.Express {
   app.use("/api/tax-relief", taxReliefRouter);
   app.use("/api/files", filesRouter);
   app.use("/api/ai", aiRouter);
+  app.use("/api/policies", policiesRouter);
   if (env.NODE_ENV !== "production") {
     app.use("/api/dev", devRouter);
   }
