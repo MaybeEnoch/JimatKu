@@ -9,6 +9,9 @@ import { aiRouter } from "./routes/ai.js";
 import { policiesRouter } from "./routes/policies.js";
 import { receiptsRouter } from "./routes/receipts.js";
 import { examplesRouter } from "./routes/examples.js";
+import { balancesRouter } from "./routes/balances.js";
+import { remindersRouter } from "./routes/reminders.js";
+import { summaryRouter } from "./routes/summary.js";
 import { devRouter } from "./routes/dev.js";
 import { env } from "./config/env.js";
 
@@ -29,6 +32,9 @@ export function createApp(): express.Express {
   app.use("/api/policies", policiesRouter);
   app.use("/api/receipts", receiptsRouter);
   app.use("/api/examples", examplesRouter);
+  app.use("/api/balances", balancesRouter);
+  app.use("/api/reminders", remindersRouter);
+  app.use("/api/summary", summaryRouter);
   if (env.NODE_ENV !== "production") {
     app.use("/api/dev", devRouter);
   }
