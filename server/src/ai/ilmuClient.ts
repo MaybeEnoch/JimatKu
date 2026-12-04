@@ -153,7 +153,21 @@ async function extractContent(res: Response, req: ChatJsonRequest): Promise<stri
   return content;
 }
 
+/** ILMU reports its own error code in the JSON body ({ error: { code } }); older gateways used a header. */
+async function ilmuErrorCode(res: Response): Promise<string | null> {
+  const header = res.headers.get("x-ilmu-error-code");
+  if (header) return header;
+  try {
+    const body = (await res.json()) as { error?: { code?: unknown; type?: unknown }; code?: unknown };
+    const code = body.error?.code ?? body.error?.type ?? body.code;
+    return typeof code === "string" ? code : null;
+  } catch {
+    return null;
+  }
+}
+
 function mapStatusToCode(status: number, ilmuCode: string | null): { code: string; retryable: boolean } {
+  if (ilmuCode === "image.pdf_pages_exceeded") return { code: "pdf_too_many_pages", retryable: false };
   if (status === 429 || ilmuCode === "rate_limit.exceeded") return { code: "rate_limit_exceeded", retryable: true };
   if (status === 401) return { code: "ai_auth_failed", retryable: false };
   if (status === 402) return { code: "ai_no_balance", retryable: false };
@@ -187,8 +201,7 @@ export async function chatJson<T>(req: ChatJsonRequest, validate: (raw: unknown)
     }
 
     if (!res.ok) {
-      const ilmuCode = res.headers.get("x-ilmu-error-code");
-      const mapped = mapStatusToCode(res.status, ilmuCode);
+      const mapped = mapStatusToCode(res.status, await ilmuErrorCode(res));
       lastError = new IlmuError(res.status, mapped.code, `ILMU ${res.status}`, mapped.retryable);
       if (!mapped.retryable) throw lastError;
       const retryAfter = Number(res.headers.get("Retry-After"));
@@ -221,9 +234,15 @@ export async function chatJson<T>(req: ChatJsonRequest, validate: (raw: unknown)
         if (err instanceof IlmuError) throw err;
         if (validateAttempt === 0) {
           // one retry with a corrective instruction
-          const res2 = await callIlmu(req, "Your previous reply was not valid JSON for the schema. Return only the JSON object.");
+          let res2: Response;
+          try {
+            res2 = await callIlmu(req, "Your previous reply was not valid JSON for the schema. Return only the JSON object.");
+          } catch (netErr) {
+            const timedOut = netErr instanceof Error && netErr.name === "AbortError";
+            throw new IlmuError(503, timedOut ? "ai_timeout" : "ai_network_error", "ILMU repair request failed", true);
+          }
           if (!res2.ok) {
-            const mapped = mapStatusToCode(res2.status, res2.headers.get("x-ilmu-error-code"));
+            const mapped = mapStatusToCode(res2.status, await ilmuErrorCode(res2));
             throw new IlmuError(res2.status, mapped.code, `ILMU ${res2.status}`, mapped.retryable);
           }
           content = await extractContent(res2, req);
