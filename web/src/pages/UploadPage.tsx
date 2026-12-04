@@ -23,6 +23,16 @@ export default function UploadPage({ profile, onChecked }: Props) {
     setCheck(null);
   };
 
+  const useDemoReceipt = async () => {
+    try {
+      const res = await fetch("/demo/dental-receipt.png");
+      const blob = await res.blob();
+      onPickFile(new File([blob], "dental-receipt.png", { type: "image/png" }));
+    } catch {
+      setError("Could not load the demo receipt image.");
+    }
+  };
+
   const submit = async () => {
     if (!file) {
       setError("Pick a receipt photo first.");
@@ -64,6 +74,15 @@ export default function UploadPage({ profile, onChecked }: Props) {
                 hover:file:bg-slate-700"
             />
             {file && <p className="mt-1 text-xs text-slate-400">Selected: {file.name}</p>}
+            {!file && (
+              <button
+                type="button"
+                onClick={useDemoReceipt}
+                className="mt-2 text-xs text-emerald-700 hover:underline"
+              >
+                Use demo receipt (RM180 dental)
+              </button>
+            )}
           </div>
 
           <div>
