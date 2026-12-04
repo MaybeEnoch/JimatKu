@@ -1,0 +1,72 @@
+import express, { type NextFunction, type Request, type Response } from "express";
+import { ZodError } from "zod";
+import { MulterError } from "multer";
+import { AppError } from "./lib/errors.js";
+import { profileRouter } from "./routes/profile.js";
+import { claimsRouter, taxReliefRouter } from "./routes/claims.js";
+import { filesRouter } from "./routes/files.js";
+import { aiRouter } from "./routes/ai.js";
+import { devRouter } from "./routes/dev.js";
+import { env } from "./config/env.js";
+
+export function createApp(): express.Express {
+  const app = express();
+
+  app.use(express.json({ limit: "1mb" }));
+
+  app.get("/api/health", (_req, res) => {
+    res.json({ status: "ok" });
+  });
+
+  app.use("/api/profile", profileRouter);
+  app.use("/api/claims", claimsRouter);
+  app.use("/api/tax-relief", taxReliefRouter);
+  app.use("/api/files", filesRouter);
+  app.use("/api/ai", aiRouter);
+  if (env.NODE_ENV !== "production") {
+    app.use("/api/dev", devRouter);
+  }
+
+  // 404 for anything else under /api (registered after all routers)
+  app.use("/api", (req, res) => {
+    res.status(404).json({ error: { code: "not_found", message: `no route for ${req.method} ${req.originalUrl}` } });
+  });
+
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
+    if (err instanceof AppError) {
+      res.status(err.status).json({ error: { code: err.code, message: err.message, details: err.details } });
+      return;
+    }
+    if (err instanceof ZodError) {
+      res.status(400).json({
+        error: {
+          code: "validation_failed",
+          message: "request validation failed",
+          details: err.issues,
+        },
+      });
+      return;
+    }
+    if (err instanceof SyntaxError && (err as SyntaxError & { status?: number }).status === 400) {
+      res.status(400).json({ error: { code: "bad_request", message: "request body is not valid JSON" } });
+      return;
+    }
+    if (err instanceof MulterError) {
+      if (err.code === "LIMIT_FILE_SIZE") {
+        res.status(413).json({ error: { code: "file_too_large", message: "file exceeds the 10 MB limit" } });
+        return;
+      }
+      if (err.code === "LIMIT_FILE_COUNT") {
+        res.status(413).json({ error: { code: "too_many_files", message: "too many files in one request" } });
+        return;
+      }
+      res.status(400).json({ error: { code: "upload_error", message: err.message } });
+      return;
+    }
+    console.error("[internal_error]", err);
+    res.status(500).json({ error: { code: "internal_error", message: "internal server error" } });
+  });
+
+  return app;
+}
