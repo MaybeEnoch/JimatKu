@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { api, type Balances, type Claim, type Profile, type Receipt, type Reminder } from "./api/client";
 import UploadPage from "./pages/UploadPage";
 import DashboardPage from "./pages/DashboardPage";
-import { CameraIcon, ChartIcon, RefreshIcon } from "./components/Icons";
+import AccountPage from "./pages/AccountPage";
+import { CameraIcon, ChartIcon, RefreshIcon, UserIcon } from "./components/Icons";
 import { Button, ErrorBanner, SkeletonCard } from "./components/ui";
 
-type Tab = "snap" | "dashboard";
+type Tab = "snap" | "dashboard" | "account";
 
 interface Data {
   profile: Profile | null;
@@ -14,7 +15,6 @@ interface Data {
   receipts: Receipt[];
   claims: Claim[];
   error: string;
-  loading: boolean;
 }
 
 const initialData: Data = {
@@ -24,7 +24,6 @@ const initialData: Data = {
   receipts: [],
   claims: [],
   error: "",
-  loading: true,
 };
 
 export default function App() {
@@ -40,9 +39,9 @@ export default function App() {
         api.receipts(),
         api.claims({ all: true }),
       ]);
-      setData({ profile, balances, reminders, receipts, claims, error: "", loading: false });
+      setData({ profile, balances, reminders, receipts, claims, error: "" });
     } catch (e) {
-      setData((d) => ({ ...d, error: (e as Error).message, loading: false }));
+      setData((d) => ({ ...d, error: (e as Error).message }));
     }
   }, []);
 
@@ -54,7 +53,7 @@ export default function App() {
     <div className="min-h-screen bg-mist">
       <Header onRefresh={refresh} />
 
-      <main className="mx-auto w-full max-w-3xl px-4 pb-28 pt-5 md:pb-10">
+      <main className="mx-auto w-full max-w-3xl px-4 pb-32 pt-5 sm:px-6 md:pb-28 lg:max-w-[60vw]">
         {data.error ? (
           <div className="space-y-4">
             <ErrorBanner message={`Can't reach the JimatKu server (${data.error}).`} />
@@ -77,7 +76,7 @@ export default function App() {
             <div className="mt-5">
               {tab === "snap" ? (
                 <UploadPage profile={data.profile} onChecked={refresh} />
-              ) : (
+              ) : tab === "dashboard" ? (
                 <DashboardPage
                   balances={data.balances}
                   reminders={data.reminders}
@@ -85,6 +84,8 @@ export default function App() {
                   claims={data.claims}
                   onChanged={refresh}
                 />
+              ) : (
+                <AccountPage profile={data.profile} />
               )}
             </div>
           </>
@@ -99,11 +100,11 @@ export default function App() {
 function Header({ onRefresh }: { onRefresh: () => void }) {
   return (
     <header className="sticky top-0 z-20 border-b border-stone-200/80 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 py-3">
+      <div className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 py-3 sm:px-6 lg:max-w-[60vw]">
         <div className="flex items-center gap-2.5">
           <Logo />
           <div>
-            <h1 className="text-lg font-extrabold tracking-tight text-ink">JimatKu</h1>
+            <h1 className="text-lg font-extrabold tracking-tight text-ink sm:text-xl">JimatKu</h1>
             <p className="-mt-0.5 hidden text-[11px] font-medium text-ink-faint sm:block">
               One receipt, three claims
             </p>
@@ -162,60 +163,33 @@ function BottomNav({ tab, onTabChange }: { tab: Tab; onTabChange: (t: Tab) => vo
   const items: { key: Tab; label: string; Icon: typeof CameraIcon }[] = [
     { key: "snap", label: "Snap", Icon: CameraIcon },
     { key: "dashboard", label: "Dashboard", Icon: ChartIcon },
+    { key: "account", label: "Account", Icon: UserIcon },
   ];
   return (
-    <>
-      {/* Mobile: floating bottom tab bar */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-        <div className="mx-auto grid w-full max-w-3xl grid-cols-2">
+    <nav className="fixed inset-x-0 bottom-0 z-30 pb-[env(safe-area-inset-bottom)]">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-full bg-gradient-to-t from-mist via-mist/70 to-transparent" />
+      <div className="relative mx-auto w-full max-w-3xl px-4 pb-3 sm:px-6 sm:pb-4 lg:max-w-[60vw]">
+        <div className="flex justify-around gap-1 rounded-2xl border border-stone-200 bg-white/95 p-1.5 shadow-card backdrop-blur sm:p-2">
           {items.map(({ key, label, Icon }) => {
             const active = tab === key;
             return (
               <button
                 key={key}
                 onClick={() => onTabChange(key)}
-                className={`flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold transition-colors ${
-                  active ? "text-brand-700" : "text-ink-faint"
+                aria-current={active ? "page" : undefined}
+                className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl px-2 py-2 transition-all sm:flex-row sm:justify-center sm:gap-2 sm:py-2.5 ${
+                  active
+                    ? "bg-brand-600 text-white shadow-pop"
+                    : "text-ink-faint hover:bg-brand-50 hover:text-brand-700"
                 }`}
               >
-                <span
-                  className={`rounded-full px-5 py-1 transition-colors ${
-                    active ? "bg-brand-50" : "bg-transparent"
-                  }`}
-                >
-                  <Icon className="h-5 w-5" />
-                </span>
-                {label}
+                <Icon className="h-5 w-5 sm:h-6 sm:w-6" />
+                <span className="text-[11px] font-semibold sm:text-sm">{label}</span>
               </button>
             );
           })}
         </div>
-      </nav>
-
-      {/* Desktop: segmented control under the header */}
-      <div className="hidden md:block">
-        <div className="fixed top-[64px] inset-x-0 z-10 hidden justify-center md:flex">
-          <div className="flex gap-1 rounded-full border border-stone-200 bg-white p-1 shadow-card">
-            {items.map(({ key, label, Icon }) => {
-              const active = tab === key;
-              return (
-                <button
-                  key={key}
-                  onClick={() => onTabChange(key)}
-                  className={`flex items-center gap-2 rounded-full px-5 py-2 text-sm font-semibold transition-all ${
-                    active
-                      ? "bg-brand-600 text-white shadow-pop"
-                      : "text-ink-soft hover:bg-brand-50 hover:text-brand-700"
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
       </div>
-    </>
+    </nav>
   );
 }

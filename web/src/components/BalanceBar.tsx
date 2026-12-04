@@ -14,7 +14,7 @@ export default function BalanceBar({ row, channel }: { row: BalanceRow; channel:
   const pct = row.limit > 0 ? Math.min(100, Math.round((row.used / row.limit) * 100)) : 0;
   return (
     <div>
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
         <span className="text-sm font-semibold capitalize text-ink">
           {row.category}
           {row.lhdn_section && (
@@ -23,7 +23,7 @@ export default function BalanceBar({ row, channel }: { row: BalanceRow; channel:
             </span>
           )}
         </span>
-        <span className="shrink-0 text-xs font-medium text-ink-soft">
+        <span className="text-xs font-medium text-ink-soft">
           {rm(row.used)} / {rm(row.limit)}
         </span>
       </div>
