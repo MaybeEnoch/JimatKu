@@ -139,7 +139,12 @@ export default function DashboardPage({ balances, reminders, receipts, claims, o
           </h3>
           <ul className="mt-3 divide-y divide-slate-100">
             {claims.map((c) => (
-              <li key={c.id} className="flex items-center gap-3 py-2 text-sm">
+              <li
+                key={c.id}
+                className={`flex items-center gap-3 py-2 text-sm ${
+                  c.is_active === false ? "opacity-50" : ""
+                }`}
+              >
                 <span className="w-24 text-slate-500 capitalize">{c.channel}</span>
                 <span className="font-medium text-slate-900">
                   RM{c.amount} · {c.merchant}
@@ -156,8 +161,11 @@ export default function DashboardPage({ balances, reminders, receipts, claims, o
                   }`}
                 >
                   {c.status}
+                  {c.is_active === false && " (superseded)"}
                 </span>
-                <span className="ml-auto flex gap-2">{claimActions(c)}</span>
+                {c.is_active !== false && (
+                  <span className="ml-auto flex gap-2">{claimActions(c)}</span>
+                )}
               </li>
             ))}
           </ul>

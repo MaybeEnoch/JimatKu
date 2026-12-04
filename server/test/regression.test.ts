@@ -47,24 +47,34 @@ async function call(
 beforeAll(async () => {
   dbDir = fs.mkdtempSync(path.join(os.tmpdir(), "jimatku-test-"));
   process.env.JIMATKU_DB_DIR = dbDir;
+  // Uploads go to the disposable DB dir, not the source tree.
+  process.env.JIMATKU_UPLOAD_DIR = path.join(dbDir, "uploads");
   const vi = await import("vitest");
   vi.vi.resetModules();
   const { createApp } = await import("../src/app.js");
   const { db } = await import("../src/db/index.js");
   const { seedIfEmpty } = await import("../src/db/seed.js");
+  const { DEMO_PERIOD } = await import("../src/db/seed.js");
   app = createApp();
 
+  // Full state restoration: receipts/claims/checks AND any mutated
+  // profile/rules, then re-seed the canonical demo data.
   resetDb = () => {
     const wipe = db.transaction(() => {
       db.exec(`
         DELETE FROM claims;
         DELETE FROM receipt_checks;
         DELETE FROM receipts;
+        DELETE FROM relief_rules;
+        DELETE FROM insurance;
+        DELETE FROM benefits;
+        DELETE FROM users;
         DELETE FROM sqlite_sequence WHERE name IN ('users','benefits','insurance','relief_rules','receipts','claims');
       `);
     });
     wipe();
     seedIfEmpty();
+    void DEMO_PERIOD;
   };
 
   await new Promise<void>((resolve) => {
@@ -78,6 +88,17 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
+  const { db } = await import("../src/db/index.js");
+  db.close();
+  // Windows may still hold the WAL file briefly; retries avoid EPERM on cleanup.
+  for (let i = 0; i < 3; i++) {
+    try {
+      fs.rmSync(dbDir, { recursive: true, force: true });
+      break;
+    } catch {
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  }
 });
 
 beforeEach(() => {
@@ -334,5 +355,230 @@ describe("reminders", () => {
     const types = reminders.body.map((r: any) => r.title);
     expect(types.some((t: string) => t.includes("company claims"))).toBe(true);
     expect(types.some((t: string) => t.includes("tax-relief"))).toBe(true);
+  });
+});
+
+// ===== Second-review findings =====
+
+describe("review 2, finding 1: obsolete inactive claims cannot be reactivated", () => {
+  it("submitting a claim invalidated by a correction is rejected (409)", async () => {
+    const up = await uploadReceipt();
+    await checkReceipt(up.body.id);
+    const original = await companyClaimFor(up.body.id); // RM180 pending
+
+    // Correct the receipt: original pending claim is deactivated, recheck creates RM50.
+    await call("PATCH", `/api/receipts/${up.body.id}`, { amount: 50 });
+    await checkReceipt(up.body.id);
+
+    // Submitting the obsolete RM180 row must fail, not double-book.
+    const res = await call("PATCH", `/api/claims/${original.id}`, { status: "submitted" });
+    expect(res.status).toBe(409);
+
+    // Dental usage stays RM50, not RM230.
+    expect((await dentalBalance()).used).toBe(50);
+  });
+});
+
+describe("review 2, finding 2: rechecks respect committed amounts", () => {
+  it("recheck after freeing another receipt keeps insurance commitment intact", async () => {
+    // A: RM250 medical — company 250.
+    const upA = await uploadReceipt("medical-receipt.png");
+    await checkReceipt(upA.body.id);
+    // B: RM1000 medical — company has 550 left, insurance fills 450.
+    const upB = await uploadReceipt("medical-receipt.png");
+    // patch B to RM1000 via correction then check
+    await call("PATCH", `/api/receipts/${upB.body.id}`, { amount: 1000 });
+    const checkB = await checkReceipt(upB.body.id);
+    const byB = Object.fromEntries(checkB.body.results.map((r: any) => [r.channel, r]));
+    expect(byB.company.amount).toBe(550);
+    expect(byB.insurance.amount).toBe(450);
+
+    // Commit B's insurance claim.
+    const claimsB = await call("GET", "/api/claims?history=1");
+    const bInsurance = claimsB.body.find(
+      (c: any) => c.receipt_id === upB.body.id && c.channel === "insurance"
+    );
+    await call("PATCH", `/api/claims/${bInsurance.id}`, { status: "submitted" });
+
+    // Delete A (frees company allocation) and recheck B.
+    await call("DELETE", `/api/receipts/${upA.body.id}`);
+    const recheck = await checkReceipt(upB.body.id);
+    const by = Object.fromEntries(recheck.body.results.map((r: any) => [r.channel, r]));
+
+    // Committed insurance 450 is immutable; company may only take the
+    // residual 550. The response must match persisted claims.
+    expect(by.insurance.amount).toBe(450);
+    expect(by.company.amount).toBe(550);
+    expect(recheck.body.out_of_pocket).toBe(0);
+
+    // Invariant: recorded reimbursement never exceeds the RM1,000 receipt.
+    const rows = await call("GET", "/api/claims?history=1");
+    const bRows = rows.body.filter(
+      (c: any) => c.receipt_id === upB.body.id && c.channel !== "tax" && c.is_active !== false
+    );
+    const total = bRows
+      .filter((c: any) => ["pending", "submitted", "paid"].includes(c.status))
+      .reduce((s: number, c: any) => s + c.amount, 0);
+    expect(total).toBeLessThanOrEqual(1000);
+  });
+});
+
+describe("review 2, finding 4: saved result cards invalidated by edits", () => {
+  it("PATCH amount clears the stale saved check", async () => {
+    const up = await uploadReceipt();
+    await checkReceipt(up.body.id);
+    await call("PATCH", `/api/receipts/${up.body.id}`, { amount: 50 });
+    const detail = await call("GET", `/api/receipts/${up.body.id}`);
+    expect(detail.body.check).toBeNull();
+  });
+});
+
+describe("review 2, finding 6: insurance remaining reflects final allocation", () => {
+  it("company-covered medical shows the untouched insurance balance", async () => {
+    const up = await uploadReceipt("medical-receipt.png");
+    const check = await checkReceipt(up.body.id);
+    const by = Object.fromEntries(check.body.results.map((r: any) => [r.channel, r]));
+    expect(by.company.amount).toBe(250); // company-first
+    expect(by.insurance.amount).toBe(0);
+    expect(by.insurance.remaining).toBe(5000); // untouched, not 4750
+  });
+});
+
+describe("review 2, finding 7: out-of-pocket estimate flag from claim statuses", () => {
+  it("fully covered receipt still flagged as estimate while pending", async () => {
+    const up = await uploadReceipt();
+    const check = await checkReceipt(up.body.id);
+    expect(check.body.out_of_pocket).toBe(0);
+    expect(check.body.out_of_pocket_is_estimate).toBe(true); // pending reimbursements
+  });
+
+  it("flag clears after submission, unchanged recheck stays definitive", async () => {
+    const up = await uploadReceipt();
+    await checkReceipt(up.body.id);
+    const c = await companyClaimFor(up.body.id);
+    await call("PATCH", `/api/claims/${c.id}`, { status: "submitted" });
+    const recheck = await checkReceipt(up.body.id);
+    expect(recheck.body.out_of_pocket_is_estimate).toBe(false);
+  });
+
+  it("partially covered optical: estimate true on first check and on unchanged recheck", async () => {
+    const up = await uploadReceipt("optical-receipt.png");
+    const first = await checkReceipt(up.body.id);
+    expect(first.body.out_of_pocket_is_estimate).toBe(true);
+    const second = await checkReceipt(up.body.id);
+    expect(second.body.out_of_pocket_is_estimate).toBe(true); // still pending
+  });
+});
+
+describe("review 2, finding 8: strict validation without coercion", () => {
+  it("2026-02-31 (impossible date) rejected from parsing output", async () => {
+    // The mock fixture path can't produce this; test the validator directly.
+    const { validateParsed } = await import("../src/parsers/index.js");
+    expect(() => validateParsed({ merchant: "X", amount: 10, date: "2026-02-31", category: "dental", confidence: 0.9 })).toThrow();
+    expect(() => validateParsed({ merchant: "X", amount: 10, date: "2026-02-28", category: "dental", confidence: 0.9 })).not.toThrow();
+  });
+
+  it("rmToSen rejects booleans, arrays, sub-sen values; accepts decimal strings", async () => {
+    const { rmToSen } = await import("../src/util.js");
+    expect(() => rmToSen(true)).toThrow();
+    expect(() => rmToSen([180])).toThrow();
+    expect(() => rmToSen(0.001)).toThrow();
+    expect(rmToSen("180.50")).toBe(18050);
+    expect(rmToSen(180.5)).toBe(18050);
+    expect(() => rmToSen("18.0.1")).toThrow();
+  });
+});
+
+describe("review 2, finding 9: patient edits", () => {
+  it("PATCH patient to a non-member is rejected", async () => {
+    const up = await uploadReceipt();
+    const res = await call("PATCH", `/api/receipts/${up.body.id}`, { patient: "Stranger" });
+    expect(res.status).toBe(400);
+  });
+
+  it("patient edits blocked after submission like financial edits", async () => {
+    const up = await uploadReceipt();
+    await checkReceipt(up.body.id);
+    const c = await companyClaimFor(up.body.id);
+    await call("PATCH", `/api/claims/${c.id}`, { status: "submitted" });
+    const res = await call("PATCH", `/api/receipts/${up.body.id}`, { patient: "Danish (son)" });
+    expect(res.status).toBe(409);
+  });
+});
+
+describe("review 2, finding 10: rejected claims visible in history", () => {
+  it("?history=1 includes rejected rows with is_active metadata", async () => {
+    const up = await uploadReceipt();
+    await checkReceipt(up.body.id);
+    const c = await companyClaimFor(up.body.id);
+    await call("PATCH", `/api/claims/${c.id}`, { status: "rejected" });
+
+    const active = await call("GET", "/api/claims");
+    expect(active.body.some((x: any) => x.id === c.id)).toBe(false);
+
+    const history = await call("GET", "/api/claims?history=1");
+    const rejected = history.body.find((x: any) => x.id === c.id);
+    expect(rejected).toBeDefined();
+    expect(rejected.is_active).toBe(false);
+    expect(rejected.status).toBe("rejected");
+  });
+});
+
+describe("review 2, finding 5: insurance usage is period-scoped", () => {
+  it("previous-year insurance claim does not consume the current view", async () => {
+    const up = await uploadReceipt("medical-receipt.png");
+    await call("PATCH", `/api/receipts/${up.body.id}`, { date: "2025-12-04" });
+    const check = await checkReceipt(up.body.id);
+    const by = Object.fromEntries(check.body.results.map((r: any) => [r.channel, r]));
+    // 2025 period has no seeded rules → not covered; no insurance usage leaks to 2026.
+    const balances = await call("GET", "/api/balances");
+    const medicalIns = balances.body.insurance.find((b: any) => b.category === "medical");
+    expect(medicalIns.used).toBe(0);
+  });
+});
+
+describe("review 2, findings 3+12: schema handling", () => {
+  it("initSchema works on a fresh directory (reset path)", async () => {
+    const freshDir = fs.mkdtempSync(path.join(os.tmpdir(), "jimatku-fresh-"));
+    process.env.JIMATKU_DB_DIR = freshDir;
+    const vi = await import("vitest");
+    vi.vi.resetModules();
+    const { initSchema } = await import("../src/db/index.js");
+    expect(() => initSchema()).not.toThrow();
+    const { db } = await import("../src/db/index.js");
+    db.close();
+    fs.rmSync(freshDir, { recursive: true, force: true });
+    // Restore the suite's DB binding for later tests.
+    process.env.JIMATKU_DB_DIR = dbDir;
+  });
+
+  it("a v1-schema database is archived and recreated, not crashed", async () => {
+    const oldDir = fs.mkdtempSync(path.join(os.tmpdir(), "jimatku-v1-"));
+    // Create the v1 database BEFORE resetting modules (CJS default export binding).
+    const { createRequire } = await import("node:module");
+    const require = createRequire(import.meta.url);
+    const Database = require("better-sqlite3") as typeof import("better-sqlite3").default;
+    const old = new Database(path.join(oldDir, "jimatku.sqlite"));
+    old.exec(`
+      CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, employer TEXT, insurance_plan TEXT, family_members TEXT);
+      CREATE TABLE claims (id INTEGER PRIMARY KEY AUTOINCREMENT, receipt_id INTEGER, channel TEXT, status TEXT, amount REAL, created_at TEXT);
+    `);
+    old.prepare("INSERT INTO claims (receipt_id, channel, status, amount, created_at) VALUES (1, 'company', 'paid', 180, '2026-01-01')").run();
+    old.close();
+
+    process.env.JIMATKU_DB_DIR = oldDir;
+    const vi = await import("vitest");
+    vi.vi.resetModules();
+    const { initSchema, db } = await import("../src/db/index.js");
+    expect(() => initSchema()).not.toThrow();
+    const users = db.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number };
+    expect(users.n).toBe(0); // fresh schema, no users until seeding
+    const backup = new Database(path.join(oldDir, "jimatku-v1-backup.sqlite"));
+    const archived = backup.prepare("SELECT COUNT(*) AS n FROM claims_v1").get() as { n: number };
+    expect(archived.n).toBe(1); // old data preserved in the archive
+    backup.close();
+    db.close();
+    fs.rmSync(oldDir, { recursive: true, force: true });
+    process.env.JIMATKU_DB_DIR = dbDir;
   });
 });

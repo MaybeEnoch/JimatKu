@@ -87,6 +87,8 @@ export interface Claim {
   merchant: string | null;
   category: string | null;
   receipt_date: string | null;
+  /** Present only in history mode: false for rejected/superseded rows. */
+  is_active?: boolean;
 }
 
 async function json<T>(res: Response): Promise<T> {
@@ -127,8 +129,8 @@ export const api = {
   deleteReceipt: (id: string) =>
     fetch(`/api/receipts/${id}`, { method: "DELETE" }).then((r) => json<{ deleted: true }>(r)),
 
-  claims: (all = false) =>
-    fetch(`/api/claims${all ? "?all=1" : ""}`).then((r) => json<Claim[]>(r)),
+  claims: (history = false) =>
+    fetch(`/api/claims${history ? "?history=1" : ""}`).then((r) => json<Claim[]>(r)),
 
   patchClaim: (id: string, status: ClaimStatus) =>
     fetch(`/api/claims/${id}`, {

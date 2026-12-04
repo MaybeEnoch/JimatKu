@@ -52,13 +52,18 @@ Both dev servers must be running for the app to work (Vite proxies `/api` to `lo
 ## Conventions
 
 - **TypeScript everywhere, strict mode.** Validate untrusted input at the boundary (`util.ts` helpers), narrow immediately.
-- **Money is integer sen in storage and all computation** (`*_sen` columns). Convert to RM only at the API boundary (`senToRm`) and back on input (`rmToSen`). Never use floating-point arithmetic on money.
-- **Rules are data, not code.** Benefit limits, insurance exclusions, and LHDN relief rules live in `seed.ts`. Rules are period-scoped (`period` column); usage queries always filter by period.
+- **Money is integer sen in storage and all computation** (`*_sen` columns). Convert to RM only at the API boundary (`senToRm`) and back on input (`rmToSen` — strict: numbers or 2-decimal numeric strings only; booleans/arrays/sub-sen values are rejected). Never use floating-point arithmetic on money.
+- **Rules are data, not code.** Benefit limits, insurance exclusions, and LHDN relief rules live in `seed.ts`. Rules are period-scoped (`period` column) — company, insurance, and tax usage all filter by period. Insurance rules carry a `period` too.
 - **Rules functions are pure.** `server/src/rules/` takes (receipt-like, rules, group usage) and returns result objects; no DB access. `services/check.ts` does DB reads/writes and is the only place rules are applied.
-- **Claims have one active row per receipt/channel.** Rechecks update pending rows in place; submitted/paid rows are immutable history. Rejected rows go inactive (`is_active = 0`). Status transitions are enforced in `types.ts` (`CLAIM_TRANSITIONS`): pending → submitted/rejected, submitted → paid/rejected, rejected → pending, paid → nothing.
+- **Claims have one active row per receipt/channel** (partial unique index `idx_claims_active`). Rechecks update pending rows in place; submitted/paid rows are immutable history. Rejected rows go inactive (`is_active = 0`). Status transitions are enforced in `types.ts` (`CLAIM_TRANSITIONS`): pending → submitted/rejected, submitted → paid/rejected, rejected → pending, paid → nothing. Inactive (superseded/rejected) rows can never be mutated — `PATCH /api/claims/:id` rejects them with 409. Submitting a pending claim validates that it isn't obsolete (amount within the current receipt, no newer active row for the channel).
+- **Committed-aware allocation:** a recheck treats submitted/paid reimbursement claims for the receipt as immutable commitments and only re-allocates the residual expense; the recorded reimbursement total for a receipt can never exceed its amount (asserted in the same transaction as the write).
+- **`out_of_pocket_is_estimate` is derived from actual claim statuses:** true while any reimbursement claim on the receipt is pending, including a zero remainder; false once none are pending.
+- **Saved result cards are invalidated atomically with pending claims** on any eligibility-sensitive receipt edit (amount/category/date/patient). History never shows stale results as current.
+- **Schema versioning:** `initSchema()` archives a detected v1 (pre-sen) database to `<db>-v1-backup.sqlite` (tables renamed `*_v1`) and starts fresh rather than crashing. `SCHEMA_VERSION` is recorded in `schema_meta`. The reset script runs `initSchema()` first, so it works on fresh and old databases alike; stop the API before resetting.
 - **No auth in v1.** A single seeded user; `DEFAULT_USER_ID` scopes every query. Claims and reminders queries filter by user too.
-- **Receipt parsing is pluggable** behind `ReceiptParser` in `server/src/parsers/`. The mock is keyed to filenames in `web/public/demo/` and *throws* on unknown files (no fabricated data). `LlmReceiptParser` sends real image bytes (base64 data URL) when `RECEIPT_AI_API_KEY`, `RECEIPT_AI_URL`, `RECEIPT_AI_MODEL` are set — the exact provider request format still needs verification. Parsed output goes through `validateParsed` (strict dates, categories, ranges).
-- **Upload hygiene:** 5 MB limit, image mimetype filter, uploaded files deleted on failure paths and receipt deletion, `image_path` never exposed (only an opaque `image_id`).
+- **Receipt parsing is pluggable** behind `ReceiptParser` in `server/src/parsers/`. The mock is keyed to filenames in `web/public/demo/` and *throws* on unknown files (no fabricated data). `LlmReceiptParser` sends real image bytes (base64 data URL) with a timeout when `RECEIPT_AI_API_KEY`, `RECEIPT_AI_URL`, `RECEIPT_AI_MODEL` are set — the exact provider request format still needs verification. Parsed output goes through `validateParsed` (real calendar dates via the shared `isValidIsoDate`, strict number types, known categories).
+- **Upload hygiene:** 5 MB limit, image mimetype filter, the whole upload operation is wrapped so DB/conversion failures also clean the file and return JSON (Express 4 doesn't catch rejected async callbacks), uploaded files removed on failure/deletion, `image_path` never exposed (only an opaque `image_id`). Test uploads go to `JIMATKU_UPLOAD_DIR` when set.
+- **Frontend review flow:** checking always saves dirty corrections first (invalid edits error visibly, never silently dropped); corrections clear the stale result card and refresh dashboard data.
 - **Commit discipline.** One layer per commit, message says what the commit adds. `npm test` must pass before committing server changes. Pushing to GitHub is done by the repo owner, not by agents.
 
 ## API surface (v1 contract)
@@ -69,21 +74,24 @@ All bodies and responses are JSON; money is RM with decimals where cents exist. 
 GET    /api/health                        {"status":"ok"}
 GET    /api/profile                       {name, employer, insurance_plan, family_members[]}
 PUT    /api/profile                       full replacement; employer/plan validated against seed
-GET    /api/benefits                      {company, insurance, tax} rule sets (sen converted)
+GET    /api/benefits                      {company, insurance, tax} rule sets for the current period
 POST   /api/receipts                      multipart: image + patient (must be a profile member).
                                         201 → receipt; NOT auto-checked. 422 if unreadable.
 GET    /api/receipts                      receipt list (image_id, not paths)
 GET    /api/receipts/:id                  receipt + claims[] + saved check (all three channels)
-PATCH  /api/receipts/:id                  validate; financial edits blocked after submit (409);
-                                        pending claims invalidated until next check
+PATCH  /api/receipts/:id                  strict validation; eligibility-sensitive edits
+                                        (amount/category/date/patient) blocked after submit (409)
+                                        and invalidate pending claims + the saved check
 DELETE /api/receipts/:id                  blocked (409) if submitted/paid claims exist
-POST   /api/receipts/:id/check            runs rules transactionally, upserts claims,
-                                        saves result card; idempotent on re-run
-GET    /api/claims                        pending only; ?all=1 for every status
-PATCH  /api/claims/:id                    enforced lifecycle transitions
-GET    /api/balances                      period-scoped; tax rows are shared GROUPS
-                                        ({categories[], group, lhdn_section, ...})
-GET    /api/reminders                     derived from period rules; dates are benefit expiry
+POST   /api/receipts/:id/check            runs rules transactionally (committed-aware),
+                                        upserts claims, saves result card; idempotent
+GET    /api/claims                        active claims (all statuses); ?history=1 adds
+                                        rejected/superseded rows with is_active metadata
+PATCH  /api/claims/:id                    enforced lifecycle; inactive rows always 409
+GET    /api/balances                      period-scoped (company/insurance/tax); tax rows
+                                        are shared GROUPS ({categories[], group, ...})
+GET    /api/reminders                     period-filtered; includes unused-benefit reminders;
+                                        dates are benefit expiry, not verified deadlines
 ```
 
 Result shape per channel:

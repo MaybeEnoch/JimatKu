@@ -1,13 +1,28 @@
-import type { ClaimRow } from "./types.js";
 import { db } from "./db/index.js";
 
-/** Whole RM (accepts decimals) → integer sen. Throws on invalid input. */
+/**
+ * Strict money input: accepts only numbers or numeric strings with at most
+ * two decimal places; converts to integer sen. Rejects booleans, arrays,
+ * objects, negative/zero, sub-sen fractions, and out-of-range values.
+ */
 export function rmToSen(rm: unknown): number {
-  const n = Number(rm);
+  let n: number;
+  if (typeof rm === "number") {
+    n = rm;
+  } else if (typeof rm === "string" && /^-?\d+(\.\d{1,2})?$/.test(rm.trim())) {
+    n = Number(rm.trim());
+  } else {
+    throw new Error(`invalid amount: ${JSON.stringify(rm)}`);
+  }
   if (!Number.isFinite(n) || n <= 0 || n > 1_000_000) {
     throw new Error(`invalid amount: ${JSON.stringify(rm)}`);
   }
-  return Math.round(n * 100);
+  const sen = Math.round(n * 100);
+  if (sen <= 0) {
+    // e.g. 0.001 rounds to 0 sen
+    throw new Error(`amount too small (sub-sen): ${JSON.stringify(rm)}`);
+  }
+  return sen;
 }
 
 export function senToRm(sen: number): number {
@@ -16,7 +31,7 @@ export function senToRm(sen: number): number {
 
 const ISO_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
-/** Strict calendar-date validation (YYYY-MM-DD). */
+/** Strict calendar-date validation (YYYY-MM-DD): pattern + real date. */
 export function isValidIsoDate(value: unknown): value is string {
   if (typeof value !== "string" || !ISO_DATE.test(value)) return false;
   const [y, m, d] = value.split("-").map(Number);
@@ -36,6 +51,13 @@ export function nonEmptyString(value: unknown, max = 200): string | null {
   return trimmed.length > 0 && trimmed.length <= max ? trimmed : null;
 }
 
+/**
+ * Strict confidence: a number in [0, 1] only — no string coercion.
+ */
+export function isValidConfidence(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
+}
+
 /** JSON error body helper. */
 export function jsonError(
   res: { status: (code: number) => { json: (body: unknown) => void } },
@@ -47,9 +69,10 @@ export function jsonError(
 
 /**
  * Shared usage computation: pending/submitted/paid claims only (rejected
- * never counts), scoped to the current period, grouped by the usage key.
+ * never counts), scoped to the given period, grouped by the usage key.
  * The company channel keys by category (each has its own allocation);
- * the tax channel keys by shared limit_group.
+ * insurance keys by category within its period; the tax channel keys by
+ * shared limit_group.
  */
 export function usageByChannel(userId: number, period: number): {
   company: Record<string, number>;
@@ -62,24 +85,23 @@ export function usageByChannel(userId: number, period: number): {
        FROM claims c JOIN receipts r ON r.id = c.receipt_id
        WHERE c.is_active = 1 AND c.status IN ('pending','submitted','paid')`
     )
-    .all() as (Pick<ClaimRow, "channel" | "category" | "amount_sen" | "period"> & { user_id: number })[];
+    .all() as { channel: string; category: string; amount_sen: number; period: number; user_id: number }[];
 
   const company: Record<string, number> = {};
   const insurance: Record<string, number> = {};
   const taxGroups: Record<string, number> = {};
 
   // Map tax categories to their shared limit group using the period's rules.
-  const relief = (db
+  const relief = db
     .prepare("SELECT category, limit_group FROM relief_rules WHERE period = ?")
-    .all(period) as { category: string; limit_group: string }[]);
+    .all(period) as { category: string; limit_group: string }[];
   const taxGroupFor = new Map(relief.map((r) => [r.category, r.limit_group]));
 
   for (const row of rows) {
     if (row.user_id !== userId) continue;
     if (row.channel === "company" && row.period === period) {
       company[row.category] = (company[row.category] ?? 0) + row.amount_sen;
-    } else if (row.channel === "insurance") {
-      // Insurance allocations are not period-scoped in seed data; count all active.
+    } else if (row.channel === "insurance" && row.period === period) {
       insurance[row.category] = (insurance[row.category] ?? 0) + row.amount_sen;
     } else if (row.channel === "tax" && row.period === period) {
       const group = taxGroupFor.get(row.category) ?? row.category;

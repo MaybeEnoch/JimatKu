@@ -11,7 +11,8 @@ interface Props {
 
 /**
  * Three-step flow: pick photo → review/correct extraction → check.
- * The review step is mandatory before any financially consequential check.
+ * Checking always saves unsaved corrections first; invalid edits surface
+ * as errors instead of being silently dropped.
  */
 export default function UploadPage({ profile, onChecked }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
@@ -66,22 +67,20 @@ export default function UploadPage({ profile, onChecked }: Props) {
     }
   };
 
-  const applyCorrection = async () => {
-    if (!receipt) return;
-    setBusy(true);
-    setError("");
-    try {
-      const patch: { amount?: number; category?: string } = {};
-      const amount = Number(editAmount);
-      if (Number.isFinite(amount) && amount > 0 && amount !== receipt.amount) patch.amount = amount;
-      if (editCategory !== receipt.category) patch.category = editCategory;
-      const updated = Object.keys(patch).length > 0 ? await api.patchReceipt(receipt.id, patch) : receipt;
-      setReceipt(updated);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
+  /** Save dirty fields; returns the updated receipt. Invalid input throws. */
+  const saveCorrections = async (): Promise<Receipt> => {
+    if (!receipt) throw new Error("no receipt");
+    const patch: { amount?: number; category?: string } = {};
+    const amountStr = editAmount.trim();
+    if (amountStr !== String(receipt.amount)) {
+      if (!/^\d+(\.\d{1,2})?$/.test(amountStr) || Number(amountStr) <= 0) {
+        throw new Error(`invalid amount "${amountStr}" — enter a positive RM value (max 2 decimals)`);
+      }
+      patch.amount = Number(amountStr);
     }
+    if (editCategory !== receipt.category) patch.category = editCategory;
+    if (Object.keys(patch).length === 0) return receipt;
+    return api.patchReceipt(receipt.id, patch);
   };
 
   const runCheck = async () => {
@@ -89,7 +88,10 @@ export default function UploadPage({ profile, onChecked }: Props) {
     setBusy(true);
     setError("");
     try {
-      const c = await api.checkReceipt(receipt.id);
+      // Dirty fields must be saved before the financially consequential check.
+      const updated = await saveCorrections();
+      setReceipt(updated);
+      const c = await api.checkReceipt(updated.id);
       setCheck(c);
       onChecked();
     } catch (e) {
@@ -99,6 +101,26 @@ export default function UploadPage({ profile, onChecked }: Props) {
     }
   };
 
+  const saveOnly = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const updated = await saveCorrections();
+      setReceipt(updated);
+      // Correction invalidated pending reservations and the saved card:
+      // clear the stale result and refresh shared dashboard data.
+      setCheck(null);
+      onChecked();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const isDirty =
+    receipt !== null &&
+    (editAmount.trim() !== String(receipt.amount) || editCategory !== receipt.category);
   const lowConfidence = receipt !== null && (receipt.confidence ?? 0) < 0.9;
 
   return (
@@ -178,15 +200,18 @@ export default function UploadPage({ profile, onChecked }: Props) {
                   Low confidence — please check the details below before claiming.
                 </p>
               )}
+              {isDirty && (
+                <p className="mt-1 text-xs text-amber-600">
+                  Unsaved changes — they'll be saved when you check.
+                </p>
+              )}
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-600">Amount (RM)</label>
               <input
                 value={editAmount}
                 onChange={(e) => setEditAmount(e.target.value)}
-                type="number"
-                min="1"
-                step="0.01"
+                inputMode="decimal"
                 className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm"
               />
             </div>
@@ -207,8 +232,8 @@ export default function UploadPage({ profile, onChecked }: Props) {
           </div>
           <div className="mt-3 flex items-center gap-3">
             <button
-              onClick={applyCorrection}
-              disabled={busy}
+              onClick={saveOnly}
+              disabled={busy || !isDirty}
               className="rounded-md border border-slate-300 px-4 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
               Save correction

@@ -15,8 +15,77 @@ export const db = new Database(DB_PATH);
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
 
+export const SCHEMA_VERSION = 2;
+
+function tableNames(): string[] {
+  return (
+    db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]
+  ).map((r) => r.name);
+}
+
+/**
+ * Old (schema v1, commit ebc6d28 and earlier) databases lack amount_sen /
+ * period / is_active columns and the receipt_checks table, and CREATE TABLE
+ * IF NOT EXISTS cannot upgrade them. Rather than risky in-place migration of
+ * demo data, v1 databases are archived to <db>-v1-backup.sqlite (renamed
+ * tables) and a fresh schema+seed is created. A clean, documented recreation
+ * path is acceptable for a demo product; silent startup data erasure is not.
+ */
+function archiveV1Schema(): void {
+  const names = tableNames();
+  if (!names.includes("claims")) return;
+  const claimsCols = (
+    db.prepare("PRAGMA table_info(claims)").all() as { name: string }[]
+  ).map((c) => c.name);
+  if (claimsCols.includes("is_active")) return; // already current
+
+  const backupPath = DB_PATH.replace(/\.sqlite$/, "-v1-backup.sqlite");
+  console.warn(
+    `Old database schema (v1) detected. Archiving existing data to ${backupPath} and starting fresh.`
+  );
+  const archive = new Database(backupPath);
+  const TABLES = ["users", "benefits", "insurance", "relief_rules", "receipts", "claims"];
+  try {
+    const migrate = archive.transaction(() => {
+      for (const t of TABLES) {
+        if (!names.includes(t)) continue;
+        archive.exec(`DROP TABLE IF EXISTS ${t}_v1`);
+        const rows = db.prepare(`SELECT * FROM ${t}`).all() as Record<string, unknown>[];
+        if (rows.length === 0) {
+          archive.exec(`CREATE TABLE ${t}_v1 (archived_empty INTEGER DEFAULT 0)`);
+          continue;
+        }
+        const cols = Object.keys(rows[0]);
+        const colDefs = cols.map((c) => `"${c}"`).join(", ");
+        archive.exec(`CREATE TABLE ${t}_v1 (${colDefs})`);
+        const placeholders = cols.map(() => "?").join(", ");
+        const insert = archive.prepare(`INSERT INTO ${t}_v1 (${colDefs}) VALUES (${placeholders})`);
+        for (const row of rows) insert.run(...cols.map((c) => row[c]));
+      }
+    });
+    migrate();
+  } finally {
+    archive.close();
+  }
+
+  // Replace old tables in the live DB so initSchema recreates current versions.
+  const drop = db.transaction(() => {
+    for (const t of [...TABLES].reverse()) {
+      if (names.includes(t)) db.exec(`DROP TABLE IF EXISTS ${t}`);
+    }
+    if (names.includes("receipt_checks")) db.exec("DROP TABLE IF EXISTS receipt_checks");
+  });
+  drop();
+}
+
 export function initSchema(): void {
+  archiveV1Schema();
   db.exec(`
+    CREATE TABLE IF NOT EXISTS schema_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
@@ -37,6 +106,7 @@ export function initSchema(): void {
       UNIQUE (employer, category, period)
     );
 
+    -- Insurance plan coverage (sen). period-scoped annual limits.
     CREATE TABLE IF NOT EXISTS insurance (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       plan TEXT NOT NULL,
@@ -44,7 +114,8 @@ export function initSchema(): void {
       covered INTEGER NOT NULL,
       annual_limit_sen INTEGER NOT NULL,
       exclusion_notes TEXT NOT NULL,
-      UNIQUE (plan, category)
+      period INTEGER NOT NULL,
+      UNIQUE (plan, category, period)
     );
 
     -- LHDN relief rules. Categories sharing a limit_group consume one shared cap.
@@ -73,9 +144,9 @@ export function initSchema(): void {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
-    -- One active claim per receipt/channel: the latest row per (receipt, channel).
-    -- Submitted/paid rows are financial history and are never mutated by rechecks;
-    -- a recheck replaces only the current active row.
+    -- One active claim per receipt/channel: enforced by partial unique index.
+    -- submitted/paid rows are financial history and are never mutated by
+    -- rechecks; a recheck replaces only the current active row.
     CREATE TABLE IF NOT EXISTS claims (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       receipt_id INTEGER NOT NULL REFERENCES receipts(id) ON DELETE CASCADE,
@@ -88,7 +159,8 @@ export function initSchema(): void {
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
-    CREATE INDEX IF NOT EXISTS idx_claims_active ON claims (receipt_id, channel, is_active);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_claims_active
+      ON claims (receipt_id, channel) WHERE is_active = 1;
 
     -- Persisted check output: opening history shows saved results without re-running rules.
     CREATE TABLE IF NOT EXISTS receipt_checks (
@@ -99,4 +171,7 @@ export function initSchema(): void {
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
+  db.prepare(
+    "INSERT INTO schema_meta (key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+  ).run(String(SCHEMA_VERSION));
 }

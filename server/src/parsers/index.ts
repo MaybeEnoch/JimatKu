@@ -1,4 +1,5 @@
 import type { ParsedReceipt } from "../types.js";
+import { isValidIsoDate, isValidCategory, isValidConfidence, rmToSen } from "../util.js";
 
 export interface ParserInput {
   /** Raw image bytes as stored on disk. */
@@ -13,39 +14,46 @@ export interface ReceiptParser {
   parse(input: ParserInput): Promise<ParsedReceipt>;
 }
 
-const ISO_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
-const CATEGORIES = ["dental", "medical", "optical", "wellness"];
-
 /**
- * Strict validation of parser output: unknown/low-confidence results are kept
- * as review candidates (category "medical" fallback is removed) rather than
- * silently rewritten into financial data.
+ * Strict validation of parser output — the same rules the routes apply.
+ * Types are checked (no string/bool coercion), dates must be real calendar
+ * dates, amounts must be positive money with at most two decimals, and
+ * categories must be known. Anything else is rejected for manual review.
  */
 export function validateParsed(raw: unknown): ParsedReceipt {
   const o = (raw ?? {}) as Record<string, unknown>;
-  const merchant = typeof o.merchant === "string" ? o.merchant.trim() : "";
-  const amount = Number(o.amount);
-  const date = typeof o.date === "string" ? o.date : "";
-  const category = typeof o.category === "string" ? o.category.toLowerCase().trim() : "";
-  const confidence = Number(o.confidence);
-
   const problems: string[] = [];
-  if (!merchant) problems.push("merchant missing");
-  if (!Number.isFinite(amount) || amount <= 0 || amount > 100000) problems.push("amount out of range");
-  if (!ISO_DATE.test(date)) problems.push("date not a valid ISO date");
-  const validCategory = CATEGORIES.includes(category);
-  if (!validCategory) problems.push(`unknown category "${category}"`);
-  if (!Number.isFinite(confidence) || confidence < 0 || confidence > 1) problems.push("confidence out of range");
 
-  if (problems.length > 0) {
+  const merchant = typeof o.merchant === "string" ? o.merchant.trim() : "";
+  if (!merchant || merchant.length > 200) problems.push("merchant missing or too long");
+
+  let amountSen: number | null = null;
+  if (typeof o.amount !== "number") {
+    problems.push("amount must be a number");
+  } else {
+    try {
+      amountSen = rmToSen(o.amount);
+    } catch {
+      problems.push("amount out of range or too small");
+    }
+  }
+
+  if (!isValidIsoDate(o.date)) problems.push("date is not a valid calendar date");
+
+  const category = typeof o.category === "string" ? o.category.toLowerCase().trim() : "";
+  if (!isValidCategory(category)) problems.push(`unknown category "${String(o.category)}"`);
+
+  if (!isValidConfidence(o.confidence)) problems.push("confidence must be a number in [0,1]");
+
+  if (problems.length > 0 || amountSen === null) {
     throw new Error(`unverifiable receipt: ${problems.join("; ")}`);
   }
 
   return {
     merchant,
-    amount: Math.round(amount * 100) / 100,
-    date,
+    amount: amountSen / 100,
+    date: o.date as string,
     category,
-    confidence,
+    confidence: o.confidence as number,
   };
 }
