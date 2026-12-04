@@ -37,6 +37,13 @@ const reliefTableSchema = z.object({
           name: z.string().min(1),
           subLimitSen: senAmount.nullable(),
           expenseTypes: z.array(z.string()),
+          excludedExpenseTypes: z.array(z.string()).optional(),
+          needsReviewExpenseTypes: z.array(z.string()).optional(),
+          relationships: z.array(z.string()).optional(),
+          requires: z.record(z.string(), z.boolean()).optional(),
+          childMaxAge: z.number().int().min(0).optional(),
+          seriousDiseaseList: z.array(z.string()).optional(),
+          conditions: z.array(z.string()).optional(),
         })
       ),
     })
@@ -47,6 +54,8 @@ const reliefTableSchema = z.object({
 });
 
 export type ReliefTable = z.infer<typeof reliefTableSchema>;
+export type ReliefPool = ReliefTable["pools"][number];
+export type ReliefItem = ReliefPool["items"][number];
 
 function loadReliefTables(): Map<number, ReliefTable> {
   const tables = new Map<number, ReliefTable>();

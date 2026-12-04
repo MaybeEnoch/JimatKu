@@ -219,6 +219,30 @@ const migration3 = (db: Database.Database): void => {
   db.exec(`ALTER TABLE extraction_jobs ADD COLUMN progress INTEGER NOT NULL DEFAULT 0`);
 };
 
+const migration4 = (db: Database.Database): void => {
+  // Part 3: several company claims per receipt (one per benefit), insured share and month keys,
+  // receipt review flags and per-receipt extraction progress.
+  db.exec(`
+    ALTER TABLE claims ADD COLUMN insured_share_sen INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE claims ADD COLUMN month_key TEXT;
+    DROP INDEX IF EXISTS claims_one_active_per_channel;
+    CREATE UNIQUE INDEX claims_one_active_per_benefit
+      ON claims(receipt_id, channel, COALESCE(benefit_id, '')) WHERE status IN ('pending','submitted','paid');
+
+    ALTER TABLE receipts ADD COLUMN pre_approval_confirmed INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE receipts ADD COLUMN total_mismatch_accepted INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE receipts ADD COLUMN warnings_acknowledged INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE receipts ADD COLUMN sha256 TEXT;
+    ALTER TABLE receipts ADD COLUMN file_name TEXT;
+    ALTER TABLE receipts ADD COLUMN stage TEXT;
+    ALTER TABLE receipts ADD COLUMN progress INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE receipts ADD COLUMN error_code TEXT;
+    ALTER TABLE receipts ADD COLUMN error_message TEXT;
+    ALTER TABLE receipts ADD COLUMN user_edited_fields TEXT NOT NULL DEFAULT '[]';
+    CREATE INDEX receipts_user_sha_idx ON receipts(user_id, sha256);
+  `);
+};
+
 const migrations: Migration[] = [
   {
     version: 2,
@@ -229,6 +253,11 @@ const migrations: Migration[] = [
     version: 3,
     name: "extraction job progress",
     up: migration3,
+  },
+  {
+    version: 4,
+    name: "receipt pipeline: per-benefit claims, review flags, extraction progress",
+    up: migration4,
   },
 ];
 
