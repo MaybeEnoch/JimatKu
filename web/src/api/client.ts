@@ -1,0 +1,126 @@
+export type Channel = "company" | "insurance" | "tax";
+
+export type CheckStatus =
+  | "claimable"
+  | "not_covered"
+  | "eligible"
+  | "not_eligible"
+  | "limit_reached";
+
+export interface Profile {
+  name: string;
+  employer: string;
+  insurance_plan: string;
+  family_members: string[];
+}
+
+export interface Receipt {
+  id: string;
+  merchant: string;
+  amount: number;
+  date: string;
+  category: string;
+  patient: string;
+  image_path: string | null;
+  confidence: number | null;
+  created_at: string;
+  claims?: { channel: Channel; status: string; amount: number }[];
+}
+
+export interface ChannelResult {
+  channel: Channel;
+  status: CheckStatus;
+  amount: number;
+  remaining: number | null;
+  reason: string;
+  deadline?: string;
+}
+
+export interface CheckResponse {
+  receipt_id: string;
+  out_of_pocket: number;
+  results: ChannelResult[];
+}
+
+export interface BalanceRow {
+  channel: Channel;
+  category: string;
+  lhdn_section?: string;
+  limit: number;
+  used: number;
+  remaining: number;
+  deadline?: string;
+}
+
+export interface Balances {
+  company: BalanceRow[];
+  insurance: BalanceRow[];
+  tax: BalanceRow[];
+}
+
+export interface Reminder {
+  type: "deadline" | "reset";
+  title: string;
+  detail: string;
+  date: string;
+}
+
+export interface Claim {
+  id: string;
+  receipt_id: string;
+  channel: Channel;
+  status: "pending" | "submitted" | "paid" | "rejected";
+  amount: number;
+  merchant: string | null;
+  category: string | null;
+  receipt_date: string | null;
+}
+
+async function json<T>(res: Response): Promise<T> {
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({ error: res.statusText }));
+    throw new Error(body.error ?? `request failed: ${res.status}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  profile: () => fetch("/api/profile").then((r) => json<Profile>(r)),
+
+  receipts: () => fetch("/api/receipts").then((r) => json<Receipt[]>(r)),
+
+  receipt: (id: string) => fetch(`/api/receipts/${id}`).then((r) => json<Receipt>(r)),
+
+  uploadReceipt: (file: File, patient: string) => {
+    const form = new FormData();
+    form.append("image", file);
+    form.append("patient", patient);
+    return fetch("/api/receipts", { method: "POST", body: form }).then((r) => json<Receipt>(r));
+  },
+
+  checkReceipt: (id: string) =>
+    fetch(`/api/receipts/${id}/check`, { method: "POST" }).then((r) => json<CheckResponse>(r)),
+
+  patchReceipt: (id: string, patch: Partial<Pick<Receipt, "amount" | "category" | "patient" | "date">>) =>
+    fetch(`/api/receipts/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    }).then((r) => json<Receipt>(r)),
+
+  deleteReceipt: (id: string) =>
+    fetch(`/api/receipts/${id}`, { method: "DELETE" }).then((r) => json<{ deleted: true }>(r)),
+
+  claims: () => fetch("/api/claims").then((r) => json<Claim[]>(r)),
+
+  patchClaim: (id: string, status: Claim["status"]) =>
+    fetch(`/api/claims/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status }),
+    }).then((r) => json<Claim>(r)),
+
+  balances: () => fetch("/api/balances").then((r) => json<Balances>(r)),
+
+  reminders: () => fetch("/api/reminders").then((r) => json<Reminder[]>(r)),
+};
