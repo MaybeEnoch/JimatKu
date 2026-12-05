@@ -234,15 +234,22 @@ export const api = {
   updateMember: (id: number, body: Partial<Omit<Member, "id" | "age">>) => patch<Member>(`/api/profile/members/${id}`, body),
   archiveMember: (id: number) => del<{ status: "ok" }>(`/api/profile/members/${id}`),
 
-  receipts: (q: { status?: string; memberId?: number; from?: string; to?: string } = {}) => {
+  receipts: (q: { status?: string; memberId?: number; from?: string; to?: string; missingReceipt?: boolean } = {}) => {
     const params = new URLSearchParams();
-    for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== "") params.set(k, String(v));
+    for (const [k, v] of Object.entries(q))
+      if (v !== undefined && v !== "") params.set(k, v === true ? "1" : String(v));
     const qs = params.toString();
     return get<{ receipts: ReceiptListItem[] }>(`/api/receipts${qs ? `?${qs}` : ""}`);
   },
   receipt: (id: number) => get<ReceiptDetail>(`/api/receipts/${id}`),
   batch: (batchId: string) => get<{ batchId: string; items: BatchItem[] }>(`/api/receipts/batches/${batchId}`),
   manualReceipt: () => post<ReceiptDetail>("/api/receipts/manual"),
+  /** Attach a receipt photo to a hand-added entry; relief becomes confirmed. */
+  attachReceipt: (id: number, file: File) => {
+    const form = new FormData();
+    form.append("file", file, file.name);
+    return post<ReceiptDetail>(`/api/receipts/${id}/attach`, form);
+  },
   updateReceipt: (id: number, body: ReceiptPatch) => patch<ReceiptDetail>(`/api/receipts/${id}`, body),
   confirmReceipt: (id: number) => post<CheckResult>(`/api/receipts/${id}/confirm`),
   retryReceipt: (id: number) => post<ReceiptDetail>(`/api/receipts/${id}/retry-extraction`),
