@@ -8,6 +8,7 @@
     "build": "tsc && node -e \"const fs=require('fs');fs.cpSync('src/config/defaults','dist/config/defaults',{recursive:true})\"",
     "start": "node dist/index.js",
     "reset": "tsx src/scripts/reset.ts",
+    "smoke": "node ../scripts/smoke.mjs",
     "test": "vitest run",
     "test:watch": "vitest"
   },
