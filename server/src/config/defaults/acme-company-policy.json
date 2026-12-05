@@ -1,0 +1,763 @@
+{
+  "schemaVersion": 1,
+  "employer": {
+    "name": "Acme Sdn Bhd",
+    "registrationNo": "201801012345 (1234567-X)",
+    "claimsEmail": "claims@acme.example",
+    "claimsPortal": "MyAcme > Claims"
+  },
+  "documents": [
+    {
+      "id": "doc_handbook",
+      "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+      "title": "Employee Handbook 2026 - Section 7: Medical and Employee Benefits",
+      "issuedOn": "2025-12-15",
+      "precedence": 2
+    },
+    {
+      "id": "doc_memo",
+      "fileName": "Acme-HR-Memo-2026-014-Optical.pdf",
+      "title": "HR Memo HR-MEMO-2026-014 - Revision to Optical Benefit",
+      "issuedOn": "2026-06-16",
+      "precedence": 3
+    },
+    {
+      "id": "doc_glance",
+      "fileName": "Acme-Benefits-at-a-Glance-2026.png",
+      "title": "Your Benefits at a Glance 2026 (January 2026)",
+      "issuedOn": "2026-01-01",
+      "precedence": 1
+    }
+  ],
+  "benefitYear": {
+    "basis": "calendar",
+    "start": "2026-01-01",
+    "end": "2026-12-31",
+    "carryForward": false
+  },
+  "coordination": "insurance_first",
+  "claimRules": {
+    "submissionWindowDays": 60,
+    "yearEndCutoff": "2027-01-15",
+    "paymentSchedule": "Paid with the next monthly salary if approved by the 20th of the month.",
+    "requiredReceiptFields": [
+      "provider name, address and registration number",
+      "date of treatment or purchase",
+      "patient or customer name (medical, dental, optical, screening, vaccination, childcare)",
+      "itemised breakdown and total paid"
+    ],
+    "rejectedDocumentTypes": [
+      "quotation",
+      "payment_slip"
+    ],
+    "source": [
+      {
+        "documentId": "doc_handbook",
+        "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+        "page": 2,
+        "quote": "Claims must be submitted within 60 calendar days of the receipt date."
+      },
+      {
+        "documentId": "doc_handbook",
+        "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+        "page": 2,
+        "quote": "claims for expenses incurred in the 2026 benefit year must reach HR no later than 15 January 2027"
+      }
+    ],
+    "confidence": 0.97
+  },
+  "eligibility": {
+    "rules": [
+      {
+        "employmentType": "permanent_confirmed",
+        "eligibleBenefitIds": "all"
+      },
+      {
+        "employmentType": "probation",
+        "eligibleBenefitIds": [
+          "outpatient_gp",
+          "vaccination"
+        ]
+      },
+      {
+        "employmentType": "contract_12m_plus",
+        "eligibleBenefitIds": "all",
+        "note": "Pro-rated"
+      },
+      {
+        "employmentType": "intern_or_short_contract",
+        "eligibleBenefitIds": [],
+        "note": "Panel clinic visits for the employee only"
+      }
+    ],
+    "proration": "full_months_remaining_div_12",
+    "source": [
+      {
+        "documentId": "doc_handbook",
+        "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+        "page": 1,
+        "quote": "Outpatient GP (7.2) and Vaccination (7.7) only."
+      }
+    ],
+    "confidence": 0.95
+  },
+  "dependants": {
+    "spouseCovered": true,
+    "childMaxAge": 21,
+    "childMaxAgeStudying": 23,
+    "parentsCoveredOnlyBy": [
+      "family_care"
+    ],
+    "source": [
+      {
+        "documentId": "doc_handbook",
+        "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+        "page": 1,
+        "quote": "unmarried legal, adopted or step-children aged 21 and below, or aged 23 and below if in full-time tertiary education"
+      }
+    ],
+    "confidence": 0.96
+  },
+  "generalExclusions": [
+    {
+      "id": "gx_cosmetic",
+      "text": "Cosmetic or aesthetic treatment, including cosmetic dentistry",
+      "flags": {
+        "cosmetic": true
+      },
+      "expenseTypes": [
+        "dental_cosmetic"
+      ],
+      "source": [
+        {
+          "documentId": "doc_handbook",
+          "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+          "page": 2,
+          "quote": "Cosmetic or aesthetic treatment of any kind, including cosmetic dentistry."
+        }
+      ],
+      "confidence": 0.98
+    },
+    {
+      "id": "gx_supplements",
+      "text": "Vitamins, supplements and health products unless prescribed",
+      "expenseTypes": [
+        "supplement"
+      ],
+      "exceptWhen": {
+        "prescribed": true
+      },
+      "source": [
+        {
+          "documentId": "doc_handbook",
+          "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+          "page": 2,
+          "quote": "Vitamins, supplements, health foods, tonics and slimming products, unless prescribed"
+        }
+      ],
+      "confidence": 0.97
+    },
+    {
+      "id": "gx_otc",
+      "text": "Medication bought without a doctor's prescription",
+      "expenseTypes": [
+        "otc_medication"
+      ],
+      "source": [
+        {
+          "documentId": "doc_handbook",
+          "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+          "page": 2,
+          "quote": "Medication bought without a doctor's prescription (over-the-counter purchases at a pharmacy)."
+        }
+      ],
+      "confidence": 0.98
+    },
+    {
+      "id": "gx_consumables",
+      "text": "Personal protective items and medical consumables for general use",
+      "expenseTypes": [
+        "medical_consumable"
+      ],
+      "source": [
+        {
+          "documentId": "doc_handbook",
+          "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+          "page": 2,
+          "quote": "for example face masks, sanitiser, plasters"
+        }
+      ],
+      "confidence": 0.96
+    },
+    {
+      "id": "gx_hazard",
+      "text": "Injuries from hazardous sports, self-inflicted injuries, alcohol or drugs",
+      "source": [
+        {
+          "documentId": "doc_handbook",
+          "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+          "page": 2,
+          "quote": "Treatment of injuries from hazardous sports, self-inflicted injuries"
+        }
+      ],
+      "confidence": 0.9
+    },
+    {
+      "id": "gx_double",
+      "text": "Any amount already reimbursed by an insurer or another employer (enforced by insurance-first coordination)",
+      "source": [
+        {
+          "documentId": "doc_handbook",
+          "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+          "page": 2,
+          "quote": "Any amount already reimbursed by an insurer or another employer."
+        }
+      ],
+      "confidence": 0.98
+    }
+  ],
+  "benefits": [
+    {
+      "id": "outpatient_gp",
+      "name": "Outpatient GP",
+      "handbookRef": "7.2",
+      "category": "outpatient_gp",
+      "enabled": true,
+      "coveredRelationships": [
+        "self",
+        "spouse",
+        "child"
+      ],
+      "limitScope": "family",
+      "annualLimitSen": 150000,
+      "nonPanelPerVisitLimitSen": 6000,
+      "coveredExpenseTypes": [
+        "gp_consultation",
+        "prescribed_medication",
+        "medical_procedure_outpatient",
+        "lab_test"
+      ],
+      "excludedExpenseTypes": [
+        "otc_medication",
+        "supplement",
+        "medical_consumable"
+      ],
+      "conditions": [
+        "Panel clinics are cashless; non-panel visits reimbursed up to RM60 per visit."
+      ],
+      "source": [
+        {
+          "documentId": "doc_handbook",
+          "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+          "page": 3,
+          "quote": "RM1,500 per benefit year, shared by the employee and all dependants (family limit)."
+        },
+        {
+          "documentId": "doc_handbook",
+          "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+          "page": 3,
+          "quote": "Reimbursed up to RM60 per visit"
+        }
+      ],
+      "confidence": 0.97
+    },
+    {
+      "id": "specialist",
+      "name": "Specialist outpatient",
+      "handbookRef": "7.3",
+      "category": "specialist",
+      "enabled": true,
+      "coveredRelationships": [
+        "self",
+        "spouse",
+        "child"
+      ],
+      "limitScope": "family",
+      "annualLimitSen": 100000,
+      "perVisitLimitSen": 25000,
+      "coveredExpenseTypes": [
+        "specialist_consultation",
+        "prescribed_medication",
+        "lab_test",
+        "medical_procedure_outpatient"
+      ],
+      "excludedExpenseTypes": [
+        "otc_medication",
+        "supplement"
+      ],
+      "conditions": [
+        "GP referral letter required, except paediatric, obstetric and gynaecology specialists."
+      ],
+      "source": [
+        {
+          "documentId": "doc_handbook",
+          "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+          "page": 3,
+          "quote": "RM1,000 per benefit year, family limit."
+        }
+      ],
+      "confidence": 0.96
+    },
+    {
+      "id": "dental",
+      "name": "Dental",
+      "handbookRef": "7.4",
+      "category": "dental",
+      "enabled": true,
+      "coveredRelationships": [
+        "self",
+        "spouse",
+        "child"
+      ],
+      "limitScope": "family",
+      "annualLimitSen": 30000,
+      "perVisitLimitSen": null,
+      "coveredExpenseTypes": [
+        "dental_routine"
+      ],
+      "excludedExpenseTypes": [
+        "dental_orthodontic",
+        "dental_cosmetic",
+        "dental_prosthetic"
+      ],
+      "conditions": [
+        "Dentist registered with the Malaysian Dental Council."
+      ],
+      "source": [
+        {
+          "documentId": "doc_handbook",
+          "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+          "page": 3,
+          "quote": "RM300 per benefit year, family limit (shared by the employee and all dependants)."
+        }
+      ],
+      "confidence": 0.98
+    },
+    {
+      "id": "optical",
+      "name": "Optical",
+      "handbookRef": "7.5 as amended by HR-MEMO-2026-014",
+      "category": "optical",
+      "enabled": true,
+      "coveredRelationships": [
+        "self",
+        "child"
+      ],
+      "childMaxAge": 12,
+      "limitScope": "per_person",
+      "annualLimitSen": 40000,
+      "frequency": [
+        {
+          "expenseTypes": [
+            "spectacle_frame",
+            "spectacle_lenses",
+            "contact_lenses"
+          ],
+          "maxCount": 1,
+          "periodYears": 2,
+          "relationships": [
+            "self"
+          ]
+        },
+        {
+          "expenseTypes": [
+            "spectacle_frame",
+            "spectacle_lenses",
+            "contact_lenses"
+          ],
+          "maxCount": 1,
+          "periodYears": 1,
+          "relationships": [
+            "child"
+          ]
+        },
+        {
+          "expenseTypes": [
+            "eye_exam"
+          ],
+          "maxCount": 1,
+          "periodYears": 1
+        }
+      ],
+      "coveredExpenseTypes": [
+        "eye_exam",
+        "spectacle_frame",
+        "spectacle_lenses",
+        "contact_lenses"
+      ],
+      "excludedExpenseTypes": [
+        "optical_accessory"
+      ],
+      "conditions": [
+        "Children's optical expenses only for purchases on or after 1 July 2026.",
+        "Amounts reimbursed 1 Jan - 30 Jun 2026 count toward the RM400."
+      ],
+      "effectiveFrom": null,
+      "notes": "Memo (precedence 3) overrides Handbook 7.5 (RM300, employee only) and the January 'at a glance' sheet.",
+      "source": [
+        {
+          "documentId": "doc_memo",
+          "fileName": "Acme-HR-Memo-2026-014-Optical.pdf",
+          "page": 1,
+          "quote": "RM400 per benefit year"
+        },
+        {
+          "documentId": "doc_memo",
+          "fileName": "Acme-HR-Memo-2026-014-Optical.pdf",
+          "page": 1,
+          "quote": "Employee, and children aged 12 and below"
+        },
+        {
+          "documentId": "doc_handbook",
+          "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+          "page": 4,
+          "quote": "once every two benefit years per person"
+        }
+      ],
+      "confidence": 0.93,
+      "relationshipEffectiveFrom": {
+        "child": "2026-07-01"
+      }
+    },
+    {
+      "id": "health_screening",
+      "name": "Health screening",
+      "handbookRef": "7.6",
+      "category": "health_screening",
+      "enabled": true,
+      "coveredRelationships": [
+        "self",
+        "spouse"
+      ],
+      "limitScope": "per_person",
+      "annualLimitSen": 50000,
+      "frequency": [
+        {
+          "expenseTypes": [
+            "health_screening"
+          ],
+          "maxCount": 1,
+          "periodYears": 1
+        }
+      ],
+      "coveredExpenseTypes": [
+        "health_screening",
+        "lab_test"
+      ],
+      "excludedExpenseTypes": [],
+      "conditions": [
+        "MOH-registered hospital, clinic or laboratory."
+      ],
+      "source": [
+        {
+          "documentId": "doc_handbook",
+          "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+          "page": 4,
+          "quote": "RM500 per person per benefit year, one screening per person per year."
+        }
+      ],
+      "confidence": 0.97
+    },
+    {
+      "id": "vaccination",
+      "name": "Vaccination",
+      "handbookRef": "7.7",
+      "category": "vaccination",
+      "enabled": true,
+      "coveredRelationships": [
+        "self",
+        "spouse",
+        "child"
+      ],
+      "limitScope": "per_person",
+      "annualLimitSen": 20000,
+      "coveredExpenseTypes": [
+        "vaccination"
+      ],
+      "excludedExpenseTypes": [],
+      "conditions": [
+        "NPRA-registered vaccine administered by a registered medical practitioner; includes the administration/consultation fee."
+      ],
+      "source": [
+        {
+          "documentId": "doc_handbook",
+          "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+          "page": 4,
+          "quote": "RM200 per person per benefit year."
+        }
+      ],
+      "confidence": 0.97
+    },
+    {
+      "id": "mental_health",
+      "name": "Mental health",
+      "handbookRef": "7.8",
+      "category": "mental_health",
+      "enabled": true,
+      "coveredRelationships": [
+        "self"
+      ],
+      "limitScope": "employee",
+      "annualLimitSen": 60000,
+      "coveredExpenseTypes": [
+        "mental_health_consult"
+      ],
+      "excludedExpenseTypes": [],
+      "conditions": [
+        "Plus 6 free cashless EAP sessions per year (not charged to the limit)."
+      ],
+      "source": [
+        {
+          "documentId": "doc_handbook",
+          "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+          "page": 5,
+          "quote": "RM600 per benefit year for consultations with a registered clinical psychologist, counsellor or psychiatrist"
+        }
+      ],
+      "confidence": 0.95
+    },
+    {
+      "id": "maternity",
+      "name": "Maternity",
+      "handbookRef": "7.9",
+      "category": "maternity",
+      "enabled": true,
+      "coveredRelationships": [
+        "self",
+        "spouse"
+      ],
+      "limitScope": "employee",
+      "annualLimitSen": null,
+      "perEventLimitSen": 300000,
+      "maxEventsLifetime": 2,
+      "coveredExpenseTypes": [
+        "maternity_delivery",
+        "maternity_prenatal_postnatal"
+      ],
+      "excludedExpenseTypes": [],
+      "conditions": [
+        "12 months of service at the date of delivery."
+      ],
+      "source": [
+        {
+          "documentId": "doc_handbook",
+          "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+          "page": 5,
+          "quote": "RM3,000 per confinement (normal or caesarean delivery), maximum two confinements during employment."
+        }
+      ],
+      "confidence": 0.95
+    },
+    {
+      "id": "wellness_fitness",
+      "name": "Wellness and fitness",
+      "handbookRef": "7.10",
+      "category": "wellness_fitness",
+      "enabled": true,
+      "coveredRelationships": [
+        "self"
+      ],
+      "limitScope": "employee",
+      "annualLimitSen": 60000,
+      "coveredExpenseTypes": [
+        "sports_membership",
+        "sports_facility_fee",
+        "sports_competition_fee",
+        "sports_equipment"
+      ],
+      "excludedExpenseTypes": [
+        "sports_attire",
+        "supplement"
+      ],
+      "conditions": [],
+      "source": [
+        {
+          "documentId": "doc_handbook",
+          "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+          "page": 5,
+          "quote": "Sports attire and footwear, supplements"
+        }
+      ],
+      "confidence": 0.96
+    },
+    {
+      "id": "flexi_lifestyle",
+      "name": "Flexi lifestyle",
+      "handbookRef": "7.11",
+      "category": "flexi_lifestyle",
+      "enabled": true,
+      "coveredRelationships": [
+        "self",
+        "spouse",
+        "child"
+      ],
+      "limitScope": "employee",
+      "annualLimitSen": 80000,
+      "frequency": [
+        {
+          "expenseTypes": [
+            "computer_device"
+          ],
+          "maxCount": 1,
+          "periodYears": 1
+        }
+      ],
+      "coveredExpenseTypes": [
+        "book",
+        "computer_device",
+        "internet_bill",
+        "skills_course"
+      ],
+      "excludedExpenseTypes": [
+        "stationery",
+        "device_accessory",
+        "extended_warranty"
+      ],
+      "conditions": [
+        "Employee benefit; purchases may be for family use."
+      ],
+      "source": [
+        {
+          "documentId": "doc_handbook",
+          "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+          "page": 6,
+          "quote": "Stationery, device accessories (cases, sleeves, chargers, earphones), extended warranties"
+        }
+      ],
+      "confidence": 0.94
+    },
+    {
+      "id": "childcare",
+      "name": "Childcare subsidy",
+      "handbookRef": "7.12",
+      "category": "childcare",
+      "enabled": true,
+      "coveredRelationships": [
+        "child"
+      ],
+      "childMaxAge": 6,
+      "limitScope": "per_person",
+      "annualLimitSen": 180000,
+      "perMonthLimitSen": 15000,
+      "maxPersons": 2,
+      "coveredExpenseTypes": [
+        "childcare_fee"
+      ],
+      "excludedExpenseTypes": [],
+      "conditions": [
+        "Child aged 6 and below on 1 January of the benefit year.",
+        "Centre registered with JKM or KPM; registration number on the receipt.",
+        "One claim per child per month."
+      ],
+      "source": [
+        {
+          "documentId": "doc_handbook",
+          "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+          "page": 6,
+          "quote": "RM150 per child per month of fees, maximum RM1,800 per child per benefit year"
+        }
+      ],
+      "confidence": 0.96
+    },
+    {
+      "id": "family_care",
+      "name": "Family Care (parents)",
+      "handbookRef": "7.13",
+      "category": "family_care",
+      "enabled": true,
+      "coveredRelationships": [
+        "parent"
+      ],
+      "limitScope": "family",
+      "annualLimitSen": 100000,
+      "coveredExpenseTypes": [
+        "gp_consultation",
+        "specialist_consultation",
+        "prescribed_medication",
+        "dental_routine",
+        "health_screening",
+        "lab_test",
+        "vaccination"
+      ],
+      "excludedExpenseTypes": [
+        "dental_cosmetic"
+      ],
+      "conditions": [
+        "Own parents only (not parents-in-law); proof of relationship on first claim."
+      ],
+      "source": [
+        {
+          "documentId": "doc_handbook",
+          "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+          "page": 6,
+          "quote": "RM1,000 per benefit year, shared by both parents."
+        }
+      ],
+      "confidence": 0.96
+    },
+    {
+      "id": "professional_development",
+      "name": "Professional development",
+      "handbookRef": "7.14",
+      "category": "professional_development",
+      "enabled": true,
+      "coveredRelationships": [
+        "self"
+      ],
+      "limitScope": "employee",
+      "annualLimitSen": 200000,
+      "requiresPreApproval": true,
+      "coveredExpenseTypes": [
+        "skills_course",
+        "tertiary_education_fee"
+      ],
+      "excludedExpenseTypes": [],
+      "conditions": [
+        "Written manager pre-approval before enrolment.",
+        "Repay if resigning within 12 months of a reimbursement above RM1,000."
+      ],
+      "source": [
+        {
+          "documentId": "doc_handbook",
+          "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+          "page": 7,
+          "quote": "Written pre-approval from the employee's manager before enrolment is required"
+        }
+      ],
+      "confidence": 0.95
+    },
+    {
+      "id": "hospitalisation",
+      "name": "Hospitalisation and surgery",
+      "handbookRef": "7.15",
+      "category": "hospitalisation",
+      "enabled": false,
+      "coveredRelationships": [],
+      "limitScope": "employee",
+      "annualLimitSen": null,
+      "coveredExpenseTypes": [],
+      "excludedExpenseTypes": [
+        "hospital_room_board",
+        "hospital_icu",
+        "hospital_supplies_services",
+        "surgeon_fee",
+        "anaesthetist_fee",
+        "operating_theatre",
+        "inpatient_physician_visit"
+      ],
+      "conditions": [
+        "Inpatient care is covered by the Company group policy, not reimbursed under the handbook."
+      ],
+      "source": [
+        {
+          "documentId": "doc_handbook",
+          "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+          "page": 7,
+          "quote": "Inpatient hospitalisation and surgery are covered by the Company group policy and are not reimbursed under this section."
+        }
+      ],
+      "confidence": 0.94
+    }
+  ],
+  "taxNote": "Employees may not claim personal income tax relief for any part of an expense that has been reimbursed by the Company or an insurer."
+}

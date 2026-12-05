@@ -1,0 +1,287 @@
+# JimatKu API
+
+Base URL: `http://localhost:4000` (the web app proxies `/api`). JSON in and out, except uploads (`multipart/form-data`, field `files`). There is no login: every call acts for the single seeded user.
+
+**Money is always integer sen** (`48000` = RM480.00). Dates are `YYYY-MM-DD`. "Today" can be pinned with `JIMATKU_TODAY` (tests use 2026-12-04).
+
+## Errors
+
+Every error has the same shape:
+
+```json
+{ "error": { "code": "receipt_locked", "message": "a claim was submitted for this receipt", "details": null } }
+```
+
+| Status | Codes |
+|---|---|
+| 400 | `validation_failed` (zod `details` with field paths), `bad_request`, `invalid_id`, `invalid_member`, `invalid_documents`, `no_files` |
+| 404 | `not_found`, `version_not_found`, `document_not_found`, `job_not_found` (also any unknown `/api/*` path) |
+| 409 | `invalid_transition`, `claim_exists`, `receipt_locked`, `receipt_busy`, `not_checked`, `cannot_retry`, `no_file`, `extraction_in_progress`, `version_not_draft`, `self_exists`, `self_immutable`, `self_undeletable`, `member_has_claims` |
+| 413 | `file_too_large` (10 MB per file) |
+| 415 | `unsupported_file_type` (checked from the file bytes, not the name) |
+| 422 | `policy_invalid` (`details`: `[{ path, message }]`), `receipt_incomplete` |
+| 500 | `internal_error` |
+
+Receipt and policy reading errors are stored on the receipt or job, not thrown: `ai_not_configured`, `ai_unreachable`, `ai_timeout`, `ai_invalid_output`, `pdf_too_many_pages`, `file_missing`, `interrupted`.
+
+## Health and AI status
+
+| Method | Path | Response |
+|---|---|---|
+| GET | `/api/health` | `{ "status": "ok" }` |
+| GET | `/api/ai/status` | `{ configured, baseUrl, receiptModel, docModel, reachable, availableModels, fallbackEnabled }`. Reachability is cached for 5 minutes; always 200; never contains the key. |
+
+## Profile
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | `/api/profile` | | `{ user, members }`: `user` = `{ name, employerName, employmentType, employmentStartDate, estAnnualChargeableIncomeSen, taxResident, marginalTaxRatePercent }`; each member = `{ id, name, relationship, dob, age, isDisabled, isStudying, aliases }` |
+| PATCH | `/api/profile` | any of `name`, `employerName`, `employmentType` (`permanent_confirmed`, `probation`, `contract_12m_plus`, `intern_or_short_contract`), `employmentStartDate`, `estAnnualChargeableIncomeSen`, `taxResident` | the full profile. Omitted fields and the members are kept. |
+| POST | `/api/profile/members` | `{ name, relationship (spouse, child, parent, grandparent), dob, isDisabled?, isStudying?, aliases? }` | 201 with the member. A second `self` gives 409 `self_exists`. |
+| PATCH | `/api/profile/members/:id` | same fields, all optional | the member |
+| DELETE | `/api/profile/members/:id` | | `{ status: "ok" }` (archived, not deleted; the self member gives 409) |
+
+## Policies (`:kind` = `company` or `insurance`)
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | `/api/policies/:kind` | | `{ config, versionId, version, source, activatedAt, documentIds, summary, documents }` for the active version |
+| GET | `/api/policies/:kind/catalog` | | the editor catalog: groups and fields with labels, help text and controls |
+| GET | `/api/policies/:kind/template` | | `{ config }`: an empty valid starting point |
+| GET | `/api/policies/:kind/versions` | | `{ versions: [{ id, version, status (draft, active, archived), source (seed, ai, fallback, manual), createdAt, activatedAt, documentIds, summary }] }` |
+| GET | `/api/policies/:kind/versions/:id` | | the version with its `config` |
+| POST | `/api/policies/:kind/versions/:id/activate` | | `{ activated, versionId, version, pendingReceiptsAffected }`. Archived versions can be activated again (rollback). |
+| POST | `/api/policies/:kind/drafts` | `{ from: "active" \| "template" \| <versionId> }` | 201 with the new draft and its `config` |
+| PUT | `/api/policies/:kind/draft/:versionId` | the full config | the saved draft, plus `diffVsActive: [{ path, label, before, after }]`. 422 `policy_invalid` with field paths; 409 `version_not_draft`. |
+| POST | `/api/policies/:kind/reset-demo` | | activates a new version with the bundled demo config |
+| POST | `/api/policies/:kind/documents` | multipart `files` (1 to 10 PDF or images) | 201 `{ uploaded: [document + duplicate], documents }`. A file already uploaded returns the existing document. |
+| PATCH | `/api/policies/:kind/documents/:id` | `{ title?, issuedOn?, precedence? }` | the document |
+| DELETE | `/api/policies/:kind/documents/:id` | | `{ deleted: true, id }` |
+| POST | `/api/policies/:kind/extract` | `{ documentIds: string[] }` (in precedence order) | 202 `{ jobId }`. 409 `extraction_in_progress` while another job runs. |
+| GET | `/api/policies/:kind/extract/:jobId` | | `{ id, kind, status (queued, running, succeeded, failed), stage, progress, usedFallback, error?, result? }`; `result` = `{ draftVersionId, config, conflicts, missing, warnings, diff }` |
+
+A document is `{ id, kind, fileId, fileName, title, issuedOn, precedence, mime, sizeBytes, sha256, uploadedAt, fileUrl }`. File URLs are `/api/files/:id`; no response contains a file-system path.
+
+## Receipts
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| POST | `/api/receipts/batch` | multipart `files` (up to 20) | 202 `{ batchId, items: [{ receiptId, fileName, fileUrl, status }] }`. A file uploaded before gives `status: "duplicate", duplicateOf`. Reading runs in the background, 3 at a time. |
+| GET | `/api/receipts/batches/:batchId` | | `{ batchId, items: [{ receiptId, fileName, fileUrl, status, stage, progress, merchantName, totalSen, warnings, error }] }` |
+| POST | `/api/receipts/manual` | | 201 with the receipt: a blank receipt to fill in (source `manual`) |
+| GET | `/api/receipts` | query `status`, `from`, `to`, `memberId` | `{ receipts: [header + summary] }`, where `summary` = `{ insuranceSen, companySen, outOfPocketSen, reliefSen, estTaxSavedSen }` once checked |
+| GET | `/api/receipts/:id` | | the header, `lineItems`, `reviewIssues`, `currentCheck` (a CheckResult or null), `claims`, `taxReliefRecords`, `locked` |
+| PATCH | `/api/receipts/:id` | any header field (`documentType`, `merchantName`, `date`, `dischargeDate`, `patientMemberId`, `diagnosis`, `totalSen`, ...), `lineItems: [{ description, quantity, unitPriceSen, amountSen, expenseType, flags }]`, `preApprovalConfirmed`, `totalMismatchAccepted`, `acknowledgeWarnings` | the receipt. Editing a checked receipt cancels its pending claims and returns it to `ready`. 409 `receipt_locked` once a claim is submitted. |
+| POST | `/api/receipts/:id/confirm` | | the CheckResult. 422 `receipt_incomplete` while review issues remain. |
+| POST | `/api/receipts/:id/check` | | re-check a checked receipt with the active settings; claim ids are kept |
+| POST | `/api/receipts/confirm-all` | `{ receiptIds: number[] }` | `{ results: [{ receiptId, ok, result?, error? }], skipped: [{ receiptId, reason }] }`. Ready receipts are checked in receipt-date order, so earlier receipts use shared limits first. |
+| POST | `/api/receipts/recheck-pending` | | `{ rechecked, changed }`: re-check every receipt with pending claims (after activating new settings) |
+| POST | `/api/receipts/:id/retry-extraction` | | 202 with the receipt; it is read again in the background |
+| DELETE | `/api/receipts/:id` | | `{ deleted: true, id }`. 409 once a claim is submitted. |
+
+Receipt `status`: `uploaded`, `extracting`, `needs_review`, `ready`, `checked`, `failed`.
+
+## Claims and tax relief records
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | `/api/claims` | query `status` (comma list; default pending, submitted, paid, rejected), `channel` | `[{ id, receiptId, channel, benefitId, benefitName, memberName, amountSen, status, deadline, daysLeft, submittedAt, paidAt, rejectedReason, merchantName, receiptDate }]` |
+| PATCH | `/api/claims/:id` | `{ status, rejectedReason? }` | the claim. Allowed: pending → submitted or cancelled; submitted → paid or rejected; rejected → pending (re-checks the receipt). Others: 409 `invalid_transition`. |
+| GET | `/api/tax-relief` | query `ya` | `[{ id, ya, poolCode, itemCode, memberId, amountSen, status, merchantName, receiptId }]` |
+| PATCH | `/api/tax-relief/:id` | `{ status }` | the record. Allowed: planned → kept or cancelled; kept → filed or cancelled; filed → cancelled. |
+
+## Dashboard
+
+| Method | Path | Response |
+|---|---|---|
+| GET | `/api/balances` | `company`: per benefit (and per person where the limit is per person) `{ benefitId, name, scope, periodEnd, deadline, memberId, memberName, limitSen, pendingSen, submittedSen, paidSen, usedSen, remainingSen }`; `insurance`: `{ planName, policyYearStart, policyYearEnd, persons: [{ name, limitGroups, coInsurance }] }`; `tax`: `{ ya, pools: [{ poolCode, name, limitSen, usedSen, items }], reliefSen, estTaxSavedSen, marginalTaxRatePercent, expenseDeadline, disclaimer }` |
+| GET | `/api/reminders` | `{ reminders: [{ id, type, severity (urgent, warning, info), title, detail, date, daysLeft, action: { label, href } }] }`, built only from data (claim deadlines, benefit year ends, relief deadlines) |
+| GET | `/api/summary?year=2026` | `{ year, receiptsCount, totalSpentSen, insurancePaysSen, companyPaysSen, receivedSen, pendingClaimsSen, outOfPocketSen, reliefSen, estTaxSavedSen, needsReviewCount }` |
+| GET | `/api/examples/receipts` | `{ examples: [{ id, title, url, fileName, thumbnailUrl, headline }] }` (the 12 example receipts) |
+| GET | `/api/files/:id` | the stored file with its content type |
+
+## Development
+
+| Method | Path | Response |
+|---|---|---|
+| POST | `/api/dev/reset` | `{ status: "ok", reset: true }`: restores the seed data (5 family members, demo handbook and insurance, no receipts) and deletes uploaded files. Not mounted when `NODE_ENV=production`. |
+
+## Example: the headline dental receipt
+
+`POST /api/receipts/:id/confirm` for `01-dental-aina-rm480.png` (RM480: scaling and two fillings for Aina) after the demo handbook and policy are active. Insurance pays nothing (routine dental is excluded), the company pays its RM300 family dental limit, Aina pays RM180, and that RM180 is medical-expenses relief worth about RM34.20 at 19%.
+
+The engine cites the policy clause once per line item; the web app shows each citation once.
+
+```json
+{
+  "receiptId": 1,
+  "checkVersion": 1,
+  "checkedAt": "2026-12-05T00:55:06.538Z",
+  "policyVersions": {
+    "company": 3,
+    "insurance": 4
+  },
+  "reliefYa": 2026,
+  "order": [
+    "insurance",
+    "company",
+    "tax"
+  ],
+  "totalSen": 48000,
+  "insurancePaysSen": 0,
+  "companyPaysSen": 30000,
+  "outOfPocketSen": 18000,
+  "reliefSen": 18000,
+  "estTaxSavedSen": 3420,
+  "channels": {
+    "insurance": {
+      "status": "not_covered",
+      "amountSen": 0,
+      "reason": "Routine dental treatment, scaling, fillings, extraction, orthodontics and dentures are excluded (only accidental dental is covered)",
+      "citations": [
+        {
+          "documentId": "7fd169c324bef27e610a530a",
+          "fileName": "MyHealth-Plus-Policy-Wording.pdf",
+          "page": 2,
+          "quote": "Routine dental treatment, scaling, fillings, extraction, orthodontics, dentures and any dental care, except Accidental Dental Treatment"
+        },
+        {
+          "documentId": "7fd169c324bef27e610a530a",
+          "fileName": "MyHealth-Plus-Policy-Wording.pdf",
+          "page": 2,
+          "quote": "Routine dental treatment, scaling, fillings, extraction, orthodontics, dentures and any dental care, except Accidental Dental Treatment"
+        },
+        {
+          "documentId": "7fd169c324bef27e610a530a",
+          "fileName": "MyHealth-Plus-Policy-Wording.pdf",
+          "page": 2,
+          "quote": "Routine dental treatment, scaling, fillings, extraction, orthodontics, dentures and any dental care, except Accidental Dental Treatment"
+        },
+        {
+          "documentId": "7fd169c324bef27e610a530a",
+          "fileName": "MyHealth-Plus-Policy-Wording.pdf",
+          "page": 2,
+          "quote": "Routine dental treatment, scaling, fillings, extraction, orthodontics, dentures and any dental care, except Accidental Dental Treatment"
+        }
+      ],
+      "breakdown": {
+        "eligibleSen": 0,
+        "notCoveredSen": 48000,
+        "excessSen": 0,
+        "copaySen": 0,
+        "coInsuranceSen": 0
+      }
+    },
+    "company": {
+      "status": "claimable",
+      "amountSen": 30000,
+      "reason": "Dental RM300.00 (limit reached)",
+      "deadline": "2027-01-15",
+      "daysLeft": 41,
+      "perBenefit": [
+        {
+          "benefitId": "dental",
+          "benefitName": "Dental",
+          "amountSen": 30000,
+          "limitSen": 30000,
+          "remainingAfterSen": 0,
+          "poolKey": "company:dental:family"
+        }
+      ],
+      "citations": [
+        {
+          "documentId": "94ab48b94b2ffd0e67d16604",
+          "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+          "page": 3,
+          "quote": "RM300 per benefit year, family limit (shared by the employee and all dependants)."
+        }
+      ],
+      "benefitId": "dental",
+      "benefitName": "Dental",
+      "limitSen": 30000,
+      "remainingAfterSen": 0
+    },
+    "tax": {
+      "status": "eligible",
+      "reliefSen": 18000,
+      "estTaxSavedSen": 3420,
+      "reason": "Dental examination and treatment RM180.00",
+      "items": [
+        {
+          "poolCode": "MEDICAL_SELF_FAMILY",
+          "poolName": "Medical expenses (self, spouse, child)",
+          "itemCode": "MED_DENTAL",
+          "itemName": "Dental examination and treatment",
+          "reliefSen": 18000,
+          "poolRemainingAfterSen": 937000,
+          "subRemainingAfterSen": 82000,
+          "reason": "Dental examination and treatment, RM1,000.00 sub-limit within RM10,000.00 Medical expenses (self, spouse, child)"
+        }
+      ],
+      "expenseDeadline": "2026-12-31",
+      "filingNote": "Filing dates extrapolated from the YA2025 programme; LHDN publishes the YA2026 programme in early 2027. Keep receipts for 7 years.",
+      "disclaimer": "Estimates for planning only, not tax advice. Figures for YA2026 were cross-checked across three Malaysian tax guides (luluinsure.my, swingvy.com, cukaimax.com, all reviewed Nov 2026); LHDN's own YA2026 relief page could not be read. Verify at hasil.gov.my before filing."
+    }
+  },
+  "lineItems": [
+    {
+      "lineItemId": 1,
+      "description": "Consultation",
+      "expenseType": "dental_routine",
+      "amountSen": 3000,
+      "insuranceSen": 0,
+      "companySen": 2093,
+      "netSen": 907,
+      "reliefSen": 907,
+      "notes": [
+        "Insurance: Routine dental treatment, scaling, fillings, extraction, orthodontics and dentures are excluded (only accidental dental is covered)",
+        "Company: Dental pays up to its limit"
+      ]
+    },
+    {
+      "lineItemId": 2,
+      "description": "Scaling & polishing",
+      "expenseType": "dental_routine",
+      "amountSen": 12000,
+      "insuranceSen": 0,
+      "companySen": 8372,
+      "netSen": 3628,
+      "reliefSen": 3628,
+      "notes": [
+        "Insurance: Routine dental treatment, scaling, fillings, extraction, orthodontics and dentures are excluded (only accidental dental is covered)",
+        "Company: Dental pays up to its limit"
+      ]
+    },
+    {
+      "lineItemId": 3,
+      "description": "Composite filling (36, 46)",
+      "expenseType": "dental_routine",
+      "amountSen": 28000,
+      "insuranceSen": 0,
+      "companySen": 19535,
+      "netSen": 8465,
+      "reliefSen": 8465,
+      "notes": [
+        "Insurance: Routine dental treatment, scaling, fillings, extraction, orthodontics and dentures are excluded (only accidental dental is covered)",
+        "Company: Dental pays up to its limit"
+      ]
+    },
+    {
+      "lineItemId": 4,
+      "description": "Periapical X-ray",
+      "expenseType": "dental_routine",
+      "amountSen": 5000,
+      "insuranceSen": 0,
+      "companySen": 0,
+      "netSen": 5000,
+      "reliefSen": 5000,
+      "notes": [
+        "Insurance: Routine dental treatment, scaling, fillings, extraction, orthodontics and dentures are excluded (only accidental dental is covered)",
+        "Company: Dental limit is used up"
+      ]
+    }
+  ],
+  "needsReview": [],
+  "disclaimer": "Estimates for planning only, not tax advice. Figures for YA2026 were cross-checked across three Malaysian tax guides (luluinsure.my, swingvy.com, cukaimax.com, all reviewed Nov 2026); LHDN's own YA2026 relief page could not be read. Verify at hasil.gov.my before filing."
+}
+```

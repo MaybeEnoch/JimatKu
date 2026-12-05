@@ -1,0 +1,1185 @@
+{
+  "schemaVersion": 1,
+  "assumptions": {
+    "today": "2026-12-04",
+    "freshDatabase": true,
+    "processedAlone": true,
+    "marginalTaxRatePercent": 19,
+    "company": "reference/acme-company-policy.json",
+    "insurance": "reference/myhealth-plus-policy.json",
+    "reliefs": "reference/lhdn-reliefs-ya2026.json"
+  },
+  "receipts": [
+    {
+      "title": "Dental visit: scaling + 2 fillings (Aina)",
+      "headline": true,
+      "extraction": {
+        "documentType": "official_receipt",
+        "merchant": {
+          "name": "Taming Sari Dental Clinic",
+          "registrationNo": "KKLIU 2187/2021",
+          "address": "23, Jalan Bunga Raya, Taman Melawati, 53100 Kuala Lumpur"
+        },
+        "receiptNo": "TSD-2611-0457",
+        "date": "2026-11-18",
+        "patientName": "AINA BINTI RAHMAN",
+        "payerName": null,
+        "diagnosis": null,
+        "lineItems": [
+          {
+            "description": "Consultation",
+            "quantity": 1,
+            "unitPriceSen": 3000,
+            "amountSen": 3000,
+            "expenseType": "dental_routine",
+            "flags": {
+              "registeredProvider": true
+            },
+            "confidence": 0.95
+          },
+          {
+            "description": "Scaling & polishing",
+            "quantity": 1,
+            "unitPriceSen": 12000,
+            "amountSen": 12000,
+            "expenseType": "dental_routine",
+            "flags": {
+              "registeredProvider": true
+            },
+            "confidence": 0.95
+          },
+          {
+            "description": "Composite filling (36, 46)",
+            "quantity": 2,
+            "unitPriceSen": 14000,
+            "amountSen": 28000,
+            "expenseType": "dental_routine",
+            "flags": {
+              "registeredProvider": true
+            },
+            "confidence": 0.95
+          },
+          {
+            "description": "Periapical X-ray",
+            "quantity": 1,
+            "unitPriceSen": 5000,
+            "amountSen": 5000,
+            "expenseType": "dental_routine",
+            "flags": {
+              "registeredProvider": true
+            },
+            "confidence": 0.95
+          }
+        ],
+        "subtotalSen": 48000,
+        "taxSen": null,
+        "discountSen": null,
+        "totalSen": 48000,
+        "paymentMethod": "Debit card",
+        "dischargeDate": null,
+        "currency": "MYR",
+        "overallConfidence": 0.95,
+        "warnings": []
+      },
+      "expected": {
+        "patient": "Aina Rahman",
+        "relationship": "self",
+        "insurance": {
+          "status": "not_covered",
+          "paidSen": 0,
+          "reason": "Routine dental excluded (Policy Wording Part 4.1); only accidental dental is covered"
+        },
+        "company": {
+          "benefitId": "dental",
+          "status": "claimable",
+          "paidSen": 30000,
+          "remainingAfterSen": 0,
+          "deadline": "2027-01-15",
+          "reason": "Dental RM300/yr family limit; RM180 above the limit is not reimbursed"
+        },
+        "outOfPocketSen": 18000,
+        "tax": {
+          "reliefCode": "MED_DENTAL",
+          "pool": "MEDICAL_SELF_FAMILY",
+          "status": "eligible",
+          "reliefSen": 18000,
+          "estTaxSavedSen": 3420,
+          "reason": "Dental treatment for self, RM1,000 sub-limit within RM10,000 medical relief; only the RM180 you paid yourself counts"
+        }
+      },
+      "url": "/examples/receipts/01-dental-aina-rm480.png",
+      "fileName": "01-dental-aina-rm480.png",
+      "sha256": "ee66a50db2c6cbf165aa9f4b72d35885b332c971bc65e42588e8a4216fd20893"
+    },
+    {
+      "title": "GP visit for fever (Danish, non-panel)",
+      "extraction": {
+        "documentType": "receipt",
+        "merchant": {
+          "name": "Klinik Seri Murni",
+          "registrationNo": "KKLIU 0942/2019",
+          "address": "No. 5, Jalan SS2/24, 47300 Petaling Jaya"
+        },
+        "receiptNo": "KSM-26-118734",
+        "date": "2026-11-25",
+        "patientName": "DANISH BIN HAKIM",
+        "payerName": null,
+        "diagnosis": "Acute URTI with fever",
+        "lineItems": [
+          {
+            "description": "Consultation",
+            "quantity": 1,
+            "unitPriceSen": 3500,
+            "amountSen": 3500,
+            "expenseType": "gp_consultation",
+            "flags": {
+              "panelProvider": false
+            },
+            "confidence": 0.95
+          },
+          {
+            "description": "Paracetamol syrup 120ml",
+            "quantity": 1,
+            "unitPriceSen": 1200,
+            "amountSen": 1200,
+            "expenseType": "prescribed_medication",
+            "flags": {
+              "prescribed": true
+            },
+            "confidence": 0.95
+          },
+          {
+            "description": "Amoxicillin susp 125mg/5ml",
+            "quantity": 1,
+            "unitPriceSen": 2800,
+            "amountSen": 2800,
+            "expenseType": "prescribed_medication",
+            "flags": {
+              "prescribed": true
+            },
+            "confidence": 0.95
+          },
+          {
+            "description": "Saline nasal spray",
+            "quantity": 1,
+            "unitPriceSen": 500,
+            "amountSen": 500,
+            "expenseType": "prescribed_medication",
+            "flags": {
+              "prescribed": true
+            },
+            "confidence": 0.95
+          }
+        ],
+        "subtotalSen": 8000,
+        "taxSen": null,
+        "discountSen": null,
+        "totalSen": 8000,
+        "paymentMethod": "Cash",
+        "dischargeDate": null,
+        "currency": "MYR",
+        "overallConfidence": 0.95,
+        "warnings": []
+      },
+      "expected": {
+        "patient": "Danish (son)",
+        "relationship": "child",
+        "insurance": {
+          "benefitId": "opd_gp",
+          "status": "claimable",
+          "paidSen": 6400,
+          "deadline": "2026-12-25",
+          "reason": "Outpatient Rider GP RM100/visit; non-panel 20% co-payment (RM16)"
+        },
+        "company": {
+          "benefitId": "outpatient_gp",
+          "status": "claimable",
+          "paidSen": 1600,
+          "remainingAfterSen": 148400,
+          "deadline": "2027-01-15",
+          "reason": "Insurance first; company pays the RM16 balance (non-panel cap RM60/visit)"
+        },
+        "outOfPocketSen": 0,
+        "tax": {
+          "reliefCode": null,
+          "status": "not_eligible",
+          "reliefSen": 0,
+          "estTaxSavedSen": 0,
+          "reason": "Ordinary outpatient treatment for a minor illness is not an LHDN relief (and it was fully reimbursed)"
+        }
+      },
+      "url": "/examples/receipts/02-gp-clinic-danish-fever.png",
+      "fileName": "02-gp-clinic-danish-fever.png",
+      "sha256": "02e7e769e8c5360a1d5dd4b4e3a78500d628a07693815f317c4d189e9e6110c4"
+    },
+    {
+      "title": "New spectacles + eye test (Aina)",
+      "extraction": {
+        "documentType": "tax_invoice",
+        "merchant": {
+          "name": "Vision Point Optometry",
+          "registrationNo": "202001023456 (1378888-T)",
+          "address": "G-12, Plaza Damas, 50480 Kuala Lumpur"
+        },
+        "receiptNo": "VPO-26-03318",
+        "date": "2026-11-02",
+        "patientName": "AINA BINTI RAHMAN",
+        "payerName": null,
+        "diagnosis": null,
+        "lineItems": [
+          {
+            "description": "Comprehensive eye examination",
+            "quantity": 1,
+            "unitPriceSen": 4000,
+            "amountSen": 4000,
+            "expenseType": "eye_exam",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "Frame titanium VP-T812",
+            "quantity": 1,
+            "unitPriceSen": 28000,
+            "amountSen": 28000,
+            "expenseType": "spectacle_frame",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "Single vision lens 1.60 bluecut",
+            "quantity": 1,
+            "unitPriceSen": 30000,
+            "amountSen": 30000,
+            "expenseType": "spectacle_lenses",
+            "flags": {},
+            "confidence": 0.95
+          }
+        ],
+        "subtotalSen": 62000,
+        "taxSen": null,
+        "discountSen": null,
+        "totalSen": 62000,
+        "paymentMethod": "Visa",
+        "dischargeDate": null,
+        "currency": "MYR",
+        "overallConfidence": 0.95,
+        "warnings": []
+      },
+      "expected": {
+        "patient": "Aina Rahman",
+        "relationship": "self",
+        "insurance": {
+          "status": "not_covered",
+          "paidSen": 0,
+          "reason": "Optical care excluded (Policy Wording Part 4.2)"
+        },
+        "company": {
+          "benefitId": "optical",
+          "status": "claimable",
+          "paidSen": 40000,
+          "remainingAfterSen": 0,
+          "deadline": "2027-01-01",
+          "reason": "Optical RM400/yr from 1 Jul 2026 (HR Memo 2026-014 overrides Handbook RM300)"
+        },
+        "outOfPocketSen": 22000,
+        "tax": {
+          "reliefCode": null,
+          "status": "not_eligible",
+          "reliefSen": 0,
+          "estTaxSavedSen": 0,
+          "reason": "Spectacles and eye tests are not an LHDN relief item for YA2026"
+        }
+      },
+      "url": "/examples/receipts/03-optical-aina-spectacles.png",
+      "fileName": "03-optical-aina-spectacles.png",
+      "sha256": "cf6c040141cd24b72df295448d241acbb1c2cdb419b1c0c9658b5d98cb61016e"
+    },
+    {
+      "title": "Health screening for mother (Rohani)",
+      "extraction": {
+        "documentType": "official_receipt",
+        "merchant": {
+          "name": "Makmal Diagnostik Sihat",
+          "registrationNo": "KKM/LAB/2018/0457",
+          "address": "12, Jalan Tun Razak, 50400 Kuala Lumpur"
+        },
+        "receiptNo": "MDS-RC-2610-2291",
+        "date": "2026-10-20",
+        "patientName": "ROHANI BINTI ABDULLAH",
+        "payerName": "AINA BINTI RAHMAN",
+        "diagnosis": null,
+        "lineItems": [
+          {
+            "description": "Wellness Screening Pkg (Gold)",
+            "quantity": 1,
+            "unitPriceSen": 85000,
+            "amountSen": 85000,
+            "expenseType": "health_screening",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "Thyroid panel (TSH, FT4)",
+            "quantity": 1,
+            "unitPriceSen": 18000,
+            "amountSen": 18000,
+            "expenseType": "lab_test",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "Vitamin D (25-OH)",
+            "quantity": 1,
+            "unitPriceSen": 22000,
+            "amountSen": 22000,
+            "expenseType": "lab_test",
+            "flags": {},
+            "confidence": 0.95
+          }
+        ],
+        "subtotalSen": 125000,
+        "taxSen": null,
+        "discountSen": null,
+        "totalSen": 125000,
+        "paymentMethod": "Online banking",
+        "dischargeDate": null,
+        "currency": "MYR",
+        "overallConfidence": 0.95,
+        "warnings": []
+      },
+      "expected": {
+        "patient": "Rohani Abdullah (mother)",
+        "relationship": "parent",
+        "insurance": {
+          "status": "not_covered",
+          "paidSen": 0,
+          "reason": "Rohani is not an insured person on MyHealth Plus (and screening is excluded)"
+        },
+        "company": {
+          "benefitId": "family_care",
+          "status": "claimable",
+          "paidSen": 100000,
+          "remainingAfterSen": 0,
+          "deadline": "2026-12-19",
+          "reason": "Family Care RM1,000/yr for parents covers screening"
+        },
+        "outOfPocketSen": 25000,
+        "tax": {
+          "reliefCode": "PARENT_CHECKUP_VACCINE",
+          "pool": "PARENT_CARE",
+          "status": "eligible",
+          "reliefSen": 25000,
+          "estTaxSavedSen": 4750,
+          "reason": "Parents' complete medical examination, RM1,000 sub-limit within RM8,000 parents relief"
+        }
+      },
+      "url": "/examples/receipts/04-health-screening-mother.png",
+      "fileName": "04-health-screening-mother.png",
+      "sha256": "f5c737f624c1e3faf4626a9b3ca9c4f5aa347bacb3d12adaa2464f99f2a03921"
+    },
+    {
+      "title": "HPV vaccine dose 1 (Aina)",
+      "extraction": {
+        "documentType": "receipt",
+        "merchant": {
+          "name": "Klinik Wanita Harmoni",
+          "registrationNo": "KKLIU 1555/2020",
+          "address": "No. 18, Jalan Telawi 3, Bangsar Baru, 59100 Kuala Lumpur"
+        },
+        "receiptNo": "KWH-261110-044",
+        "date": "2026-11-10",
+        "patientName": "AINA BINTI RAHMAN",
+        "payerName": null,
+        "diagnosis": null,
+        "lineItems": [
+          {
+            "description": "Consultation & administration",
+            "quantity": 1,
+            "unitPriceSen": 3000,
+            "amountSen": 3000,
+            "expenseType": "vaccination",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "HPV vaccine 9-valent (dose 1/2)",
+            "quantity": 1,
+            "unitPriceSen": 62000,
+            "amountSen": 62000,
+            "expenseType": "vaccination",
+            "flags": {},
+            "confidence": 0.95
+          }
+        ],
+        "subtotalSen": 65000,
+        "taxSen": null,
+        "discountSen": null,
+        "totalSen": 65000,
+        "paymentMethod": "Mastercard",
+        "dischargeDate": null,
+        "currency": "MYR",
+        "overallConfidence": 0.95,
+        "warnings": []
+      },
+      "expected": {
+        "patient": "Aina Rahman",
+        "relationship": "self",
+        "insurance": {
+          "status": "not_covered",
+          "paidSen": 0,
+          "reason": "Vaccinations excluded (Policy Wording Part 4.4)"
+        },
+        "company": {
+          "benefitId": "vaccination",
+          "status": "claimable",
+          "paidSen": 20000,
+          "remainingAfterSen": 0,
+          "deadline": "2027-01-09",
+          "reason": "Vaccination RM200 per person per year"
+        },
+        "outOfPocketSen": 45000,
+        "tax": {
+          "reliefCode": "MED_VACCINATION",
+          "pool": "MEDICAL_SELF_FAMILY",
+          "status": "eligible",
+          "reliefSen": 45000,
+          "estTaxSavedSen": 8550,
+          "reason": "NPRA-registered vaccine, RM1,000 sub-limit within RM10,000 medical relief"
+        }
+      },
+      "url": "/examples/receipts/05-hpv-vaccine-aina.png",
+      "fileName": "05-hpv-vaccine-aina.png",
+      "sha256": "bd7567d2bbf423b1ce9153713dfda5050a6562ab3b2d79ed5521563ac86a0d53"
+    },
+    {
+      "title": "Annual gym membership (Aina)",
+      "extraction": {
+        "documentType": "receipt",
+        "merchant": {
+          "name": "Gerak Fitness Studio",
+          "registrationNo": "201901033221 (1339990-U)",
+          "address": "L3-08, Bangsar Village, 59100 Kuala Lumpur"
+        },
+        "receiptNo": "GF-BV-26-07781",
+        "date": "2026-11-01",
+        "patientName": null,
+        "payerName": "AINA RAHMAN",
+        "diagnosis": null,
+        "lineItems": [
+          {
+            "description": "Annual membership Nov26-Oct27",
+            "quantity": 1,
+            "unitPriceSen": 108000,
+            "amountSen": 108000,
+            "expenseType": "sports_membership",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "Joining fee",
+            "quantity": 1,
+            "unitPriceSen": 10000,
+            "amountSen": 10000,
+            "expenseType": "sports_membership",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "Gerak training T-shirt (M)",
+            "quantity": 1,
+            "unitPriceSen": 4500,
+            "amountSen": 4500,
+            "expenseType": "sports_attire",
+            "flags": {},
+            "confidence": 0.95
+          }
+        ],
+        "subtotalSen": 122500,
+        "taxSen": null,
+        "discountSen": null,
+        "totalSen": 122500,
+        "paymentMethod": "Visa",
+        "dischargeDate": null,
+        "currency": "MYR",
+        "overallConfidence": 0.95,
+        "warnings": []
+      },
+      "expected": {
+        "patient": "Aina Rahman",
+        "relationship": "self",
+        "insurance": {
+          "status": "not_applicable",
+          "paidSen": 0,
+          "reason": "Not a medical expense"
+        },
+        "company": {
+          "benefitId": "wellness_fitness",
+          "status": "claimable",
+          "paidSen": 60000,
+          "remainingAfterSen": 0,
+          "deadline": "2026-12-31",
+          "reason": "Wellness RM600/yr; T-shirt excluded (sports attire)"
+        },
+        "outOfPocketSen": 62500,
+        "tax": {
+          "reliefCode": "SPORTS",
+          "pool": "SPORTS",
+          "status": "eligible",
+          "reliefSen": 58000,
+          "estTaxSavedSen": 11020,
+          "reason": "Gym membership and joining fee net of the RM600 company payment; attire does not qualify"
+        }
+      },
+      "url": "/examples/receipts/06-gym-membership-aina.png",
+      "fileName": "06-gym-membership-aina.png",
+      "sha256": "6395066d8310588304238608f8560ac950d8c8356534114d88338b1c49bb2b9c"
+    },
+    {
+      "title": "Laptop + sleeve + warranty (Aina)",
+      "extraction": {
+        "documentType": "tax_invoice",
+        "merchant": {
+          "name": "TeknoMart Electronics",
+          "registrationNo": "199901015555 (488888-A)",
+          "address": "LG-23, Mid Valley Megamall, 59200 Kuala Lumpur"
+        },
+        "receiptNo": "TM-MV-2610-10982",
+        "date": "2026-10-28",
+        "patientName": null,
+        "payerName": "AINA RAHMAN",
+        "diagnosis": null,
+        "lineItems": [
+          {
+            "description": "Laptop TM-AirBook 14 i5/16/512",
+            "quantity": 1,
+            "unitPriceSen": 379900,
+            "amountSen": 379900,
+            "expenseType": "computer_device",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "Laptop sleeve 14in",
+            "quantity": 1,
+            "unitPriceSen": 8900,
+            "amountSen": 8900,
+            "expenseType": "device_accessory",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "Extended warranty 2 years",
+            "quantity": 1,
+            "unitPriceSen": 19900,
+            "amountSen": 19900,
+            "expenseType": "extended_warranty",
+            "flags": {},
+            "confidence": 0.95
+          }
+        ],
+        "subtotalSen": 408700,
+        "taxSen": null,
+        "discountSen": null,
+        "totalSen": 408700,
+        "paymentMethod": "Visa",
+        "dischargeDate": null,
+        "currency": "MYR",
+        "overallConfidence": 0.95,
+        "warnings": []
+      },
+      "expected": {
+        "patient": "Aina Rahman",
+        "relationship": "self",
+        "insurance": {
+          "status": "not_applicable",
+          "paidSen": 0,
+          "reason": "Not a medical expense"
+        },
+        "company": {
+          "benefitId": "flexi_lifestyle",
+          "status": "claimable",
+          "paidSen": 80000,
+          "remainingAfterSen": 0,
+          "deadline": "2026-12-27",
+          "reason": "Flexi RM800/yr covers the laptop; sleeve and warranty excluded"
+        },
+        "outOfPocketSen": 328700,
+        "tax": {
+          "reliefCode": "LIFESTYLE",
+          "pool": "LIFESTYLE",
+          "status": "eligible",
+          "reliefSen": 250000,
+          "estTaxSavedSen": 47500,
+          "reason": "Laptop net RM2,999 capped at the RM2,500 lifestyle limit; accessories and warranty do not qualify"
+        }
+      },
+      "url": "/examples/receipts/07-laptop-aina.png",
+      "fileName": "07-laptop-aina.png",
+      "sha256": "68bd26dfa2b285050520d83c8b6020e27dc16a4d47ae5923d207485583fe4fcd"
+    },
+    {
+      "title": "Books + stationery (family)",
+      "extraction": {
+        "documentType": "receipt",
+        "merchant": {
+          "name": "Kedai Buku Ilham",
+          "registrationNo": "SSM 202203045678",
+          "address": "No. 7, Jalan Medan Tuanku, 50300 Kuala Lumpur"
+        },
+        "receiptNo": "KBI-0047721",
+        "date": "2026-11-21",
+        "patientName": null,
+        "payerName": null,
+        "diagnosis": null,
+        "lineItems": [
+          {
+            "description": "Novel: Lautan Kata",
+            "quantity": 1,
+            "unitPriceSen": 5990,
+            "amountSen": 5990,
+            "expenseType": "book",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "Buku aktiviti: Seronok Mewarna",
+            "quantity": 1,
+            "unitPriceSen": 2490,
+            "amountSen": 2490,
+            "expenseType": "book",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "Masakan Kampung Moden (cookbook)",
+            "quantity": 1,
+            "unitPriceSen": 7900,
+            "amountSen": 7900,
+            "expenseType": "book",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "Stationery set",
+            "quantity": 1,
+            "unitPriceSen": 3250,
+            "amountSen": 3250,
+            "expenseType": "stationery",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "Notebook A5",
+            "quantity": 2,
+            "unitPriceSen": 790,
+            "amountSen": 1580,
+            "expenseType": "stationery",
+            "flags": {},
+            "confidence": 0.95
+          }
+        ],
+        "subtotalSen": 21210,
+        "taxSen": null,
+        "discountSen": null,
+        "totalSen": 21210,
+        "paymentMethod": "Cash",
+        "dischargeDate": null,
+        "currency": "MYR",
+        "overallConfidence": 0.95,
+        "warnings": []
+      },
+      "expected": {
+        "patient": "Aina Rahman",
+        "relationship": "self",
+        "insurance": {
+          "status": "not_applicable",
+          "paidSen": 0,
+          "reason": "Not a medical expense"
+        },
+        "company": {
+          "benefitId": "flexi_lifestyle",
+          "status": "claimable",
+          "paidSen": 16380,
+          "remainingAfterSen": 63620,
+          "deadline": "2027-01-15",
+          "reason": "Flexi covers books; stationery excluded"
+        },
+        "outOfPocketSen": 4830,
+        "tax": {
+          "reliefCode": "LIFESTYLE",
+          "pool": "LIFESTYLE",
+          "status": "eligible",
+          "reliefSen": 0,
+          "estTaxSavedSen": 0,
+          "reason": "Books were fully reimbursed by Flexi, so nothing is left to claim; stationery does not qualify"
+        },
+        "afterReceipt07": {
+          "company": {
+            "status": "limit_reached",
+            "paidSen": 0
+          },
+          "outOfPocketSen": 21210,
+          "tax": {
+            "status": "limit_reached",
+            "reliefSen": 0,
+            "reason": "Lifestyle RM2,500 already used by the laptop"
+          }
+        }
+      },
+      "url": "/examples/receipts/08-bookstore-family.png",
+      "fileName": "08-bookstore-family.png",
+      "sha256": "edc8568cf274c2c62ba200a3b29144c55fe98e2a29382f1146ecd770c3de69d0"
+    },
+    {
+      "title": "Kindergarten fees November (Farah)",
+      "extraction": {
+        "documentType": "official_receipt",
+        "merchant": {
+          "name": "Tadika Bintang Kecil",
+          "registrationNo": "KPM TDK-B10-0342",
+          "address": "No. 3, Jalan Cempaka 2, Taman Cempaka, 68000 Ampang, Selangor"
+        },
+        "receiptNo": "TBK/2026/1103",
+        "date": "2026-11-03",
+        "patientName": "FARAH BINTI HAKIM",
+        "payerName": "AINA BINTI RAHMAN",
+        "diagnosis": null,
+        "lineItems": [
+          {
+            "description": "Monthly tuition fee",
+            "quantity": 1,
+            "unitPriceSen": 48000,
+            "amountSen": 48000,
+            "expenseType": "childcare_fee",
+            "flags": {
+              "registeredProvider": true
+            },
+            "confidence": 0.95
+          },
+          {
+            "description": "Meals",
+            "quantity": 1,
+            "unitPriceSen": 12000,
+            "amountSen": 12000,
+            "expenseType": "childcare_fee",
+            "flags": {
+              "registeredProvider": true
+            },
+            "confidence": 0.95
+          },
+          {
+            "description": "Activity fee",
+            "quantity": 1,
+            "unitPriceSen": 5000,
+            "amountSen": 5000,
+            "expenseType": "childcare_fee",
+            "flags": {
+              "registeredProvider": true
+            },
+            "confidence": 0.95
+          }
+        ],
+        "subtotalSen": 65000,
+        "taxSen": null,
+        "discountSen": null,
+        "totalSen": 65000,
+        "paymentMethod": "Online transfer",
+        "dischargeDate": null,
+        "currency": "MYR",
+        "overallConfidence": 0.95,
+        "warnings": []
+      },
+      "expected": {
+        "patient": "Farah (daughter)",
+        "relationship": "child",
+        "insurance": {
+          "status": "not_applicable",
+          "paidSen": 0,
+          "reason": "Not a medical expense"
+        },
+        "company": {
+          "benefitId": "childcare",
+          "status": "claimable",
+          "paidSen": 15000,
+          "remainingAfterSen": 165000,
+          "deadline": "2027-01-02",
+          "reason": "Childcare RM150 per child per month (Farah is 4)"
+        },
+        "outOfPocketSen": 50000,
+        "tax": {
+          "reliefCode": "CHILDCARE",
+          "pool": "CHILDCARE",
+          "status": "eligible",
+          "reliefSen": 50000,
+          "estTaxSavedSen": 9500,
+          "reason": "Registered kindergarten (KPM no. on receipt), child aged 6 and below, RM3,000 limit"
+        }
+      },
+      "url": "/examples/receipts/09-kindergarten-farah.png",
+      "fileName": "09-kindergarten-farah.png",
+      "sha256": "01983eda4e3879ec59077f756d70906ce0f37e93576245337441ac5eb161c51e"
+    },
+    {
+      "title": "Pharmacy: supplements + OTC (nothing claimable)",
+      "extraction": {
+        "documentType": "receipt",
+        "merchant": {
+          "name": "Farmasi Cahaya",
+          "registrationNo": "PRP/2020/1188",
+          "address": "No. 21, Jalan Pandan Indah 1/23, 55100 Kuala Lumpur"
+        },
+        "receiptNo": "FC-PI-26-58321",
+        "date": "2026-11-27",
+        "patientName": null,
+        "payerName": null,
+        "diagnosis": null,
+        "lineItems": [
+          {
+            "description": "Vitamin C 1000mg (30s)",
+            "quantity": 1,
+            "unitPriceSen": 4590,
+            "amountSen": 4590,
+            "expenseType": "supplement",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "Omega-3 fish oil 1000mg (60s)",
+            "quantity": 1,
+            "unitPriceSen": 6800,
+            "amountSen": 6800,
+            "expenseType": "supplement",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "Paracetamol 500mg (10s)",
+            "quantity": 1,
+            "unitPriceSen": 650,
+            "amountSen": 650,
+            "expenseType": "otc_medication",
+            "flags": {
+              "prescribed": false
+            },
+            "confidence": 0.95
+          },
+          {
+            "description": "3-ply face mask (50s)",
+            "quantity": 1,
+            "unitPriceSen": 1200,
+            "amountSen": 1200,
+            "expenseType": "medical_consumable",
+            "flags": {},
+            "confidence": 0.95
+          }
+        ],
+        "subtotalSen": 13240,
+        "taxSen": null,
+        "discountSen": null,
+        "totalSen": 13240,
+        "paymentMethod": "Cash",
+        "dischargeDate": null,
+        "currency": "MYR",
+        "overallConfidence": 0.95,
+        "warnings": []
+      },
+      "expected": {
+        "patient": "Aina Rahman",
+        "relationship": "self",
+        "patientSource": "user_selected_at_review (no patient printed on a pharmacy receipt, so status starts as needs_review)",
+        "insurance": {
+          "status": "not_covered",
+          "paidSen": 0,
+          "reason": "Supplements and non-prescribed medication excluded"
+        },
+        "company": {
+          "benefitId": null,
+          "status": "not_covered",
+          "paidSen": 0,
+          "reason": "Handbook 7.1.8: supplements, OTC medication and face masks are excluded"
+        },
+        "outOfPocketSen": 13240,
+        "tax": {
+          "reliefCode": null,
+          "status": "not_eligible",
+          "reliefSen": 0,
+          "estTaxSavedSen": 0,
+          "reason": "Over-the-counter purchases are not medical relief (no treatment by a registered practitioner)"
+        }
+      },
+      "url": "/examples/receipts/10-pharmacy-supplements.png",
+      "fileName": "10-pharmacy-supplements.png",
+      "sha256": "b80cadbbb7b4849108203b7836e7d27dcbc9974664b826c68d89a5e2e4589323"
+    },
+    {
+      "title": "Wildlife park tickets (family day out)",
+      "extraction": {
+        "documentType": "receipt",
+        "merchant": {
+          "name": "Taman Hidupan Liar Seri Alam",
+          "registrationNo": null,
+          "address": "Jalan Hulu Kelang, 68000 Ampang, Selangor"
+        },
+        "receiptNo": "THL-261115-00932",
+        "date": "2026-11-15",
+        "patientName": null,
+        "payerName": null,
+        "diagnosis": null,
+        "lineItems": [
+          {
+            "description": "Admission Adult (MyKad)",
+            "quantity": 2,
+            "unitPriceSen": 4500,
+            "amountSen": 9000,
+            "expenseType": "tourist_attraction_entry",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "Admission Child (MyKid)",
+            "quantity": 2,
+            "unitPriceSen": 2500,
+            "amountSen": 5000,
+            "expenseType": "tourist_attraction_entry",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "Parking",
+            "quantity": 1,
+            "unitPriceSen": 1000,
+            "amountSen": 1000,
+            "expenseType": "parking",
+            "flags": {},
+            "confidence": 0.95
+          }
+        ],
+        "subtotalSen": 15000,
+        "taxSen": null,
+        "discountSen": null,
+        "totalSen": 15000,
+        "paymentMethod": "Debit card",
+        "dischargeDate": null,
+        "currency": "MYR",
+        "overallConfidence": 0.95,
+        "warnings": []
+      },
+      "expected": {
+        "patient": "Aina Rahman",
+        "relationship": "self",
+        "insurance": {
+          "status": "not_applicable",
+          "paidSen": 0,
+          "reason": "Not a medical expense"
+        },
+        "company": {
+          "benefitId": null,
+          "status": "not_covered",
+          "paidSen": 0,
+          "reason": "No handbook benefit for leisure tickets"
+        },
+        "outOfPocketSen": 15000,
+        "tax": {
+          "reliefCode": "TOURISM",
+          "pool": "TOURISM",
+          "status": "eligible",
+          "reliefSen": 14000,
+          "estTaxSavedSen": 2660,
+          "reason": "YA2026 entrance-fee relief (Visit Malaysia 2026), RM1,000 limit; parking does not qualify"
+        }
+      },
+      "url": "/examples/receipts/11-wildlife-park-family.png",
+      "fileName": "11-wildlife-park-family.png",
+      "sha256": "756de1d7da008f8f39896d4df49ede76811d6c7076352ee111607a6acdf03a5b"
+    },
+    {
+      "title": "Hospital bill: tonsillectomy (Danish, PDF)",
+      "extraction": {
+        "documentType": "hospital_bill",
+        "merchant": {
+          "name": "Hospital Pakar Seri Delima",
+          "registrationNo": "KKM/PH/2019/0312",
+          "address": "No. 8, Jalan Delima 3, Taman Seri Delima, 47301 Petaling Jaya, Selangor"
+        },
+        "receiptNo": "INV-HSD-2611-08841",
+        "date": "2026-11-20",
+        "dischargeDate": "2026-11-21",
+        "patientName": "DANISH BIN HAKIM",
+        "payerName": null,
+        "diagnosis": "Chronic tonsillitis (J35.0); tonsillectomy",
+        "lineItems": [
+          {
+            "description": "Room and board, single room",
+            "quantity": 1,
+            "unitPriceSen": 26000,
+            "amountSen": 26000,
+            "expenseType": "hospital_room_board",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "Surgeon fee: tonsillectomy",
+            "quantity": 1,
+            "unitPriceSen": 280000,
+            "amountSen": 280000,
+            "expenseType": "surgeon_fee",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "Anaesthetist fee",
+            "quantity": 1,
+            "unitPriceSen": 98000,
+            "amountSen": 98000,
+            "expenseType": "anaesthetist_fee",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "Operating theatre charges",
+            "quantity": 1,
+            "unitPriceSen": 165000,
+            "amountSen": 165000,
+            "expenseType": "operating_theatre",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "Hospital supplies and services",
+            "quantity": 1,
+            "unitPriceSen": 142000,
+            "amountSen": 142000,
+            "expenseType": "hospital_supplies_services",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "Inpatient medication",
+            "quantity": 1,
+            "unitPriceSen": 64000,
+            "amountSen": 64000,
+            "expenseType": "hospital_supplies_services",
+            "flags": {},
+            "confidence": 0.95
+          },
+          {
+            "description": "Laboratory investigations",
+            "quantity": 1,
+            "unitPriceSen": 30000,
+            "amountSen": 30000,
+            "expenseType": "hospital_supplies_services",
+            "flags": {},
+            "confidence": 0.95
+          }
+        ],
+        "subtotalSen": 805000,
+        "taxSen": null,
+        "discountSen": null,
+        "totalSen": 805000,
+        "paymentMethod": "Visa (deposit + balance)",
+        "currency": "MYR",
+        "overallConfidence": 0.95,
+        "warnings": []
+      },
+      "expected": {
+        "patient": "Danish (son)",
+        "relationship": "child",
+        "insurance": {
+          "status": "claimable",
+          "paidSen": 719100,
+          "deadline": "2026-12-21",
+          "reason": "Room capped at RM200/day (RM60 excess); other items as charged; eligible RM7,990 less 10% co-insurance RM799",
+          "breakdown": {
+            "eligibleSen": 799000,
+            "notCoveredSen": 0,
+            "excessSen": 6000,
+            "copaySen": 0,
+            "coInsuranceSen": 79900
+          }
+        },
+        "company": {
+          "benefitId": "hospitalisation",
+          "status": "not_covered",
+          "paidSen": 0,
+          "reason": "Handbook 7.15: inpatient care is under the group policy, not reimbursed"
+        },
+        "outOfPocketSen": 85900,
+        "tax": {
+          "reliefCode": null,
+          "status": "not_eligible",
+          "reliefSen": 0,
+          "estTaxSavedSen": 0,
+          "reason": "Tonsillitis is not on the LHDN serious-disease list"
+        }
+      },
+      "url": "/examples/receipts/12-hospital-bill-danish-tonsillectomy.pdf",
+      "fileName": "12-hospital-bill-danish-tonsillectomy.pdf",
+      "sha256": "04dcd38bc669a1da9991e80c7b5a0d9f09b146bbb15fb4fba8a1c89542ed9382"
+    },
+    {
+      "title": "Legacy RM180 dental demo receipt",
+      "legacy": true,
+      "extraction": {
+        "documentType": "receipt",
+        "merchant": {
+          "name": "Taming Sari Dental Clinic",
+          "registrationNo": null,
+          "address": null
+        },
+        "receiptNo": null,
+        "date": "2026-12-04",
+        "patientName": "AINA RAHMAN",
+        "payerName": null,
+        "diagnosis": null,
+        "lineItems": [
+          {
+            "description": "Dental treatment",
+            "quantity": 1,
+            "unitPriceSen": 18000,
+            "amountSen": 18000,
+            "expenseType": "dental_routine",
+            "flags": {},
+            "confidence": 0.8
+          }
+        ],
+        "subtotalSen": null,
+        "taxSen": null,
+        "discountSen": null,
+        "totalSen": 18000,
+        "paymentMethod": null,
+        "dischargeDate": null,
+        "currency": "MYR",
+        "overallConfidence": 0.95,
+        "warnings": []
+      },
+      "expected": {
+        "patient": "Aina Rahman",
+        "relationship": "self",
+        "insurance": {
+          "status": "not_covered",
+          "paidSen": 0,
+          "reason": "Routine dental excluded"
+        },
+        "company": {
+          "benefitId": "dental",
+          "status": "claimable",
+          "paidSen": 18000,
+          "remainingAfterSen": 12000,
+          "deadline": "2027-01-15",
+          "reason": "Dental RM300/yr family limit"
+        },
+        "outOfPocketSen": 0,
+        "tax": {
+          "reliefCode": "MED_DENTAL",
+          "status": "eligible",
+          "reliefSen": 0,
+          "estTaxSavedSen": 0,
+          "reason": "Eligible category, but fully reimbursed by the company, so RM0 relief"
+        }
+      },
+      "url": "/demo/dental-receipt.png",
+      "fileName": "dental-receipt.png",
+      "sha256": "abd7d3f2472bcd6fe6be9a77f4f80295706c685ac2445dc3d6ec8de6d3832a4e"
+    }
+  ]
+}

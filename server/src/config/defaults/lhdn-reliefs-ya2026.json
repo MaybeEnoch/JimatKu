@@ -1,0 +1,524 @@
+{
+  "schemaVersion": 1,
+  "yearOfAssessment": 2026,
+  "expensePeriod": {
+    "start": "2026-01-01",
+    "end": "2026-12-31"
+  },
+  "verifiedAgainstLhdn": false,
+  "disclaimer": "Estimates for planning only, not tax advice. Figures for YA2026 were cross-checked across three Malaysian tax guides (luluinsure.my, swingvy.com, cukaimax.com, all reviewed Nov 2026); LHDN's own YA2026 relief page could not be read. Verify at hasil.gov.my before filing.",
+  "sources": [
+    "https://luluinsure.my/en/guides/tax-relief-2026/",
+    "https://www.swingvy.com/blog-my/tax-relief-malaysia",
+    "https://www.cukaimax.com/en/tax-relief",
+    "https://www.hasil.gov.my/en/individu/pelepasan-cukai/"
+  ],
+  "rules": {
+    "netOfReimbursement": "Relief is computed only on the amount the taxpayer actually bears: receipt line amount minus any insurer and employer reimbursement allocated to that line.",
+    "expenseYear": "Only expenses dated within expensePeriod count for this YA. Receipts from other years go to that year's table (not provided) and are shown as 'different tax year'.",
+    "payer": "Relief belongs to the taxpayer who paid (the profile user). The patient/beneficiary relationship must be one of the relationships allowed by the relief.",
+    "unknownFact": "If a condition the relief depends on is unknown (e.g. whether a diagnosis is a serious disease, whether a kindergarten is registered), mark the relief result needs_review instead of granting it."
+  },
+  "taxBands": {
+    "note": "Resident individual rates, YA2023 onward; no change for YA2026 per the sources. Used only to estimate 'tax saved' = relief x marginal rate. Verify.",
+    "bands": [
+      {
+        "fromSen": 0,
+        "toSen": 500000,
+        "ratePercent": 0
+      },
+      {
+        "fromSen": 500001,
+        "toSen": 2000000,
+        "ratePercent": 1
+      },
+      {
+        "fromSen": 2000001,
+        "toSen": 3500000,
+        "ratePercent": 3
+      },
+      {
+        "fromSen": 3500001,
+        "toSen": 5000000,
+        "ratePercent": 6
+      },
+      {
+        "fromSen": 5000001,
+        "toSen": 7000000,
+        "ratePercent": 11
+      },
+      {
+        "fromSen": 7000001,
+        "toSen": 10000000,
+        "ratePercent": 19
+      },
+      {
+        "fromSen": 10000001,
+        "toSen": 40000000,
+        "ratePercent": 25
+      },
+      {
+        "fromSen": 40000001,
+        "toSen": 60000000,
+        "ratePercent": 26
+      },
+      {
+        "fromSen": 60000001,
+        "toSen": 200000000,
+        "ratePercent": 28
+      },
+      {
+        "fromSen": 200000001,
+        "toSen": null,
+        "ratePercent": 30
+      }
+    ]
+  },
+  "filing": {
+    "expenseDeadline": "2026-12-31",
+    "expenseDeadlineText": "Spend by 31 Dec 2026 to count for YA2026.",
+    "eFilingOpens": "2027-03-01",
+    "beFormDue": "2027-04-30",
+    "beFormDueWithGrace": "2027-05-15",
+    "note": "Filing dates extrapolated from the YA2025 programme; LHDN publishes the YA2026 programme in early 2027. Keep receipts for 7 years.",
+    "verified": false
+  },
+  "pools": [
+    {
+      "code": "MEDICAL_SELF_FAMILY",
+      "name": "Medical expenses (self, spouse, child)",
+      "formField": "G6-G8",
+      "limitSen": 1000000,
+      "relationships": [
+        "self",
+        "spouse",
+        "child"
+      ],
+      "items": [
+        {
+          "code": "MED_SERIOUS_DISEASE",
+          "name": "Treatment of serious diseases",
+          "subLimitSen": null,
+          "expenseTypes": [
+            "gp_consultation",
+            "specialist_consultation",
+            "prescribed_medication",
+            "lab_test",
+            "medical_procedure_outpatient",
+            "hospital_room_board",
+            "hospital_icu",
+            "hospital_supplies_services",
+            "surgeon_fee",
+            "anaesthetist_fee",
+            "operating_theatre",
+            "inpatient_physician_visit"
+          ],
+          "requires": {
+            "seriousDisease": true
+          },
+          "seriousDiseaseList": [
+            "AIDS",
+            "Parkinson's disease",
+            "cancer",
+            "renal failure",
+            "leukaemia",
+            "heart attack",
+            "pulmonary hypertension",
+            "chronic liver disease",
+            "fulminant viral hepatitis",
+            "head trauma with neurological deficit",
+            "brain tumour or vascular malformation",
+            "major burns",
+            "major organ transplant",
+            "major amputation of limbs"
+          ],
+          "conditions": [
+            "Diagnosis must be a serious disease; ordinary illnesses (fever, URTI, tonsillitis) do not qualify."
+          ]
+        },
+        {
+          "code": "MED_FERTILITY",
+          "name": "Fertility treatment",
+          "subLimitSen": null,
+          "expenseTypes": [
+            "fertility_treatment"
+          ],
+          "relationships": [
+            "self",
+            "spouse"
+          ],
+          "conditions": [
+            "Married taxpayer or spouse."
+          ]
+        },
+        {
+          "code": "MED_VACCINATION",
+          "name": "Vaccination (NPRA-registered)",
+          "subLimitSen": 100000,
+          "expenseTypes": [
+            "vaccination"
+          ],
+          "conditions": [
+            "From YA2026 any NPRA-registered vaccine qualifies. The AI classifies the consultation/administration fee of a vaccination visit as 'vaccination'."
+          ]
+        },
+        {
+          "code": "MED_DENTAL",
+          "name": "Dental examination and treatment",
+          "subLimitSen": 100000,
+          "expenseTypes": [
+            "dental_routine",
+            "dental_prosthetic"
+          ],
+          "excludedExpenseTypes": [
+            "dental_cosmetic"
+          ],
+          "needsReviewExpenseTypes": [
+            "dental_orthodontic"
+          ],
+          "conditions": [
+            "Dentist registered with the Malaysian Dental Council; cosmetic dentistry excluded. Dental consultation is classified as 'dental_routine'."
+          ]
+        },
+        {
+          "code": "MED_CHECKUP_MENTAL",
+          "name": "Full medical check-up, disease detection tests, self-test devices, mental health consultation",
+          "subLimitSen": 100000,
+          "expenseTypes": [
+            "health_screening",
+            "lab_test",
+            "self_test_device",
+            "mental_health_consult"
+          ],
+          "conditions": [
+            "Lab tests count here only when done as screening/detection, not as part of serious-disease treatment."
+          ]
+        },
+        {
+          "code": "MED_LEARNING_DISABILITY",
+          "name": "Learning disability assessment, early intervention and rehabilitation (child 18 and below)",
+          "subLimitSen": 1000000,
+          "expenseTypes": [
+            "specialist_consultation",
+            "medical_procedure_outpatient",
+            "mental_health_consult"
+          ],
+          "relationships": [
+            "child"
+          ],
+          "requires": {
+            "learningDisability": true
+          },
+          "childMaxAge": 18,
+          "conditions": [
+            "Raised from RM6,000 (YA2025) to RM10,000 (YA2026), within the RM10,000 medical pool."
+          ]
+        }
+      ]
+    },
+    {
+      "code": "PARENT_CARE",
+      "name": "Medical treatment, dental, special needs and carer expenses for parents/grandparents",
+      "formField": "G2",
+      "limitSen": 800000,
+      "relationships": [
+        "parent",
+        "grandparent"
+      ],
+      "items": [
+        {
+          "code": "PARENT_CHECKUP_VACCINE",
+          "name": "Parents: complete medical examination and vaccination",
+          "subLimitSen": 100000,
+          "expenseTypes": [
+            "health_screening",
+            "lab_test",
+            "vaccination"
+          ]
+        },
+        {
+          "code": "PARENT_MEDICAL",
+          "name": "Parents: medical treatment, dental (non-cosmetic), special needs, carer",
+          "subLimitSen": null,
+          "expenseTypes": [
+            "gp_consultation",
+            "specialist_consultation",
+            "prescribed_medication",
+            "medical_procedure_outpatient",
+            "dental_routine",
+            "dental_prosthetic",
+            "hospital_room_board",
+            "hospital_icu",
+            "hospital_supplies_services",
+            "surgeon_fee",
+            "anaesthetist_fee",
+            "operating_theatre",
+            "inpatient_physician_visit"
+          ],
+          "conditions": [
+            "Parent/grandparent resident in Malaysia; medical condition certified by a medical practitioner (keep the certification)."
+          ]
+        }
+      ]
+    },
+    {
+      "code": "DISABILITY_EQUIPMENT",
+      "name": "Basic supporting equipment for disabled self, spouse, child or parent",
+      "formField": "G3",
+      "limitSen": 600000,
+      "relationships": [
+        "self",
+        "spouse",
+        "child",
+        "parent"
+      ],
+      "items": [
+        {
+          "code": "DISABILITY_EQUIPMENT",
+          "name": "Supporting equipment",
+          "subLimitSen": null,
+          "expenseTypes": [
+            "disability_equipment"
+          ],
+          "conditions": [
+            "Person must be registered as disabled with JKM."
+          ]
+        }
+      ]
+    },
+    {
+      "code": "EDUCATION_SELF",
+      "name": "Education fees (self)",
+      "formField": "G5",
+      "limitSen": 700000,
+      "relationships": [
+        "self"
+      ],
+      "items": [
+        {
+          "code": "EDU_TERTIARY",
+          "name": "Tertiary/postgraduate fees in qualifying fields",
+          "subLimitSen": null,
+          "expenseTypes": [
+            "tertiary_education_fee"
+          ],
+          "conditions": [
+            "Law, accounting, Islamic finance, technical, vocational, industrial, science or technology; or Master's/doctorate in any field."
+          ]
+        },
+        {
+          "code": "EDU_UPSKILLING",
+          "name": "Upskilling/self-enhancement courses",
+          "subLimitSen": 200000,
+          "expenseTypes": [],
+          "conditions": [
+            "Courses recognised by the Department of Skills Development. JimatKu files skills_course under LIFESTYLE by default; the user can move it here on the review screen."
+          ]
+        }
+      ]
+    },
+    {
+      "code": "LIFESTYLE",
+      "name": "Lifestyle: books, personal computer/smartphone/tablet, internet, skills courses",
+      "formField": "G9",
+      "limitSen": 250000,
+      "relationships": [
+        "self",
+        "spouse",
+        "child"
+      ],
+      "items": [
+        {
+          "code": "LIFESTYLE",
+          "name": "Lifestyle purchases",
+          "subLimitSen": null,
+          "expenseTypes": [
+            "book",
+            "computer_device",
+            "internet_bill",
+            "skills_course"
+          ],
+          "excludedExpenseTypes": [
+            "device_accessory",
+            "extended_warranty",
+            "stationery"
+          ],
+          "conditions": [
+            "Not for business use."
+          ]
+        }
+      ]
+    },
+    {
+      "code": "SPORTS",
+      "name": "Sports equipment, facility fees, competition fees, gym and training",
+      "formField": "G10",
+      "limitSen": 100000,
+      "relationships": [
+        "self",
+        "spouse",
+        "child",
+        "parent"
+      ],
+      "items": [
+        {
+          "code": "SPORTS",
+          "name": "Sports",
+          "subLimitSen": null,
+          "expenseTypes": [
+            "sports_membership",
+            "sports_facility_fee",
+            "sports_competition_fee",
+            "sports_equipment"
+          ],
+          "excludedExpenseTypes": [
+            "sports_attire"
+          ],
+          "conditions": [
+            "Sports attire and footwear do not qualify for YA2026."
+          ]
+        }
+      ]
+    },
+    {
+      "code": "CHILDCARE",
+      "name": "Fees to registered childcare centres and kindergartens",
+      "formField": "G12",
+      "limitSen": 300000,
+      "relationships": [
+        "child"
+      ],
+      "items": [
+        {
+          "code": "CHILDCARE",
+          "name": "Childcare/kindergarten fees",
+          "subLimitSen": null,
+          "expenseTypes": [
+            "childcare_fee"
+          ],
+          "childMaxAge": 6,
+          "requires": {
+            "registeredProvider": true
+          },
+          "conditions": [
+            "Child aged 6 and below at a centre registered with JKM or a kindergarten registered with KPM (registration number must be on the receipt). YA2026 also allows registered daycare/after-school transit centres for children up to 12."
+          ]
+        }
+      ]
+    },
+    {
+      "code": "BREASTFEEDING",
+      "name": "Breastfeeding equipment",
+      "formField": "G11",
+      "limitSen": 100000,
+      "relationships": [
+        "self"
+      ],
+      "items": [
+        {
+          "code": "BREASTFEEDING",
+          "name": "Breastfeeding equipment",
+          "subLimitSen": null,
+          "expenseTypes": [
+            "breastfeeding_equipment"
+          ],
+          "conditions": [
+            "Mother with a child aged 2 or below; claimable once every 2 years of assessment."
+          ]
+        }
+      ]
+    },
+    {
+      "code": "GREEN",
+      "name": "EV charging, compost machine, food waste grinder, home CCTV",
+      "formField": "G21",
+      "limitSen": 250000,
+      "relationships": [
+        "self"
+      ],
+      "items": [
+        {
+          "code": "GREEN",
+          "name": "Green and home safety purchases",
+          "subLimitSen": null,
+          "expenseTypes": [
+            "ev_charging",
+            "home_green_equipment"
+          ],
+          "conditions": [
+            "Not for business use. CCTV subscriptions do not qualify."
+          ]
+        }
+      ]
+    },
+    {
+      "code": "TOURISM",
+      "name": "Entrance fees to tourist attractions and cultural/arts programmes (Visit Malaysia 2026)",
+      "formField": null,
+      "limitSen": 100000,
+      "relationships": [
+        "self",
+        "spouse",
+        "child",
+        "parent"
+      ],
+      "items": [
+        {
+          "code": "TOURISM",
+          "name": "Attraction and cultural entrance fees",
+          "subLimitSen": null,
+          "expenseTypes": [
+            "tourist_attraction_entry",
+            "cultural_event_ticket"
+          ],
+          "excludedExpenseTypes": [
+            "parking"
+          ],
+          "conditions": [
+            "New for YA2026 only. Admission fees only (not parking, food or merchandise)."
+          ]
+        }
+      ]
+    }
+  ],
+  "notReceiptBased": [
+    {
+      "name": "Individual and dependent relatives",
+      "limitSen": 900000,
+      "note": "Automatic"
+    },
+    {
+      "name": "Spouse / alimony",
+      "limitSen": 400000
+    },
+    {
+      "name": "Child relief",
+      "note": "RM2,000-RM8,000 per child depending on age/education"
+    },
+    {
+      "name": "Life insurance/takaful + EPF",
+      "limitSen": 700000,
+      "note": "EPF up to RM4,000, life/takaful up to RM3,000"
+    },
+    {
+      "name": "Education and medical insurance premiums",
+      "limitSen": 400000
+    },
+    {
+      "name": "PRS and deferred annuity",
+      "limitSen": 300000
+    },
+    {
+      "name": "SOCSO/EIS",
+      "limitSen": 35000
+    },
+    {
+      "name": "SSPN net deposit",
+      "limitSen": 800000
+    },
+    {
+      "name": "First home loan interest",
+      "note": "RM7,000 (house up to RM500k) or RM5,000 (RM500,001-RM750k); SPA 2025-2027"
+    }
+  ]
+}
