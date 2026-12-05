@@ -115,24 +115,45 @@ export function insuranceBalances() {
   return { planName: policy.planName, policyYearStart: period.start, policyYearEnd: period.end, persons };
 }
 
+/**
+ * Relief per pool and item. usedSen counts confirmed relief only (entries with a receipt
+ * file), so limits and tax saved never rely on a receipt the user may not have.
+ * possibleSen is relief from hand-added entries still waiting for their receipt.
+ */
 export function taxBalances(ya: number) {
   const table = getReliefTable(ya);
   if (!table) return null;
   const rows = db
-    .prepare(`SELECT pool_code, item_code, SUM(amount_sen) AS s FROM tax_relief_records WHERE user_id = ? AND ya = ? AND status <> 'cancelled' GROUP BY pool_code, item_code`)
-    .all(DEFAULT_USER_ID, ya) as { pool_code: string; item_code: string; s: number }[];
-  const used = (pool: string, item?: string) => rows.filter((r) => r.pool_code === pool && (!item || r.item_code === item)).reduce((s, r) => s + r.s, 0);
+    .prepare(
+      `SELECT t.pool_code, t.item_code,
+              SUM(CASE WHEN r.file_id IS NOT NULL THEN t.amount_sen ELSE 0 END) AS confirmed,
+              SUM(CASE WHEN r.file_id IS NULL THEN t.amount_sen ELSE 0 END) AS possible
+         FROM tax_relief_records t JOIN receipts r ON r.id = t.receipt_id
+        WHERE t.user_id = ? AND t.ya = ? AND t.status <> 'cancelled'
+        GROUP BY t.pool_code, t.item_code`
+    )
+    .all(DEFAULT_USER_ID, ya) as { pool_code: string; item_code: string; confirmed: number; possible: number }[];
+  const sum = (key: "confirmed" | "possible", pool: string, item?: string) =>
+    rows.filter((r) => r.pool_code === pool && (!item || r.item_code === item)).reduce((s, r) => s + r[key], 0);
   const pools = table.pools.map((p) => {
-    const u = used(p.code);
+    const u = sum("confirmed", p.code);
     return {
       poolCode: p.code,
       name: p.name,
       limitSen: p.limitSen,
       usedSen: u,
+      possibleSen: sum("possible", p.code),
       remainingSen: Math.max(0, p.limitSen - u),
       items: p.items.map((i) => {
-        const iu = used(p.code, i.code);
-        return { itemCode: i.code, name: i.name, subLimitSen: i.subLimitSen, usedSen: iu, remainingSen: i.subLimitSen == null ? null : Math.max(0, i.subLimitSen - iu) };
+        const iu = sum("confirmed", p.code, i.code);
+        return {
+          itemCode: i.code,
+          name: i.name,
+          subLimitSen: i.subLimitSen,
+          usedSen: iu,
+          possibleSen: sum("possible", p.code, i.code),
+          remainingSen: i.subLimitSen == null ? null : Math.max(0, i.subLimitSen - iu),
+        };
       }),
     };
   });
@@ -143,6 +164,7 @@ export function taxBalances(ya: number) {
     ya,
     pools,
     reliefSen: total,
+    possibleReliefSen: pools.reduce((s, p) => s + p.possibleSen, 0),
     estTaxSavedSen: Math.floor((total * rate) / 100),
     marginalTaxRatePercent: rate,
     expenseDeadline: String(table.filing.expenseDeadline ?? ""),

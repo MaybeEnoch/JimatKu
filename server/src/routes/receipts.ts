@@ -53,6 +53,18 @@ function summaryOf(r: ReceiptRow) {
   };
 }
 
+/**
+ * Smart Ledger status of an entry's tax relief: confirmed (it has a receipt file),
+ * possible (hand-added, receipt not attached yet), not_relevant (checked, no relief),
+ * or null before it is checked.
+ */
+function reliefStatus(r: ReceiptRow): "confirmed" | "possible" | "not_relevant" | null {
+  const check = currentCheck(r);
+  if (!check) return null;
+  if (check.reliefSen <= 0) return "not_relevant";
+  return r.file_id ? "confirmed" : "possible";
+}
+
 function claimsOf(receiptId: number) {
   return (
     db
@@ -101,6 +113,7 @@ export function receiptDetail(r: ReceiptRow) {
   const company = getActiveVersion("company")?.config as CompanyPolicy | undefined;
   return {
     ...receiptHeaderView(r),
+    reliefStatus: reliefStatus(r),
     lineItems: items.map(lineItemView),
     reviewIssues: r.status === "needs_review" ? reviewIssues(r, items, company ?? null) : [],
     currentCheck: currentCheck(r),
@@ -189,16 +202,24 @@ receiptsRouter.get("/batches/:batchId", (req, res) => {
   });
 });
 
-// Manual entry without a file: a blank receipt to fill in on the review form.
-receiptsRouter.post("/manual", (_req, res) => {
-  const id = Number(
-    db
-      .prepare(
-        `INSERT INTO receipts (user_id, status, extraction_source, stage, progress, overall_confidence)
-         VALUES (?, 'needs_review', 'manual', 'Ready for review', 100, 1)`
-      )
-      .run(DEFAULT_USER_ID).lastInsertRowid
-  );
+// Manual entry without a file (the Smart Ledger's Quick add). The body may carry the
+// review-form fields, same shape as PATCH, so one call creates a filled entry; an empty
+// body creates a blank one to fill in.
+receiptsRouter.post("/manual", (req, res) => {
+  const body = patchSchema.parse(req.body ?? {});
+  validateEdits(body);
+  const id = db.transaction(() => {
+    const newId = Number(
+      db
+        .prepare(
+          `INSERT INTO receipts (user_id, status, extraction_source, stage, progress, overall_confidence)
+           VALUES (?, 'needs_review', 'manual', 'Ready for review', 100, 1)`
+        )
+        .run(DEFAULT_USER_ID).lastInsertRowid
+    );
+    if (Object.keys(body).length > 0) applyEdits(newId, getReceiptRow(newId)!, body);
+    return newId;
+  })();
   res.status(201).json(receiptDetail(getReceiptRow(id)!));
 });
 
@@ -211,6 +232,8 @@ const listSchema = z.object({
   from: z.string().refine(isRealDate).optional(),
   to: z.string().refine(isRealDate).optional(),
   memberId: z.coerce.number().int().positive().optional(),
+  // Smart Ledger: hand-added entries that may qualify for relief but have no receipt yet.
+  missingReceipt: z.literal("1").optional(),
 });
 
 receiptsRouter.get("/", (req, res) => {
@@ -225,10 +248,13 @@ receiptsRouter.get("/", (req, res) => {
   if (q.from) (where.push("receipt_date >= ?"), params.push(q.from));
   if (q.to) (where.push("receipt_date <= ?"), params.push(q.to));
   if (q.memberId) (where.push("patient_member_id = ?"), params.push(q.memberId));
-  const rows = db
-    .prepare(`SELECT * FROM receipts WHERE ${where.join(" AND ")} ORDER BY COALESCE(receipt_date, created_at) DESC, id DESC`)
-    .all(...params) as ReceiptRow[];
-  res.json({ receipts: rows.map((r) => ({ ...receiptHeaderView(r), summary: summaryOf(r) })) });
+  if (q.missingReceipt) where.push("file_id IS NULL");
+  const rows = (
+    db
+      .prepare(`SELECT * FROM receipts WHERE ${where.join(" AND ")} ORDER BY COALESCE(receipt_date, created_at) DESC, id DESC`)
+      .all(...params) as ReceiptRow[]
+  ).filter((r) => !q.missingReceipt || reliefStatus(r) === "possible");
+  res.json({ receipts: rows.map((r) => ({ ...receiptHeaderView(r), reliefStatus: reliefStatus(r), summary: summaryOf(r) })) });
 });
 
 const idsSchema = z.object({ receiptIds: z.array(z.number().int().positive()).min(1).max(200) });
@@ -343,17 +369,18 @@ const sameItem = (old: LineItemRow, nu: z.infer<typeof lineItemInput>) =>
   old.expense_type === nu.expenseType &&
   JSON.stringify(JSON.parse(old.flags_json)) === JSON.stringify(nu.flags);
 
-receiptsRouter.patch("/:id", (req, res) => {
-  const id = idOf(req.params.id);
-  const r = requireReceipt(id);
-  const body = patchSchema.parse(req.body ?? {});
-  if (r.status === "uploaded" || r.status === "extracting") throw conflict("receipt_busy", "the receipt is still being read");
-  if (isLocked(id)) throw conflict("receipt_locked", "a claim was submitted or relief was kept for this receipt; it can no longer be edited");
+type ReceiptEdits = z.infer<typeof patchSchema>;
+
+/** Check an edit's references before anything is written. */
+function validateEdits(body: ReceiptEdits): void {
   if (body.patientMemberId != null) {
     const m = getMember(body.patientMemberId);
     if (!m || m.archived) throw badRequest("invalid_member", "patientMemberId must be an active family member");
   }
+}
 
+/** Save review-form edits (header fields, flags, line items); the current check is cancelled. */
+function applyEdits(id: number, r: ReceiptRow, body: ReceiptEdits): void {
   db.transaction(() => {
     invalidateCheck(id);
     const edited = new Set<string>(JSON.parse(r.user_edited_fields) as string[]);
@@ -401,6 +428,50 @@ receiptsRouter.patch("/:id", (req, res) => {
     }
     refreshStatus(id);
   })();
+}
+
+receiptsRouter.patch("/:id", (req, res) => {
+  const id = idOf(req.params.id);
+  const r = requireReceipt(id);
+  const body = patchSchema.parse(req.body ?? {});
+  if (r.status === "uploaded" || r.status === "extracting") throw conflict("receipt_busy", "the receipt is still being read");
+  if (isLocked(id)) throw conflict("receipt_locked", "a claim was submitted or relief was kept for this receipt; it can no longer be edited");
+  validateEdits(body);
+  applyEdits(id, r, body);
+  res.json(receiptDetail(getReceiptRow(id)!));
+});
+
+// Smart Ledger: attach the receipt to a hand-added entry. Its relief becomes confirmed and,
+// if it was already checked, it is re-checked against confirmed usage. The typed fields stay.
+receiptsRouter.post("/:id/attach", upload.single("file"), (req, res) => {
+  const id = idOf(req.params.id);
+  const r = requireReceipt(id);
+  if (r.file_id) throw conflict("already_has_receipt", "this entry already has a receipt file");
+  const file = req.file;
+  if (!file) throw badRequest("no_file", "attach the receipt in the 'file' field");
+  const mime = sniffMime(file.buffer);
+  const sha256 = createHash("sha256").update(file.buffer).digest("hex");
+  const existing = db
+    .prepare("SELECT id FROM receipts WHERE user_id = ? AND sha256 = ? ORDER BY id LIMIT 1")
+    .get(DEFAULT_USER_ID, sha256) as { id: number } | undefined;
+  if (existing) {
+    throw conflict("duplicate", `this file was already uploaded as receipt ${existing.id}`, { duplicateOf: existing.id });
+  }
+  const saved = saveFile(DEFAULT_USER_ID, file.buffer, file.originalname, mime, "receipt");
+  try {
+    db.transaction(() => {
+      db.prepare("UPDATE receipts SET file_id = ?, sha256 = ?, file_name = ?, updated_at = datetime('now') WHERE id = ?").run(
+        saved.id,
+        sha256,
+        file.originalname,
+        id
+      );
+      if (r.status === "checked") checkReceipt(id);
+    })();
+  } catch (err) {
+    deleteFileIfUnreferenced(saved.id);
+    throw err;
+  }
   res.json(receiptDetail(getReceiptRow(id)!));
 });
 

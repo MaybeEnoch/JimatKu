@@ -98,9 +98,15 @@ export function buildUsage(
     }
   }
 
+  // Smart Ledger: relief from an entry with no receipt file is only "possible", so it does
+  // not use up pool limits; a forgotten hand-added entry never blocks a real receipt.
   const ya = Number(date.slice(0, 4));
   const reliefRows = db
-    .prepare(`SELECT pool_code, item_code, amount_sen FROM tax_relief_records WHERE user_id = ? AND ya = ? AND status <> 'cancelled' AND receipt_id <> ?`)
+    .prepare(
+      `SELECT pool_code, item_code, amount_sen FROM tax_relief_records
+        WHERE user_id = ? AND ya = ? AND status <> 'cancelled' AND receipt_id <> ?
+          AND receipt_id IN (SELECT id FROM receipts WHERE file_id IS NOT NULL)`
+    )
     .all(uid, ya, receiptId) as { pool_code: string; item_code: string; amount_sen: number }[];
   for (const r of reliefRows) {
     u.relief[r.pool_code] = (u.relief[r.pool_code] ?? 0) + r.amount_sen;

@@ -145,6 +145,11 @@ claimsRouter.patch(
     if (!allowed.includes(body.status)) {
       throw conflict("invalid_transition", `cannot move claim from ${claim.status} to ${body.status}`);
     }
+    // A hand-added entry has no receipt to give HR or the insurer yet.
+    if (body.status === "submitted") {
+      const receipt = db.prepare("SELECT file_id FROM receipts WHERE id = ?").get(claim.receipt_id) as { file_id: string | null } | undefined;
+      if (!receipt?.file_id) throw conflict("receipt_required", "attach the receipt before submitting this claim");
+    }
 
     const now = new Date().toISOString();
     const tx = db.transaction(() => {
