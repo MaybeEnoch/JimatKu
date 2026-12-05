@@ -171,14 +171,14 @@ function BalancesSection() {
             </span>
             <h3 className="text-sm font-bold text-ink">Company benefits</h3>
           </div>
-          <ul className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-2">
+          <ul className="mt-4 space-y-4">
             {company.map((b) => (
               <li key={`${b.benefitId}-${b.memberId ?? "all"}`}>
-                <div className="flex justify-between gap-2 text-sm">
+                <div className="flex items-baseline justify-between gap-3 text-sm">
                   <span className="font-semibold">
                     {b.name} <span className="text-xs font-normal text-ink-faint">· {scopeLabel(b)}</span>
                   </span>
-                  <span className="text-xs tabular-nums text-ink-soft">
+                  <span className="shrink-0 text-xs tabular-nums text-ink-soft">
                     {b.limitSen == null ? `${formatRM(b.usedSen)} used` : b.remainingSen == null ? `${formatRM(b.limitSen)} each` : `${formatRM(b.remainingSen)} left`}
                   </span>
                 </div>
@@ -204,15 +204,15 @@ function BalancesSection() {
               <p className="mt-1 text-xs text-ink-faint">
                 {data.insurance.planName} · policy year ends {formatDate(data.insurance.policyYearEnd)}
               </p>
-              <ul className="mt-3 grid gap-x-8 gap-y-4 sm:grid-cols-2">
+              <ul className="mt-3 space-y-4">
                 {data.insurance.persons.map((p) => (
                   <li key={p.name} className="space-y-1.5">
                     <p className="text-sm font-semibold">{p.name}</p>
                     {p.limitGroups.map((g) => (
                       <div key={g.id}>
-                        <div className="flex justify-between text-xs text-ink-soft">
+                        <div className="flex items-baseline justify-between gap-3 text-xs text-ink-soft">
                           <span>{g.name}</span>
-                          <span className="tabular-nums">
+                          <span className="shrink-0 tabular-nums">
                             {formatRM(g.usedSen)} / {formatRM(g.limitSen)}
                           </span>
                         </div>
@@ -239,18 +239,20 @@ function BalancesSection() {
           </div>
           {data.tax && (
             <>
-              <ul className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-2">
+              <ul className="mt-4 space-y-4">
                 {data.tax.pools
                   .filter((p) => p.usedSen > 0 || ["MEDICAL_SELF_FAMILY", "LIFESTYLE", "PARENT_CARE"].includes(p.poolCode))
                   .map((p) => (
                     <li key={p.poolCode}>
-                      <div className="flex justify-between gap-2 text-sm">
-                        <span className="font-semibold">{p.name}</span>
-                        <span className="text-xs tabular-nums text-ink-soft">
+                      <div className="flex items-baseline justify-between gap-3 text-sm">
+                        <span className="font-semibold leading-snug">{p.name}</span>
+                        <span className="shrink-0 text-xs tabular-nums text-ink-soft">
                           {formatRM(p.usedSen)} / {formatRM(p.limitSen)}
                         </span>
                       </div>
-                      <StackBar paid={0} submitted={0} pending={p.usedSen} limit={p.limitSen} colour="bg-violet-500" />
+                      <div className="mt-1.5">
+                        <StackBar paid={0} submitted={0} pending={p.usedSen} limit={p.limitSen} colour="bg-violet-500" />
+                      </div>
                       <ul className="ml-3 mt-1.5 space-y-1 border-l-2 border-violet-100 pl-2">
                         {p.items
                           .filter((i) => i.usedSen > 0)
