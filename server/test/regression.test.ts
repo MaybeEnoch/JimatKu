@@ -733,3 +733,52 @@ describe("task 3: line items, checked per category group", () => {
     }
   });
 });
+
+describe("task 4: v2 demo receipts", () => {
+  const byChannel = (results: any[]) => Object.fromEntries(results.map((r: any) => [r.channel, r]));
+
+  it("one-click RM450 demo: company RM300, insurance RM0, tax relief RM150", async () => {
+    const up = await uploadReceipt("dental-receipt-v2.png");
+    expect(up.status).toBe(201);
+    expect(up.body.items.map((i: any) => [i.description, i.amount, i.category])).toEqual([
+      ["Scaling", 180, "dental"],
+      ["Filling", 270, "dental"],
+    ]);
+    expect(up.body.warnings).toEqual([]);
+    expect(up.body.needs_review).toBe(false);
+
+    const check = (await checkReceipt(up.body.id)).body;
+    const by = byChannel(check.results);
+    expect(by.company).toMatchObject({ status: "claimable", amount: 300, remaining: 0 });
+    expect(by.insurance).toMatchObject({ status: "not_covered", amount: 0 });
+    expect(by.tax).toMatchObject({ status: "eligible", amount: 150 });
+    expect(check.out_of_pocket).toBe(150);
+  });
+
+  it("split demo after it: whitening gets nothing, scaling's RM180 goes to tax (dental relief RM330)", async () => {
+    await checkReceipt((await uploadReceipt("dental-receipt-v2.png")).body.id);
+    const up = await uploadReceipt("dental-whitening-receipt.png");
+    const check = (await checkReceipt(up.body.id)).body;
+
+    const dental = byChannel(check.groups.find((g: any) => g.category === "dental").results);
+    const cosmetic = byChannel(check.groups.find((g: any) => g.category === "cosmetic").results);
+    expect(dental.company).toMatchObject({ status: "limit_reached", amount: 0 });
+    expect(dental.tax).toMatchObject({ status: "eligible", amount: 180 });
+    expect([cosmetic.company.amount, cosmetic.insurance.amount, cosmetic.tax.amount]).toEqual([0, 0, 0]);
+    expect(check.out_of_pocket).toBe(530);
+
+    const pool = (await call("GET", "/api/balances")).body.tax.find((t: any) => t.categories.includes("dental"));
+    expect(pool.sublimits[0]).toMatchObject({ category: "dental", used: 330, remaining: 670 });
+  });
+});
+
+describe("review form on a multi-line receipt", () => {
+  it("saving the form with the category unchanged works; changing it is refused", async () => {
+    const up = await uploadReceipt("dental-receipt-v2.png");
+    const form = { merchant: "Taming Sari Dental", amount: 450, category: "dental", patient: "Aina Rahman", date: "2026-12-03" };
+    const saved = await call("PATCH", `/api/receipts/${up.body.id}`, form);
+    expect(saved.status).toBe(200);
+    expect(saved.body.date).toBe("2026-12-03");
+    expect((await call("PATCH", `/api/receipts/${up.body.id}`, { ...form, category: "medical" })).status).toBe(409);
+  });
+});

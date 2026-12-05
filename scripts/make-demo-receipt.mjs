@@ -63,7 +63,7 @@ const FONT = {
   "(": ["00010","00100","01000","01000","01000","00100","00010"],
 };
 
-const pixels = new Uint8Array(W * H * 3).fill(255); // white background
+let pixels; // reset to a white page for each receipt
 const ink = [20, 20, 20];
 const lightInk = [120, 120, 120];
 
@@ -113,43 +113,71 @@ function drawTextRight(text, y, color = ink, scale = 2) {
   drawText(text, W - 48 - width, y, color, scale);
 }
 
-// --- Receipt layout ---
-centerText("TAMING SARI DENTAL CLINIC", 30, ink, 3);
-centerText("NO 12, JALAN MERDEKA, 50000 KUALA LUMPUR", 62, lightInk, 1);
-centerText("TEL: 03-2222 3333   GST NO: 000123456", 76, lightInk, 1);
+// --- Demo receipts ---
+// Each one must match its fixture in server/src/parsers/mockParser.ts.
+const RECEIPTS = [
+  {
+    // The original one-click demo (RM180), kept for the regression tests.
+    file: "dental-receipt.png",
+    lines: [["DENTAL CHECK-UP", "120.00"], ["SCALING", "60.00"]],
+    total: "180.00",
+  },
+  {
+    // v2 one-click demo: company pays RM300, RM150 goes to tax relief.
+    file: "dental-receipt-v2.png",
+    lines: [["SCALING", "180.00"], ["FILLING", "270.00"]],
+    total: "450.00",
+  },
+  {
+    // v2 split demo: whitening is cosmetic and gets nothing.
+    file: "dental-whitening-receipt.png",
+    lines: [["SCALING", "180.00"], ["WHITENING", "350.00"]],
+    total: "530.00",
+  },
+];
 
-drawHLine(100);
+function drawReceipt({ lines, total }) {
+  pixels = new Uint8Array(W * H * 3).fill(255);
 
-drawText("RECEIPT", 48, 114, ink, 2);
-drawHLine(150);
+  centerText("TAMING SARI DENTAL CLINIC", 30, ink, 3);
+  centerText("NO 12, JALAN MERDEKA, 50000 KUALA LUMPUR", 62, lightInk, 1);
+  centerText("TEL: 03-2222 3333   GST NO: 000123456", 76, lightInk, 1);
 
-drawText("DATE", 48, 162, lightInk, 2);
-drawTextRight("04/12/2026", 162, ink, 2);
+  drawHLine(100);
 
-drawText("PATIENT", 48, 194, lightInk, 2);
-drawTextRight("AINA RAHMAN", 194, ink, 2);
+  drawText("RECEIPT", 48, 114, ink, 2);
+  drawHLine(150);
 
-drawHLine(230);
+  drawText("DATE", 48, 162, lightInk, 2);
+  drawTextRight("04/12/2026", 162, ink, 2);
 
-drawText("ITEM", 48, 244, ink, 2);
-drawTextRight("RM", 244, ink, 2);
+  drawText("PATIENT", 48, 194, lightInk, 2);
+  drawTextRight("AINA RAHMAN", 194, ink, 2);
 
-drawText("DENTAL CHECK-UP", 48, 276, ink, 2);
-drawTextRight("120.00", 276, ink, 2);
+  drawHLine(230);
 
-drawText("SCALING", 48, 306, ink, 2);
-drawTextRight("60.00", 306, ink, 2);
+  drawText("ITEM", 48, 244, ink, 2);
+  drawTextRight("RM", 244, ink, 2);
 
-drawHLine(340);
+  // Lines 30px apart from y=276; everything below shifts with the line count
+  // (two lines reproduce the original layout exactly).
+  lines.forEach(([label, amount], i) => {
+    drawText(label, 48, 276 + i * 30, ink, 2);
+    drawTextRight(amount, 276 + i * 30, ink, 2);
+  });
+  const rule = 276 + (lines.length - 1) * 30 + 34;
 
-drawText("TOTAL", 48, 354, ink, 3);
-drawTextRight("180.00", 354, ink, 3);
+  drawHLine(rule);
 
-drawHLine(400);
+  drawText("TOTAL", 48, rule + 14, ink, 3);
+  drawTextRight(total, rule + 14, ink, 3);
 
-drawText("PAYMENT: CASH", 48, 414, lightInk, 2);
-drawText("THANK YOU - PLEASE KEEP THIS", 48, 460, lightInk, 2);
-drawText("RECEIPT FOR CLAIMS", 48, 480, lightInk, 2);
+  drawHLine(rule + 60);
+
+  drawText("PAYMENT: CASH", 48, rule + 74, lightInk, 2);
+  drawText("THANK YOU - PLEASE KEEP THIS", 48, rule + 120, lightInk, 2);
+  drawText("RECEIPT FOR CLAIMS", 48, rule + 140, lightInk, 2);
+}
 
 // --- PNG encoding ---
 function crc32(buf) {
@@ -174,25 +202,31 @@ function chunk(type, data) {
   return Buffer.concat([len, body, crc]);
 }
 
-const raw = Buffer.alloc((W * 3 + 1) * H);
-const pixelBuf = Buffer.from(pixels.buffer, pixels.byteOffset, pixels.byteLength);
-for (let y = 0; y < H; y++) {
-  raw[y * (W * 3 + 1)] = 0; // filter: none
-  pixelBuf.copy(raw, y * (W * 3 + 1) + 1, y * W * 3, (y + 1) * W * 3);
+function encodePng() {
+  const raw = Buffer.alloc((W * 3 + 1) * H);
+  const pixelBuf = Buffer.from(pixels.buffer, pixels.byteOffset, pixels.byteLength);
+  for (let y = 0; y < H; y++) {
+    raw[y * (W * 3 + 1)] = 0; // filter: none
+    pixelBuf.copy(raw, y * (W * 3 + 1) + 1, y * W * 3, (y + 1) * W * 3);
+  }
+
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(W, 0);
+  ihdr.writeUInt32BE(H, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 2; // color type: truecolor
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(raw)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
 }
 
-const ihdr = Buffer.alloc(13);
-ihdr.writeUInt32BE(W, 0);
-ihdr.writeUInt32BE(H, 4);
-ihdr[8] = 8; // bit depth
-ihdr[9] = 2; // color type: truecolor
-const png = Buffer.concat([
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  chunk("IHDR", ihdr),
-  chunk("IDAT", deflateSync(raw)),
-  chunk("IEND", Buffer.alloc(0)),
-]);
-
-const out = join(outDir, "dental-receipt.png");
-writeFileSync(out, png);
-console.log(`Wrote ${out} (${png.length} bytes)`);
+for (const receipt of RECEIPTS) {
+  drawReceipt(receipt);
+  const png = encodePng();
+  const out = join(outDir, receipt.file);
+  writeFileSync(out, png);
+  console.log(`Wrote ${out} (${png.length} bytes)`);
+}

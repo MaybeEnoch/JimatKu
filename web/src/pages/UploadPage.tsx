@@ -44,9 +44,9 @@ export default function UploadPage({ profile, onChecked }: Props) {
 
   const useDemoReceipt = async () => {
     try {
-      const res = await fetch("/demo/dental-receipt.png");
+      const res = await fetch("/demo/dental-receipt-v2.png");
       const blob = await res.blob();
-      onPickFile(new File([blob], "dental-receipt.png", { type: "image/png" }));
+      onPickFile(new File([blob], "dental-receipt-v2.png", { type: "image/png" }));
     } catch {
       setError("Could not load the demo receipt image.");
     }
@@ -191,7 +191,7 @@ export default function UploadPage({ profile, onChecked }: Props) {
               )}
             </Button>
             <Button variant="ghost" size="md" onClick={useDemoReceipt} disabled={busy}>
-              Use demo receipt (RM180 dental)
+              Use demo receipt (RM450 dental)
             </Button>
           </div>
         </div>

@@ -2,9 +2,9 @@
 
 Snap one receipt — we check company benefits, insurance, and LHDN tax relief at once, then show what to claim and before which deadline.
 
-**Demo scenario:** a RM180 dental receipt for Aina returns three results at once —
-company benefits: claimable (RM300/yr limit), insurance: not covered (routine dental excluded),
-tax relief: nothing left to claim (the company paid it all; tax relief only counts what you paid yourself).
+**Demo scenario:** a RM450 dental receipt for Aina (scaling RM180 + filling RM270) runs the claim waterfall —
+company benefits: RM300 (the whole RM300/yr dental limit), insurance: not covered (routine dental excluded),
+tax relief: RM150, the part she paid herself.
 
 ## Run it
 
@@ -26,11 +26,13 @@ Open http://localhost:5173.
 
 ## 60-second demo
 
-1. On the **Snap a receipt** tab, click **Use demo receipt (RM180 dental)**.
-2. Leave "Who was it for?" on Aina Rahman and click **Read my receipt**.
-3. The review step shows what we extracted (merchant, amount, category, confidence) — correct anything misread, then click **Check my benefits**.
-4. The result card shows all three channels at once: company claimable RM180 (RM120 left), insurance not covered, tax RM0 (fully reimbursed). Correct the amount to RM450 to see the full waterfall: company RM300, insurance RM0, tax RM150.
-5. Switch to the **Dashboard** tab: balance bars dropped for dental, the shared medical/dental tax group, pending claims with a full lifecycle (submit → pay), reminder banners, and clicking a history row reopens its saved result card.
+1. Reset first so the dental allowance is unused: stop the server, run `npm run seed:reset` in `server/`, restart.
+2. On the **Snap a receipt** tab, click **Use demo receipt (RM450 dental)**.
+3. Leave "Who was it for?" on Aina Rahman and click **Read my receipt**.
+4. The review step shows what we extracted (merchant, two line items, confidence) — correct anything misread, then click **Check my benefits**.
+5. The result card shows the waterfall: company RM300 (RM0 left), insurance not covered, tax relief RM150, you pay RM150.
+6. Optional split demo: upload `web/public/demo/dental-whitening-receipt.png` (scaling RM180 + whitening RM350). Whitening is cosmetic and gets nothing; the company allowance is used up, so the scaling RM180 goes to tax relief (dental relief RM330 of RM1,000).
+7. Switch to the **Dashboard** tab: balance bars dropped for dental, the shared medical/dental tax group, pending claims with a full lifecycle (submit → pay), reminder banners, and clicking a history row reopens its saved result card.
 
 To reset to a clean demo state: stop the server, run `npm run seed:reset` in `server/`, then restart.
 
@@ -59,7 +61,7 @@ The provider request format is OpenAI-style and has not been verified against a 
 ### Tests
 
 ```bash
-cd server && npm test   # 48 tests: line items, claim waterfall, sub-limits, schema upgrade, claim idempotency, period scoping,
+cd server && npm test   # 51 tests: demo receipts, line items, claim waterfall, sub-limits, schema upgrade, claim idempotency, period scoping,
                         # shared relief groups, validation, lifecycle, saved cards
 ```
 

@@ -301,7 +301,8 @@ receiptsRouter.patch("/:id", (req, res) => {
   // A one-line receipt is edited through its single line; a multi-line one
   // through PUT /items (amount here then corrects only the printed total).
   const items = itemRows(receipt.id);
-  if (category !== undefined && items.length > 1) {
+  // Re-sending the current category is not a change (edit forms send every field).
+  if (category !== undefined && category !== receipt.category && items.length > 1) {
     jsonError(res, "receipt has several line items; change their categories with PUT /api/receipts/:id/items", 409);
     return;
   }

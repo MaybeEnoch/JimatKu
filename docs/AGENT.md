@@ -6,7 +6,7 @@ Read this before touching the repo. It applies to human teammates and AI coding 
 
 JimatKu is a hackathon web app: an employee snaps one medical/dental receipt, and we check it against three things at once — company benefits, insurance plan coverage, and LHDN tax relief — then show what to claim, where, and before which deadline. Full idea and stack rationale: [`PROPOSAL.md`](../PROPOSAL.md).
 
-Demo scenario to protect at all times: a RM180 dental receipt returns **company: claimable (RM300/yr limit, RM120 left), insurance: not covered (routine dental excluded), tax: not eligible (RM0, fully reimbursed by the company)**. Corrected to RM450, it returns company RM300, insurance RM0, tax RM150.
+Demo scenario to protect at all times: on a fresh database, the one-click RM450 dental receipt (scaling RM180 + filling RM270, `dental-receipt-v2.png`) returns **company: claimable RM300 (RM0 left), insurance: not covered (routine dental excluded), tax: eligible RM150, out of pocket RM150**. The split demo (`dental-whitening-receipt.png`) then gives company RM0, tax RM180 on the scaling, nothing on the whitening. The RM180 `dental-receipt.png` stays as the one-line receipt the regression tests use. Demo images come from `scripts/make-demo-receipt.mjs` and must match the fixtures in `server/src/parsers/mockParser.ts`.
 
 ## DEMO POLICY ASSUMPTIONS (not verified facts)
 
@@ -117,10 +117,10 @@ Check response: `{receipt_id, out_of_pocket, out_of_pocket_is_estimate, results[
 ## Demo runbook (60 seconds)
 
 1. `server/ npm run dev`, `web/ npm run dev`, open `http://localhost:5173`.
-2. (Optional) stop the server, run `npm run seed:reset` in `server/`, restart.
-3. On the Snap tab click **Use demo receipt (RM180 dental)**, tag it for "Aina Rahman".
-4. Click **Read my receipt** — the review step shows the extracted fields; correct if needed.
-5. Click **Check my benefits** — result card: company claimable, insurance not covered, tax not eligible (fully reimbursed), out-of-pocket RM0 (estimate).
+2. Stop the server, run `npm run seed:reset` in `server/`, restart (the demo needs an unused dental allowance).
+3. On the Snap tab click **Use demo receipt (RM450 dental)**, tag it for "Aina Rahman".
+4. Click **Read my receipt** — the review step shows the extracted fields and two line items; correct if needed.
+5. Click **Check my benefits** — result card: company RM300, insurance not covered, tax relief RM150, out-of-pocket RM150 (estimate).
 6. Switch to the Dashboard tab: shared tax group bar, pending claims, reminder banners, and clicking a history row reopens its saved result card.
 
 ## Known non-goals in v1
