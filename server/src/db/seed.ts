@@ -47,22 +47,25 @@ export function seedIfEmpty(): void {
       insertInsurance.run("MyHealth Plus", category, limitSen > 0 ? 1 : 0, limitSen, notes);
     }
 
-    // medical + dental share the Section 45(3)(a) RM9,000 pool (limit_group 'medical').
-    const relief: [string, string, string, number][] = [
-      ["medical", "Section 45(3)(a)", "medical", 900000],
-      ["dental", "Section 45(3)(a)", "medical", 900000],
-      ["optical", "Section 45(3)(n)", "optical", 275000],
-      ["wellness", "Section 45(3)(m)", "wellness", 100000],
+    // medical, dental and vaccination share the Section 45(3)(a) RM9,000 pool
+    // (limit_group 'medical'); dental also has its own RM1,000 sub-limit inside it.
+    const relief: [string, string, string, number, number | null][] = [
+      ["medical", "Section 45(3)(a)", "medical", 900000, null],
+      ["dental", "Section 45(3)(a)", "medical", 900000, 100000],
+      ["vaccination", "Section 45(3)(a)", "medical", 900000, null],
+      ["optical", "Section 45(3)(n)", "optical", 275000, null],
+      ["wellness", "Section 45(3)(m)", "wellness", 100000, null],
     ];
     const insertRelief = db.prepare(
-      "INSERT INTO relief_rules (category, lhdn_section, limit_group, relief_limit_sen, eligibility_notes, period) VALUES (?, ?, ?, ?, ?, ?)"
+      "INSERT INTO relief_rules (category, lhdn_section, limit_group, relief_limit_sen, sublimit_sen, eligibility_notes, period) VALUES (?, ?, ?, ?, ?, ?, ?)"
     );
-    for (const [category, section, group, limitSen] of relief) {
+    for (const [category, section, group, limitSen, sublimitSen] of relief) {
       insertRelief.run(
         category,
         section,
         group,
         limitSen,
+        sublimitSen,
         "DEMO VALUE — simplified, not verified policy",
         DEMO_PERIOD
       );

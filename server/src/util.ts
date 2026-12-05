@@ -1,4 +1,4 @@
-import type { ClaimRow } from "./types.js";
+import { CATEGORIES, type ClaimRow } from "./types.js";
 import { db } from "./db/index.js";
 
 /** Whole RM (accepts decimals) → integer sen. Throws on invalid input. */
@@ -24,8 +24,6 @@ export function isValidIsoDate(value: unknown): value is string {
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
 
-export const CATEGORIES = ["dental", "medical", "optical", "wellness"] as const;
-
 export function isValidCategory(value: unknown): value is string {
   return typeof value === "string" && (CATEGORIES as readonly string[]).includes(value);
 }
@@ -49,12 +47,14 @@ export function jsonError(
  * Shared usage computation: pending/submitted/paid claims only (rejected
  * never counts), scoped to the current period, grouped by the usage key.
  * The company channel keys by category (each has its own allocation);
- * the tax channel keys by shared limit_group.
+ * the tax channel keys by shared limit_group (taxGroups) and by category
+ * (taxCategories, for sub-limits inside a group).
  */
 export function usageByChannel(userId: number, period: number): {
   company: Record<string, number>;
   insurance: Record<string, number>;
   taxGroups: Record<string, number>;
+  taxCategories: Record<string, number>;
 } {
   const rows = db
     .prepare(
@@ -67,6 +67,7 @@ export function usageByChannel(userId: number, period: number): {
   const company: Record<string, number> = {};
   const insurance: Record<string, number> = {};
   const taxGroups: Record<string, number> = {};
+  const taxCategories: Record<string, number> = {};
 
   // Map tax categories to their shared limit group using the period's rules.
   const relief = (db
@@ -84,7 +85,8 @@ export function usageByChannel(userId: number, period: number): {
     } else if (row.channel === "tax" && row.period === period) {
       const group = taxGroupFor.get(row.category) ?? row.category;
       taxGroups[group] = (taxGroups[group] ?? 0) + row.amount_sen;
+      taxCategories[row.category] = (taxCategories[row.category] ?? 0) + row.amount_sen;
     }
   }
-  return { company, insurance, taxGroups };
+  return { company, insurance, taxGroups, taxCategories };
 }

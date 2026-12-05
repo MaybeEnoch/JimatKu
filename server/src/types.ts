@@ -29,6 +29,8 @@ export interface ReliefRuleData {
   lhdn_section: string;
   limit_group: string;
   relief_limit_sen: number;
+  /** Optional cap for this category alone, inside its group's shared limit. */
+  sublimit_sen: number | null;
   eligibility_notes: string;
   period: number;
 }
@@ -82,7 +84,7 @@ export interface ParsedReceipt {
   confidence: number;
 }
 
-export const CATEGORIES = ["dental", "medical", "optical", "wellness"] as const;
+export const CATEGORIES = ["dental", "medical", "vaccination", "optical", "wellness"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 export const CLAIM_TRANSITIONS: Record<ClaimStatus, ClaimStatus[]> = {

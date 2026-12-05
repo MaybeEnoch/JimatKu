@@ -1,4 +1,4 @@
-import type { ParsedReceipt } from "../types.js";
+import { CATEGORIES, type ParsedReceipt } from "../types.js";
 import { validateParsed, type ParserInput, type ReceiptParser } from "./index.js";
 
 /**
@@ -30,8 +30,7 @@ export class LlmReceiptParser implements ReceiptParser {
   async parse(input: ParserInput): Promise<ParsedReceipt> {
     const systemPrompt = `You extract structured data from Malaysian medical/dental receipts.
 Return ONLY a JSON object with keys: merchant (string), amount (number, Ringgit,
-may include cents), date (YYYY-MM-DD), category (one of: dental, medical, optical,
-wellness), confidence (0-1, your certainty in the extraction). If a field is
+may include cents), date (YYYY-MM-DD), category (one of: ${CATEGORIES.join(", ")}), confidence (0-1, your certainty in the extraction). If a field is
 unreadable, set confidence below 0.5. No markdown, no explanation.`;
 
     const dataUrl = `data:${input.mimetype || "image/png"};base64,${input.imageBytes.toString("base64")}`;

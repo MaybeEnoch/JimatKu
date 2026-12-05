@@ -1,4 +1,4 @@
-import type { ParsedReceipt } from "../types.js";
+import { CATEGORIES as CATEGORY_LIST, type ParsedReceipt } from "../types.js";
 
 export interface ParserInput {
   /** Raw image bytes as stored on disk. */
@@ -14,7 +14,7 @@ export interface ReceiptParser {
 }
 
 const ISO_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
-const CATEGORIES = ["dental", "medical", "optical", "wellness"];
+const CATEGORIES: readonly string[] = CATEGORY_LIST;
 
 /**
  * Strict validation of parser output: unknown/low-confidence results are kept

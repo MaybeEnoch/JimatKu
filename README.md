@@ -4,7 +4,7 @@ Snap one receipt — we check company benefits, insurance, and LHDN tax relief a
 
 **Demo scenario:** a RM180 dental receipt for Aina returns three results at once —
 company benefits: claimable (RM300/yr limit), insurance: not covered (routine dental excluded),
-tax relief: eligible (LHDN Section 45(3)(a)).
+tax relief: nothing left to claim (the company paid it all; tax relief only counts what you paid yourself).
 
 ## Run it
 
@@ -29,7 +29,7 @@ Open http://localhost:5173.
 1. On the **Snap a receipt** tab, click **Use demo receipt (RM180 dental)**.
 2. Leave "Who was it for?" on Aina Rahman and click **Read my receipt**.
 3. The review step shows what we extracted (merchant, amount, category, confidence) — correct anything misread, then click **Check my benefits**.
-4. The result card shows all three channels at once: company claimable RM180 (RM120 left), insurance not covered, tax eligible RM180 (estimate).
+4. The result card shows all three channels at once: company claimable RM180 (RM120 left), insurance not covered, tax RM0 (fully reimbursed). Correct the amount to RM450 to see the full waterfall: company RM300, insurance RM0, tax RM150.
 5. Switch to the **Dashboard** tab: balance bars dropped for dental, the shared medical/dental tax group, pending claims with a full lifecycle (submit → pay), reminder banners, and clicking a history row reopens its saved result card.
 
 To reset to a clean demo state: stop the server, run `npm run seed:reset` in `server/`, then restart.
@@ -59,7 +59,7 @@ The provider request format is OpenAI-style and has not been verified against a 
 ### Tests
 
 ```bash
-cd server && npm test   # 21 regression tests: claim idempotency, period scoping,
+cd server && npm test   # 24 regression tests: claim waterfall, sub-limits, claim idempotency, period scoping,
                         # shared relief groups, validation, lifecycle, saved cards
 ```
 

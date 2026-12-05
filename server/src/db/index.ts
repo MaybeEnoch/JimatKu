@@ -54,6 +54,7 @@ export function initSchema(): void {
       lhdn_section TEXT NOT NULL,
       limit_group TEXT NOT NULL,
       relief_limit_sen INTEGER NOT NULL,
+      sublimit_sen INTEGER,
       eligibility_notes TEXT NOT NULL,
       period INTEGER NOT NULL,
       UNIQUE (category, period)

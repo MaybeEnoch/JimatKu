@@ -6,7 +6,7 @@ import type { ChannelResult, ReceiptRow } from "../types.js";
 interface RuleRows {
   benefits: { category: string; annual_limit_sen: number; reset_month: number; period: number; deadline: string }[];
   insurance: { category: string; covered: 0 | 1; annual_limit_sen: number; exclusion_notes: string }[];
-  relief: { category: string; lhdn_section: string; limit_group: string; relief_limit_sen: number; eligibility_notes: string; period: number }[];
+  relief: { category: string; lhdn_section: string; limit_group: string; relief_limit_sen: number; sublimit_sen: number | null; eligibility_notes: string; period: number }[];
 }
 
 function loadRules(employer: string, plan: string): RuleRows {
@@ -18,7 +18,7 @@ function loadRules(employer: string, plan: string): RuleRows {
       .prepare("SELECT category, covered, annual_limit_sen, exclusion_notes FROM insurance WHERE plan = ?")
       .all(plan) as RuleRows["insurance"]),
     relief: (db
-      .prepare("SELECT category, lhdn_section, limit_group, relief_limit_sen, eligibility_notes, period FROM relief_rules")
+      .prepare("SELECT category, lhdn_section, limit_group, relief_limit_sen, sublimit_sen, eligibility_notes, period FROM relief_rules")
       .all() as RuleRows["relief"]),
   };
 }
@@ -31,9 +31,9 @@ function loadRules(employer: string, plan: string): RuleRows {
  * DEMO POLICY (docs/AGENT.md):
  * - Reimbursements (company, insurance) are allocated company-first and never
  *   total more than the receipt amount.
- * - Tax relief eligibility is estimated on the full expense (baseline demo
- *   behavior). Whether reimbursed expenses remain relief-eligible under real
- *   LHDN rules is unverified.
+ * - Tax relief is estimated only on what the user paid themselves (the amount
+ *   left after company and insurance), per the v2 claim waterfall. Assumes
+ *   reimbursed amounts do not qualify for LHDN relief (to be verified).
  * - out_of_pocket counts pending reimbursements as money not yet received;
  *   it is an estimate until claims are submitted/paid.
  *
@@ -81,6 +81,9 @@ export function runCheck(receipt: ReceiptRow): {
             : all.taxGroups;
       const k = c.channel === "tax" ? (reliefGroups.get(c.category) ?? c.category) : c.category;
       key[k] = Math.max(0, (key[k] ?? 0) - c.amount_sen);
+      if (c.channel === "tax") {
+        all.taxCategories[c.category] = Math.max(0, (all.taxCategories[c.category] ?? 0) - c.amount_sen);
+      }
     }
 
     const receiptLike = { category: receipt.category, amount_sen: receipt.amount_sen, date: receipt.receipt_date };
@@ -95,16 +98,15 @@ export function runCheck(receipt: ReceiptRow): {
     const companyResult: ChannelResult = { ...companyRaw, amount_sen: alloc.company };
     const insuranceResult: ChannelResult = { ...insuranceRaw, amount_sen: alloc.insurance };
 
-    // Tax relief estimate (DEMO POLICY): eligibility is computed on the full
-    // expense, matching the baseline demo scenario. Real LHDN rules may only
-    // allow unreimbursed expenses — flagged as unverified in docs/AGENT.md.
+    // Waterfall step 3: tax relief only on what company and insurance didn't pay.
     const outOfPocketSen = receipt.amount_sen - alloc.company - alloc.insurance;
     const taxGroup = reliefGroups.get(receipt.category) ?? receipt.category;
     const taxResult = checkTax(
       receiptLike,
       periodRelief,
       all.taxGroups[taxGroup] ?? 0,
-      receipt.amount_sen
+      all.taxCategories[receipt.category] ?? 0,
+      outOfPocketSen
     );
 
     const results = [companyResult, insuranceResult, taxResult];

@@ -6,15 +6,15 @@ Read this before touching the repo. It applies to human teammates and AI coding 
 
 JimatKu is a hackathon web app: an employee snaps one medical/dental receipt, and we check it against three things at once — company benefits, insurance plan coverage, and LHDN tax relief — then show what to claim, where, and before which deadline. Full idea and stack rationale: [`PROPOSAL.md`](../PROPOSAL.md).
 
-Demo scenario to protect at all times: a RM180 dental receipt returns **company: claimable (RM300/yr limit, RM120 left), insurance: not covered (routine dental excluded), tax: eligible (RM180 estimate)**.
+Demo scenario to protect at all times: a RM180 dental receipt returns **company: claimable (RM300/yr limit, RM120 left), insurance: not covered (routine dental excluded), tax: not eligible (RM0, fully reimbursed by the company)**. Corrected to RM450, it returns company RM300, insurance RM0, tax RM150.
 
 ## DEMO POLICY ASSUMPTIONS (not verified facts)
 
 These are simplified demo defaults. Verify before treating any of them as policy:
 
 1. **Company-first allocation:** reimbursement channels fill company → insurance and never total more than the receipt amount.
-2. **Tax relief on full expense:** eligibility is estimated on the full receipt amount (baseline demo: company claimable RM180 *and* tax eligible RM180). Real LHDN rules may only allow unreimbursed expenses.
-3. **Relief limits:** seeded values (RM9,000 shared medical/dental, RM2,750 optical, RM1,000 wellness) are simplified. medical + dental share one Section 45(3)(a) pool.
+2. **Tax relief on what the user paid:** the claim waterfall runs company → insurance → tax, and tax relief only counts the amount left after reimbursements. This assumes reimbursed amounts don't qualify for LHDN relief; confirm against LHDN wording.
+3. **Relief limits:** seeded values (RM9,000 shared medical/dental/vaccination pool with a RM1,000 dental sub-limit inside it, RM2,750 optical, RM1,000 wellness) are simplified. Medical, dental and vaccination share one Section 45(3)(a) pool.
 4. **Period = calendar year:** seeded benefits reset in January; a 2025 receipt does not consume 2026 allocations.
 5. **Reminders:** the year-end date is a *benefit expiry* estimate, not a verified LHDN filing deadline.
 6. **`out_of_pocket` is an estimate** while reimbursements are pending; it becomes firm once claims are submitted/paid.

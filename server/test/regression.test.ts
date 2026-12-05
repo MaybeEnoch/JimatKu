@@ -106,7 +106,7 @@ const dentalBalance = async () => {
 };
 
 describe("demo scenario (baseline)", () => {
-  it("RM180 dental: company claimable RM180/120 left, insurance not covered, tax eligible RM180", async () => {
+  it("RM180 dental: company claimable RM180/120 left, insurance not covered, nothing left for tax", async () => {
     const up = await uploadReceipt();
     expect(up.status).toBe(201);
     const check = await checkReceipt(up.body.id);
@@ -116,9 +116,57 @@ describe("demo scenario (baseline)", () => {
     expect(by.company.amount).toBe(180);
     expect(by.company.remaining).toBe(120);
     expect(by.insurance.status).toBe("not_covered");
-    expect(by.tax.status).toBe("eligible");
-    expect(by.tax.amount).toBe(180);
+    expect(by.tax.status).toBe("not_eligible"); // fully reimbursed by the company
+    expect(by.tax.amount).toBe(0);
     expect(check.body.out_of_pocket).toBe(0);
+  });
+});
+
+/** Upload the demo receipt, then correct it to the given amount/category. */
+const receiptOf = async (amount: number, category = "dental") => {
+  const up = await uploadReceipt();
+  await call("PATCH", `/api/receipts/${up.body.id}`, { amount, category });
+  return up.body.id as string;
+};
+
+const resultsOf = async (id: string) => {
+  const check = await checkReceipt(id);
+  return { ...check.body, by: Object.fromEntries(check.body.results.map((r: any) => [r.channel, r])) };
+};
+
+describe("v2 claim waterfall: company → insurance → tax on what the user paid", () => {
+  it("RM450 dental: company RM300, insurance RM0, tax RM150", async () => {
+    const { by, out_of_pocket } = await resultsOf(await receiptOf(450));
+    expect(by.company.amount).toBe(300);
+    expect(by.insurance.amount).toBe(0);
+    expect(by.tax.status).toBe("eligible");
+    expect(by.tax.amount).toBe(150);
+    expect(by.tax.remaining).toBe(850); // RM1,000 dental sub-limit
+    expect(out_of_pocket).toBe(150);
+  });
+
+  it("dental is capped by its RM1,000 sub-limit even when the shared pool has room", async () => {
+    await resultsOf(await receiptOf(450)); // tax 150
+    const second = await resultsOf(await receiptOf(1200)); // company used up → 1200 left, cap 850
+    expect(second.by.tax.amount).toBe(850);
+    expect(second.by.tax.remaining).toBe(0);
+
+    const third = await resultsOf(await receiptOf(100));
+    expect(third.by.tax.status).toBe("limit_reached");
+
+    const b = await call("GET", "/api/balances");
+    const pool = b.body.tax.find((t: any) => t.categories.includes("dental"));
+    expect(pool.used).toBe(1000);
+    expect(pool.remaining).toBe(8000); // RM9,000 pool still has room
+    expect(pool.sublimits).toEqual([{ category: "dental", limit: 1000, used: 1000, remaining: 0 }]);
+  });
+
+  it("recheck does not count a receipt's own tax claim against the sub-limit", async () => {
+    const id = await receiptOf(450);
+    await resultsOf(id);
+    const again = await resultsOf(id);
+    expect(again.by.tax.amount).toBe(150);
+    expect(again.by.tax.remaining).toBe(850);
   });
 });
 
@@ -209,19 +257,17 @@ describe("issue 5: allocation semantics", () => {
 });
 
 describe("issue 6: shared relief groups", () => {
-  it("dental and medical consume one shared RM9,000 group", async () => {
-    const up1 = await uploadReceipt();
-    await checkReceipt(up1.body.id);
-    const up2 = await uploadReceipt("medical-receipt.png");
-    await checkReceipt(up2.body.id);
+  it("dental and vaccination consume one shared RM9,000 group", async () => {
+    await resultsOf(await receiptOf(450)); // dental: tax 150 after company pays 300
+    await resultsOf(await receiptOf(250, "vaccination")); // no company/insurance cover: tax 250
 
     const b = await call("GET", "/api/balances");
     const group = b.body.tax.find(
-      (t: any) => t.categories.includes("medical") && t.categories.includes("dental")
+      (t: any) => ["medical", "dental", "vaccination"].every((c) => t.categories.includes(c))
     );
     expect(group).toBeDefined();
-    expect(group.used).toBe(430); // 180 + 250 estimated on full expense
-    expect(group.remaining).toBe(9000 - 430);
+    expect(group.used).toBe(400);
+    expect(group.remaining).toBe(9000 - 400);
     expect(b.body.tax).toHaveLength(3); // medical group, optical, wellness
   });
 });
@@ -328,8 +374,7 @@ describe("saved result cards", () => {
 
 describe("reminders", () => {
   it("pending claims produce deadline reminders", async () => {
-    const up = await uploadReceipt();
-    await checkReceipt(up.body.id);
+    await resultsOf(await receiptOf(450)); // leaves RM150 for tax, so both reminders fire
     const reminders = await call("GET", "/api/reminders");
     const types = reminders.body.map((r: any) => r.title);
     expect(types.some((t: string) => t.includes("company claims"))).toBe(true);

@@ -28,13 +28,14 @@ benefitsRouter.get("/", (_req, res) => {
 
   const relief = db
     .prepare(
-      "SELECT category, lhdn_section, limit_group, relief_limit_sen, eligibility_notes, period FROM relief_rules"
+      "SELECT category, lhdn_section, limit_group, relief_limit_sen, sublimit_sen, eligibility_notes, period FROM relief_rules"
     )
     .all() as {
     category: string;
     lhdn_section: string;
     limit_group: string;
     relief_limit_sen: number;
+    sublimit_sen: number | null;
     eligibility_notes: string;
     period: number;
   }[];
@@ -65,6 +66,7 @@ benefitsRouter.get("/", (_req, res) => {
         lhdn_section: r.lhdn_section,
         limit_group: r.limit_group,
         limit: senToRm(r.relief_limit_sen),
+        sublimit: r.sublimit_sen === null ? null : senToRm(r.sublimit_sen),
         eligibility_notes: r.eligibility_notes,
         period: r.period,
       })),

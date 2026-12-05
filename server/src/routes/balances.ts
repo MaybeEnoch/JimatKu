@@ -60,22 +60,28 @@ balancesRouter.get("/", (req, res) => {
 
   // Shared relief groups: categories in one group consume a single cap.
   const relief = db
-    .prepare("SELECT category, lhdn_section, limit_group, relief_limit_sen FROM relief_rules WHERE period = ?")
+    .prepare("SELECT category, lhdn_section, limit_group, relief_limit_sen, sublimit_sen FROM relief_rules WHERE period = ?")
     .all(period) as {
     category: string;
     lhdn_section: string;
     limit_group: string;
     relief_limit_sen: number;
+    sublimit_sen: number | null;
   }[];
 
-  const groups = new Map<string, { lhdn_section: string; limit_sen: number; categories: string[] }>();
+  const groups = new Map<
+    string,
+    { lhdn_section: string; limit_sen: number; categories: string[]; sublimits: { category: string; limit_sen: number }[] }
+  >();
   for (const r of relief) {
     const g = groups.get(r.limit_group) ?? {
       lhdn_section: r.lhdn_section,
       limit_sen: r.relief_limit_sen,
       categories: [],
+      sublimits: [],
     };
     g.categories.push(r.category);
+    if (r.sublimit_sen !== null) g.sublimits.push({ category: r.category, limit_sen: r.sublimit_sen });
     groups.set(r.limit_group, g);
   }
 
@@ -89,6 +95,15 @@ balancesRouter.get("/", (req, res) => {
       limit: senToRm(g.limit_sen),
       used: senToRm(usedSen),
       remaining: senToRm(Math.max(0, g.limit_sen - usedSen)),
+      sublimits: g.sublimits.map((s) => {
+        const subUsed = usage.taxCategories[s.category] ?? 0;
+        return {
+          category: s.category,
+          limit: senToRm(s.limit_sen),
+          used: senToRm(subUsed),
+          remaining: senToRm(Math.max(0, s.limit_sen - subUsed)),
+        };
+      }),
       period,
     };
   });

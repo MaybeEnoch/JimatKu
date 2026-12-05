@@ -112,10 +112,16 @@ export function checkInsurance(
   };
 }
 
+/**
+ * Tax relief on what the user paid themselves (v2 claim waterfall): pass the
+ * amount left after company and insurance as eligibleAmountSen. The cap is the
+ * group's shared limit, further capped by the category's sub-limit if it has one.
+ */
 export function checkTax(
   receipt: ReceiptLike,
   reliefRules: ReliefRuleData[],
   groupUsageSen: number,
+  categoryUsageSen: number,
   eligibleAmountSen: number
 ): ChannelResult {
   const rule = reliefRules.find((r) => r.category === receipt.category);
@@ -129,9 +135,27 @@ export function checkTax(
     };
   }
 
-  const remaining = Math.max(0, rule.relief_limit_sen - groupUsageSen);
-  const limitLabel = `shared ${rule.limit_group} limit RM${(rule.relief_limit_sen / 100).toFixed(0)}`;
+  const groupRemaining = Math.max(0, rule.relief_limit_sen - groupUsageSen);
+  const remaining =
+    rule.sublimit_sen === null
+      ? groupRemaining
+      : Math.min(groupRemaining, Math.max(0, rule.sublimit_sen - categoryUsageSen));
+  const rm = (sen: number) => `RM${(sen / 100).toFixed(0)}`;
+  const limitLabel =
+    rule.sublimit_sen === null
+      ? `shared ${rule.limit_group} limit ${rm(rule.relief_limit_sen)}`
+      : `${receipt.category} sub-limit ${rm(rule.sublimit_sen)} within shared ${rule.limit_group} limit ${rm(rule.relief_limit_sen)}`;
   const reason = `${rule.lhdn_section}: ${rule.eligibility_notes} (${limitLabel})`;
+
+  if (eligibleAmountSen <= 0) {
+    return {
+      channel: "tax",
+      status: "not_eligible",
+      amount_sen: 0,
+      remaining_sen: remaining,
+      reason: `${rule.lhdn_section}: nothing left to claim, fully reimbursed by company/insurance`,
+    };
+  }
 
   if (remaining <= 0) {
     return {
