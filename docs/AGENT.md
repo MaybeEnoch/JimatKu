@@ -1,81 +1,97 @@
-# AGENT.md — JimatKu contributor guide
+# AGENT.md: JimatKu contributor guide
 
-Read this before touching the repo. It applies to human teammates and AI coding agents alike.
+Read this before changing the repo. It applies to teammates and coding agents alike.
 
 ## What this project is
 
-JimatKu is a hackathon web app: an employee snaps one medical/dental receipt, and we check it against three things at once — company benefits, insurance plan coverage, and LHDN tax relief — then show what to claim, where, and before which deadline. Full idea and stack rationale: [`PROPOSAL.md`](../PROPOSAL.md).
+JimatKu checks Malaysian receipts against three sources at once: the employee's medical insurance, the company handbook and LHDN tax relief. The user uploads the handbook and the insurance policy (ILMU AI reads them into editable rules), then snaps receipts; a deterministic engine splits each receipt between insurance, the company and the user, works out the tax relief, and tracks claims and deadlines. The idea and stack: [`PROPOSAL.md`](../PROPOSAL.md). Endpoints: [`API.md`](API.md). Judgement calls: [`DECISIONS.md`](DECISIONS.md).
 
-Demo scenario to protect at all times: a RM180 dental receipt returns **company: claimable (RM300/yr limit), insurance: not covered (routine dental excluded), tax: eligible**.
+Demo to protect at all times: the RM480 dental receipt for Aina gives **insurance RM0 (routine dental excluded), company RM300.00, you pay RM180.00, tax relief RM180.00, est. saved RM34.20, company claim by 15 Jan 2027**. `npm run smoke` checks it together with the other 11 examples.
 
 ## Repository layout
 
 ```
-server/   Express + TypeScript API (better-sqlite3, port 4000)
+server/   Express 4 + TypeScript (strict, ESM) + better-sqlite3 + zod, port 4000
   src/
-    db/       schema, connection, seed data
-    rules/    pure functions: company / insurance / tax checks
-    parsers/  ReceiptParser interface + mock + LLM implementations
-    routes/   one file per resource (profile, receipts, claims, ...)
-web/       React + Vite + TypeScript + Tailwind (port 5173, proxies /api)
-docs/      this file
+    config/    env, policy types and zod schemas, editor catalog, relief tables
+      defaults/  demo handbook and policy configs, LHDN YA2026 relief table,
+                 example-receipts.json and demo-documents.json (offline results)
+    db/        connection, migrations, seed (Aina's family, Acme handbook, MyHealth Plus)
+    ai/        ILMU client, receipt and policy extraction, prompts, normalisation
+    engine/    pure rules: insurance.ts, company.ts, tax.ts, allocate.ts, runCheck.ts
+    ledger/    usage snapshot: what each pool has used so far, from saved claims
+    services/  database work around the engine: checkReceipt, receipts, balances, policyStore
+    domain/    small shared logic (matching a printed name to a family member)
+    routes/    one file per resource; validate with zod, call services, return JSON
+    lib/       errors, money, dates, file storage
+    scripts/   reset
+  test/      vitest + supertest; temp database per file, never reads server/.env
+web/      React 18 + Vite + TypeScript + Tailwind + framer-motion, port 5173
+  src/
+    api/       typed client and the types mirrored from the server
+    lib/       hash router, formatting, app state, polling, waterfall split
+    components/ UI kit, dropzone, examples gallery, result view, policy editor
+    pages/     Snap, Receipt, Receipts, Dashboard, Account, Profile, Policy (handbook and insurance)
+  public/examples/  example receipts and demo policy files (never regenerate: hashed)
+scripts/  smoke.mjs (end-to-end check)
+docs/     this file, API.md, DECISIONS.md
 ```
 
 ## Commands
 
 | What | Where | Command |
 |---|---|---|
-| Run API (watch mode) | `server/` | `npm run dev` |
-| Run web dev server | `web/` | `npm run dev` |
-| Typecheck + build API | `server/` | `npm run build` |
-| Typecheck + build web | `web/` | `npm run build` |
-| Reset DB to seed state | `server/` | `npm run seed:reset` |
+| API with reload | `server/` | `npm run dev` |
+| Web dev server | `web/` | `npm run dev` |
+| Type-check and build | both | `npm run build` |
+| Tests | both | `npm test` |
+| Reset demo data and uploads | `server/` | `npm run reset` (or `POST /api/dev/reset`) |
+| End-to-end check (resets data) | `server/` | `npm run smoke` (`JIMATKU_URL` to point elsewhere) |
 
-Both dev servers must be running for the app to work (Vite proxies `/api` to `localhost:4000`).
+The web dev server proxies `/api` to `http://localhost:4000`; set `JIMATKU_API_URL` to use another API address.
 
 ## Conventions
 
-- **TypeScript everywhere, strict mode.** No plain JS, no `any` unless parsing untrusted input — then validate and narrow immediately.
-- **Rules are data, not code.** Benefit limits, insurance exclusions, and LHDN relief rules live in the seed data (`server/src/db/seed.ts`), not hardcoded in check functions. To change what's covered, change data.
-- **Rules functions are pure.** `server/src/rules/` functions take (receipt, rules, prior usage) and return a result object; no DB access inside them. Routes do the DB reads.
-- **No auth in v1.** A single seeded user; the API uses a `DEFAULT_USER_ID` constant. Adding login is a v2 item — don't sneak it in.
-- **Receipt parsing is pluggable.** Everything behind `ReceiptParser` in `server/src/parsers/`. The mock is keyed to filenames in `web/public/demo/`. If `RECEIPT_AI_API_KEY` is set, the LLM parser is used instead. Never call an LLM directly from a route.
-- **Money is stored in integer sen (or whole RM)** — decide once in the DB layer and keep the API consistent. Amounts in the API are whole RM.
-- **Commit discipline.** One layer per commit, message says what the commit adds. Verify dev servers + the starred endpoints before committing. Pushing to GitHub is done by the repo owner, not by agents.
+- **Money is integer sen everywhere.** Database columns are `INTEGER`, engine maths is integer, API fields end in `Sen`. Only the web app formats `RM1,234.50`. Percentages use integer maths with round half up. Splits across line items use the largest-remainder method so the sen always add up.
+- **AI never decides money.** ILMU AI extracts facts: receipt fields, line items with expense types and flags, policy values with citations. Pure TypeScript rule functions compute every amount.
+- **Rules are data.** Every limit, co-payment, deadline and relief amount comes from the stored handbook config, insurance config or relief table. Nothing is hardcoded in a rule function or route.
+- **Never silently guess.** A missing date, unknown patient, low-confidence item or unclear diagnosis puts the receipt in `needs_review`; a missing policy value stays missing and shows as a field to fill in. Unknown categories are never defaulted to "medical", missing amounts never to 0.
+- **Engine functions are pure.** `runCheck(input)` gets the receipt, member, configs, relief table, profile, today and a usage snapshot, and returns the result plus the claims and relief records to save. Database reads and the save (one immediate transaction) live in `services/checkReceipt.ts`.
+- **Single user, no login.** `DEFAULT_USER_ID = 1`; every query filters by it.
+- **Secrets.** The ILMU key lives only in `server/.env` (gitignored). Never log it, send it to the browser or commit it. Tests never read `server/.env`.
+- **No file-system paths in responses.** Files are served by id from `/api/files/:id`.
+- **Fictional data only.** Acme Sdn Bhd, MyHealth Plus, the clinics and the family are invented.
+- **Tax output is an estimate** and always carries the disclaimer from the relief table.
 
-## API surface
+## ILMU client rules
 
-14 endpoints (⭐ = needed for the demo). Full table with request/response shapes: [`PROPOSAL.md`](../PROPOSAL.md).
+- `ai/ilmuClient.ts` calls the OpenAI-compatible API with `fetch`: `ilmu-mini-v3.3` for receipts, `ilmu-v3.1` for policy documents (PDFs and images as attachments).
+- Replies must be JSON matching a zod schema; on invalid JSON or a schema failure the client retries once with a corrective message. HTTP 429, 500 and 503 get up to 2 backoff retries (honouring `Retry-After`); other errors are not retried. Error codes are read from the JSON body, falling back to the `x-ilmu-error-code` header.
+- Receipts are read 3 at a time in the background; policy extraction runs as a job with stages and a 5-minute ceiling.
+- **Offline fallback** (`DEMO_FALLBACK=1`): when the AI is not configured or fails, a file whose SHA-256 matches an entry in `example-receipts.json` or `demo-documents.json` gets the saved reading and an "Offline demo result" warning. Anything else fails with a clear message and can be entered manually.
 
-```
-GET    /api/health
-GET    /api/profile         ⭐     POST /api/profile (PUT)        ⭐
-GET    /api/benefits
-POST   /api/receipts        ⭐     GET  /api/receipts             ⭐
-GET    /api/receipts/:id    ⭐     PATCH /api/receipts/:id        ⭐
-DELETE /api/receipts/:id
-POST   /api/receipts/:id/check  ⭐
-GET    /api/claims                PATCH /api/claims/:id           ⭐
-GET    /api/balances          ⭐   GET  /api/reminders            ⭐
-```
+## Engine order and the line-item ledger
 
-Result shape per channel (from the proposal):
+1. **Insurance** (when the config says `insurance_first`): each line item is matched to a policy benefit by expense type; limits per visit, per day or per year, co-payment, co-insurance with its annual cap, exclusions and waiting periods apply. Hospital bills collapse into one hospitalisation claim per receipt.
+2. **Company** covers what is left on each line under the handbook: eligibility, covered persons, frequency rules, per-visit and annual limits, family or per-person pools, and the claim deadline.
+3. **You pay** the remainder; **tax relief** applies to that amount under the matching relief item, within its pool and sub-limits, for the right relationship. Tax saved is the relief times the marginal rate.
 
-```json
-{ "channel": "company", "status": "claimable", "amount": 180,
-  "remaining": 120, "reason": "Dental RM300/yr", "deadline": "2026-12-31" }
-```
+With `coordination: "company_first"` in the handbook the company goes first and insurance covers what is left (`server/test/engine.coordination.test.ts` covers it with receipt 02).
 
-`status` values: `claimable | not_covered | eligible | limit_reached`.
+Each line item keeps a ledger of who paid what, so the three channels never pay the same ringgit twice and `insurance + company + you = total`. Receipts checked together run in receipt-date order so earlier receipts use shared limits first.
 
-## Demo runbook (60 seconds)
+## Claim and relief state machines
 
-1. `server/ npm run dev`, `web/ npm run dev`, open `http://localhost:5173`.
-2. (Optional) stop the server, delete `server/data/`, restart — seed data reloads for a clean state.
-3. On the Snap tab click **Use demo receipt (RM180 dental)** (or upload `web/public/demo/dental-receipt.png`), tag it for "Aina Rahman".
-4. Click **Check my benefits** and show the result card: company claimable, insurance not covered, tax eligible, out-of-pocket RM0.
-5. Switch to the Dashboard tab: balance bars dropped, pending claims listed, reminder banners show the year-end deadline.
+- Claims: `pending → submitted → paid`; `pending → cancelled`; `submitted → rejected → pending` (re-opening re-checks the receipt). Submitted and paid claims are locked: re-checks never change them and edits to the receipt are refused.
+- Relief records: `planned → kept → filed`, any of them `→ cancelled`.
+- A re-check updates pending claims in place (same id) and cancels claims no longer produced.
 
-## Known non-goals in v1
+## Adding things
 
-Login/auth, HR admin endpoints, cashless claims (no receipt), real LHDN rule completeness, file export, production deploy. Don't build these.
+- **A new company benefit type:** add the category or expense types to `config/policyTypes.ts` (and the web mirror in `web/src/api/policyTypes.ts`), the schema in `config/policySchemas.ts`, the editor fields in `config/policyCatalog.ts`, and any new rule in `engine/company.ts` with a test. Limits stay in the config.
+- **A new relief year:** add `config/defaults/lhdn-reliefs-ya2027.json` with the same shape and load it in `loadReliefTables()` in `config/reliefs.ts`; `getReliefTable(ya)` then serves it and receipts dated 2027 use it.
+- **A new example receipt:** add the file under `web/public/examples/receipts/` and an entry with its SHA-256, saved extraction and expected result to `example-receipts.json`; the integrity test and the smoke test pick it up.
+
+## Not in scope
+
+No login or multiple users, no production deployment, no real LHDN e-Filing, no HR admin side. Tax figures are estimates.
