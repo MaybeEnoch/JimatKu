@@ -75,6 +75,11 @@ function SummaryCards() {
         <Disclaimer text="Tax relief lowers your taxable income; it is not cash back. Figures are estimates." />
         <p className="text-xs text-ink-faint">
           {data.receiptsCount} receipt{data.receiptsCount === 1 ? "" : "s"} · you paid {formatRM(data.outOfPocketSen)} yourself
+          {data.missingReceiptsCount > 0 && (
+            <a href="#/receipts?missing=1" className="ml-2 font-semibold text-violet-700">
+              {data.missingReceiptsCount} possible relief {data.missingReceiptsCount === 1 ? "entry needs" : "entries need"} a receipt
+            </a>
+          )}
           {data.needsReviewCount > 0 && (
             <a href="#/receipts" className="ml-2 font-semibold text-amber-700">
               {data.needsReviewCount} need review
@@ -143,6 +148,28 @@ function StackBar({ paid, submitted, pending, limit, colour }: { paid: number; s
       <motion.div className={`${colour} h-full`} initial={{ width: 0 }} animate={{ width: pct(paid) }} transition={{ duration: 0.6 }} />
       <motion.div className={`${colour} h-full opacity-60`} initial={{ width: 0 }} animate={{ width: pct(submitted) }} transition={{ duration: 0.6, delay: 0.1 }} />
       <motion.div className={`${colour} h-full opacity-30`} initial={{ width: 0 }} animate={{ width: pct(pending) }} transition={{ duration: 0.6, delay: 0.2 }} />
+    </div>
+  );
+}
+
+/** Relief radar: solid violet = confirmed by a receipt, striped = possible (no receipt yet). */
+function ReliefRadarBar({ used, possible, limit }: { used: number; possible: number; limit: number }) {
+  const max = Math.max(1, limit, used + possible);
+  const pct = (v: number) => `${Math.min(100, (v / max) * 100)}%`;
+  return (
+    <div
+      className="flex h-2.5 w-full overflow-hidden rounded-full bg-stone-100"
+      role="img"
+      aria-label={`Confirmed ${formatRM(used)}, possible ${formatRM(possible)}, limit ${formatRM(limit)}`}
+    >
+      <motion.div className="h-full bg-violet-500" initial={{ width: 0 }} animate={{ width: pct(used) }} transition={{ duration: 0.6 }} />
+      <motion.div
+        className="h-full bg-violet-400"
+        style={{ backgroundImage: "repeating-linear-gradient(45deg, rgba(255,255,255,0.45) 0 4px, transparent 4px 8px)" }}
+        initial={{ width: 0 }}
+        animate={{ width: pct(possible) }}
+        transition={{ duration: 0.6, delay: 0.15 }}
+      />
     </div>
   );
 }
@@ -241,26 +268,32 @@ function BalancesSection() {
             <>
               <ul className="mt-4 space-y-4">
                 {data.tax.pools
-                  .filter((p) => p.usedSen > 0 || ["MEDICAL_SELF_FAMILY", "LIFESTYLE", "PARENT_CARE"].includes(p.poolCode))
+                  .filter((p) => p.usedSen > 0 || p.possibleSen > 0 || ["MEDICAL_SELF_FAMILY", "LIFESTYLE", "PARENT_CARE"].includes(p.poolCode))
                   .map((p) => (
                     <li key={p.poolCode}>
                       <div className="flex items-baseline justify-between gap-3 text-sm">
                         <span className="font-semibold leading-snug">{p.name}</span>
                         <span className="shrink-0 text-xs tabular-nums text-ink-soft">
                           {formatRM(p.usedSen)} / {formatRM(p.limitSen)}
+                          {p.possibleSen > 0 && (
+                            <span className="ml-1.5 text-violet-500" title="Possible relief, waiting for a receipt">
+                              +{formatRM(p.possibleSen)} possible
+                            </span>
+                          )}
                         </span>
                       </div>
                       <div className="mt-1.5">
-                        <StackBar paid={0} submitted={0} pending={p.usedSen} limit={p.limitSen} colour="bg-violet-500" />
+                        <ReliefRadarBar used={p.usedSen} possible={p.possibleSen} limit={p.limitSen} />
                       </div>
                       <ul className="ml-3 mt-1.5 space-y-1 border-l-2 border-violet-100 pl-2">
                         {p.items
-                          .filter((i) => i.usedSen > 0)
+                          .filter((i) => i.usedSen > 0 || i.possibleSen > 0)
                           .map((i) => (
                             <li key={i.itemCode} className="flex justify-between text-[11px] text-ink-soft">
                               <span>{i.name}</span>
                               <span className="tabular-nums">
                                 {formatRM(i.usedSen)}
+                                {i.possibleSen > 0 && <span className="text-violet-500"> +{formatRM(i.possibleSen)} possible</span>}
                                 {i.subLimitSen != null ? ` / ${formatRM(i.subLimitSen)}` : ""}
                               </span>
                             </li>

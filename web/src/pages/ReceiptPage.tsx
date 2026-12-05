@@ -1,10 +1,10 @@
 import { motion } from "framer-motion";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api, policyApi, type Catalog, type PolicyDocument, type ReceiptPatch } from "../api/client";
 import type { CompanyPolicy, InsurancePolicy } from "../api/policyTypes";
 import type { ReceiptDetail, ReviewIssue } from "../api/types";
 import DocumentViewer from "../components/DocumentViewer";
-import { ChevronLeftIcon, ChevronRightIcon, PencilIcon, PlusIcon, TrashIcon } from "../components/Icons";
+import { CameraIcon, ChevronLeftIcon, ChevronRightIcon, PencilIcon, PlusIcon, TrashIcon } from "../components/Icons";
 import { ChannelCard, CoverageBanner, LineItemBreakdown, NextSteps, TaxCard, Waterfall } from "../components/ResultView";
 import { Button, ErrorBanner, Field, MoneyInput, Notice, SkeletonCard, Spinner, StatusChip, useConfirm, useToast } from "../components/ui";
 import { useAppState, useLoad } from "../lib/appState";
@@ -313,7 +313,16 @@ function ResultMode({
       </div>
       <section className="card space-y-3 p-5">
         <h3 className="text-xs font-bold uppercase tracking-widest text-ink-faint">Your receipt</h3>
-        <DocumentViewer url={receipt.fileUrl} name={receipt.fileName} />
+        {receipt.fileUrl ? (
+          <DocumentViewer url={receipt.fileUrl} name={receipt.fileName} />
+        ) : (
+          <div>
+            <p className="mb-2 text-sm text-ink-soft">
+              This entry was added by hand. Its relief only counts at tax time once the receipt is attached.
+            </p>
+            <AttachReceipt receiptId={receipt.id} onAttached={onChanged} />
+          </div>
+        )}
         {receipt.locked ? (
           <Notice tone="info">A claim was submitted or the relief was kept for this receipt, so it can no longer be edited.</Notice>
         ) : (
@@ -434,7 +443,11 @@ function ReviewMode({
   return (
     <div className="grid gap-5">
       <div>
-        <DocumentViewer url={receipt.fileUrl} name={receipt.fileName} />
+        {receipt.fileUrl ? (
+          <DocumentViewer url={receipt.fileUrl} name={receipt.fileName} />
+        ) : (
+          <AttachReceipt receiptId={receipt.id} onAttached={onSaved} />
+        )}
       </div>
       <motion.div initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
         {receipt.extractionSource === "fallback" && <Notice>Offline demo result (ILMU AI not reachable). Values come from the saved example data.</Notice>}
@@ -658,6 +671,74 @@ function ReviewMode({
         </div>
       </motion.div>
       {dialog}
+    </div>
+  );
+}
+
+/** Hand-added entry with no file yet: attach the receipt so relief becomes confirmed. */
+function AttachReceipt({ receiptId, onAttached }: { receiptId: number; onAttached: (r: ReceiptDetail) => void }) {
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [error, setError] = useState("");
+  const toast = useToast();
+
+  const attach = async (file: File | null) => {
+    if (!file) return;
+    setBusy(true);
+    setError("");
+    try {
+      const updated = await api.attachReceipt(receiptId, file);
+      toast.success("Receipt attached");
+      onAttached(updated);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div>
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          attach(e.dataTransfer.files?.[0] ?? null);
+        }}
+        className={`flex h-[70vh] min-h-[420px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed transition-colors ${
+          dragging ? "border-brand-500 bg-brand-50" : "border-stone-300 bg-stone-50"
+        }`}
+      >
+        {busy ? (
+          <>
+            <Spinner className="h-8 w-8 text-brand-600" />
+            <p className="font-bold">Attaching receipt…</p>
+          </>
+        ) : (
+          <>
+            <CameraIcon className="h-10 w-10 text-ink-faint" />
+            <p className="font-bold">This entry has no receipt yet</p>
+            <p className="max-w-xs text-center text-sm text-ink-soft">
+              Possible relief only counts at tax time once the receipt is attached. Drop the photo here, or browse.
+            </p>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/*,application/pdf"
+              className="sr-only"
+              onChange={(e) => attach(e.target.files?.[0] ?? null)}
+            />
+            <Button onClick={() => fileInput.current?.click()}>Add receipt</Button>
+          </>
+        )}
+      </div>
+      {error && <ErrorBanner message={error} />}
     </div>
   );
 }

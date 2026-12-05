@@ -191,7 +191,11 @@ export interface ReceiptDetail extends ReceiptHeader {
   locked: boolean;
 }
 
+/** Smart Ledger relief status of a ledger entry (receipt-linked or hand-added). */
+export type LedgerReliefStatus = "confirmed" | "possible" | "not_relevant";
+
 export interface ReceiptListItem extends ReceiptHeader {
+  reliefStatus: LedgerReliefStatus | null;
   summary: { outOfPocketSen: number; insuranceSen: number; companySen: number; reliefSen: number; estTaxSavedSen: number } | null;
 }
 
@@ -300,8 +304,9 @@ export interface TaxBalances {
     name: string;
     limitSen: number;
     usedSen: number;
+    possibleSen: number;
     remainingSen: number;
-    items: { itemCode: string; name: string; subLimitSen: number | null; usedSen: number; remainingSen: number | null }[];
+    items: { itemCode: string; name: string; subLimitSen: number | null; usedSen: number; possibleSen: number; remainingSen: number | null }[];
   }[];
   reliefSen: number;
   estTaxSavedSen: number;
@@ -338,6 +343,8 @@ export interface Summary {
   outOfPocketSen: number;
   reliefSen: number;
   estTaxSavedSen: number;
+  possibleReliefSen: number;
+  missingReceiptsCount: number;
   needsReviewCount: number;
 }
 
