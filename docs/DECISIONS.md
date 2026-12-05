@@ -5,7 +5,7 @@ the option that keeps money correct and data honest was chosen and recorded here
 
 ## Part 5 — demo reliability, smoke test and docs (2026-12-05)
 
-- **The smoke test reads expected numbers from `server/src/config/defaults/example-receipts.json`**, not from `docs/build-kit/reference/`, because the build kit is not committed. The `expected` blocks in both files are identical.
+- **The smoke test reads expected numbers from `server/src/config/defaults/example-receipts.json`**, the same file the offline fallback uses, so there is one source of truth for the expected results.
 - **`npm run smoke` resets the target server's data** (step 1 of the spec). It defaults to `http://localhost:4000`; point `JIMATKU_URL` at a throwaway server to keep your data.
 - **Tests for "key set, network down"** set a fake key before importing any source module (`test/demo.unreachable.test.ts`), because `config/env.ts` reads the environment once at import.
 - **The reset test checks `POST /api/dev/reset`**: `resetDatabase()` only resets rows; uploads are cleared by `clearUploads()`, which the endpoint and `npm run reset` both call.
@@ -98,5 +98,5 @@ The v1 regression file on the teammates' branch tested the v1 API (`/api/receipt
 - **AI JSON retry**: on invalid JSON/schema failure the client retries once with a corrective user message; retryable HTTP statuses (429/500/503) get up to 2 backoff retries.
 - **Money helpers**: `rmToSen` parses strings by splitting on the decimal point (no float multiplication); `percentOf` uses integer maths with round-half-up at 0.5 sen.
 - **Tax marginal rate** is derived from the YA2026 tax bands in `lhdn-reliefs-ya2026.json` (RM85,000 chargeable income → 19%). No band data is hardcoded.
-- **`server/src/types.ts` was deleted**; old shared types are superseded by `config/policyTypes.ts` (copied verbatim from the build kit) plus the new domain tables.
+- **`server/src/types.ts` was deleted**; old shared types are superseded by `config/policyTypes.ts` plus the new domain tables.
 - **AI status caching**: `/api/ai/status` caches `GET /models` reachability for 5 minutes and always returns 200, even when ILMU is unreachable.

@@ -67,7 +67,6 @@ The "Reset demo" button in the header (development builds) restores the starting
 | `docs/API.md` | Every endpoint, with request and response shapes |
 | `docs/DECISIONS.md` | Judgement calls made while building |
 | `PROPOSAL.md` | The idea, stack and scope |
-| `docs/build-kit/` | Local build prompts and reference material (not committed) |
 
 ## Disclaimer
 
