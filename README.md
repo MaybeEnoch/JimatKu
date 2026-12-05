@@ -1,22 +1,29 @@
 # JimatKu
 
-Snap one receipt — we check company benefits, insurance, and LHDN tax relief at once, then show what to claim and before which deadline.
+Malaysian employees leave money on the table because the rules are spread across three places: the company handbook, the medical insurance policy and LHDN's tax relief list. JimatKu reads all three for you. Upload your handbook and insurance policy once, then snap your receipts: JimatKu works out what insurance pays, what your company reimburses, what you pay yourself, how much of that is LHDN tax relief, and the deadline for each claim.
 
-**Demo scenario:** a RM180 dental receipt for Aina returns three results at once —
-company benefits: claimable (RM300/yr limit), insurance: not covered (routine dental excluded),
-tax relief: eligible (LHDN Section 45(3)(a)).
+**Headline demo:** a RM480 dental receipt for Aina. Insurance pays RM0 (routine dental is excluded), the company pays RM300 (the family dental limit), Aina pays RM180, and that RM180 is tax relief under medical expenses, about RM34.20 less tax at her 19% rate. Claim from HR by 15 Jan 2027.
+
+## Features
+
+- **Two policy pages, Company handbook and Insurance.** Upload several files at once (PDF or images). ILMU AI reads them into editable rules with citations to the page they came from, flags conflicts between documents (the HR memo that raises optical to RM400 wins over the handbook), and lists anything it could not find. A full manual editor covers every rule. Activating a change creates a new version; older versions stay in the history and can be restored.
+- **Batch receipts.** Drop, paste or photograph many receipts at once and watch each one being read. A gallery of 12 example receipts makes the demo work without your own receipts. Low-confidence fields are highlighted for a quick review before checking.
+- **Insurance → company → tax engine.** Each receipt is split line by line: insurance first (limits, co-payment, co-insurance, exclusions), then the company covers what is left under its own rules, then LHDN relief applies to what you paid yourself. The three never pay the same ringgit twice.
+- **Real YA2026 relief table** with shared pools (for example medical expenses and their sub-limits), relationships (self, spouse, child, parent) and the marginal-rate estimate of tax saved.
+- **Dashboard and reminders.** Money still to claim, received, and estimated tax saved; balances per benefit, insured person and relief pool; claim deadlines and "spend by 31 Dec" reminders; claims move from pending to submitted to paid.
 
 ## Run it
 
-Prerequisites: Node.js 18+.
+Prerequisites: Node.js 20.12 or newer (the server reads `.env` with `process.loadEnvFile`).
 
 ```bash
-# terminal 1 — API server (port 4000)
+# 1. API server (port 4000)
 cd server
+cp .env.example .env      # add your ILMU_API_KEY, or leave it out to run offline
 npm install
 npm run dev
 
-# terminal 2 — web app (port 5173, proxies /api)
+# 2. Web app (port 5173, proxies /api to the server)
 cd web
 npm install
 npm run dev
@@ -24,51 +31,45 @@ npm run dev
 
 Open http://localhost:5173.
 
-## 60-second demo
+**Works offline.** Without an API key (or with ILMU AI unreachable) the header shows "Offline demo mode" and every example receipt and demo policy file still works: their saved readings are matched by the file's SHA-256, so even a renamed example works. Other files then fail with a clear message and can be entered manually.
 
-1. On the **Snap a receipt** tab, click **Use demo receipt (RM180 dental)**.
-2. Leave "Who was it for?" on Aina Rahman and click **Read my receipt**.
-3. The review step shows what we extracted (merchant, amount, category, confidence) — correct anything misread, then click **Check my benefits**.
-4. The result card shows all three channels at once: company claimable RM180 (RM120 left), insurance not covered, tax eligible RM180 (estimate).
-5. Switch to the **Dashboard** tab: balance bars dropped for dental, the shared medical/dental tax group, pending claims with a full lifecycle (submit → pay), reminder banners, and clicking a history row reopens its saved result card.
+## Commands
 
-To reset to a clean demo state: stop the server, run `npm run seed:reset` in `server/`, then restart.
+| Where | Command | What it does |
+|---|---|---|
+| `server/` | `npm run dev` | API with reload on change (port 4000) |
+| `web/` | `npm run dev` | Web app (port 5173) |
+| both | `npm run build` | Type-check and build |
+| both | `npm test` | Unit and API tests (the server tests never read `server/.env`) |
+| `server/` | `npm run reset` | Restore the demo data and delete uploaded files |
+| `server/` | `npm run smoke` | End-to-end check against the running server; **resets its data**. Prints `SMOKE OK`. Set `JIMATKU_URL` for another address. |
+
+## The 90-second demo
+
+1. **Account → Company handbook.** Click "Use demo handbook (3 files)", then "Read with ILMU AI". Point at the conflict card: the HR memo raised optical to RM400 and wins over the handbook. Activate.
+2. **Account → Insurance policy.** "Use demo policy (2 files)" → read → activate. Routine dental is excluded; the outpatient rider pays up to RM100 per GP visit with a 20% co-payment at non-panel clinics.
+3. **Snap.** "Try example receipts" → pick the **Headline demo** (dental RM480) and three more (GP visit, laptop, kindergarten) → watch the cards fly in and get read.
+4. Open the dental receipt ("Who was this for? Aina, matched") → **Looks right, check my benefits**.
+5. Show the result: Insurance RM0 (excluded) → Company RM300.00 → You pay RM180.00; tax relief RM180.00, est. saved RM34.20. The citation chips open the exact handbook and policy page.
+6. Show the laptop: Flexi pays RM800, lifestyle relief is capped at RM2,500, and the sleeve and warranty are excluded.
+7. **Dashboard:** reminders (claim deadlines, spend by 31 Dec), balances (the family dental pool is used up), claims → Mark submitted.
+
+The "Reset demo" button in the header (development builds) restores the starting state.
 
 ## Repository
 
-| Directory | What |
+| Path | What |
 |---|---|
-| `server/` | Express + TypeScript API, SQLite (better-sqlite3) |
-| `web/` | React + Vite + TypeScript + Tailwind |
-| `scripts/` | Demo asset generators (receipt image) |
-| `docs/AGENT.md` | Conventions and guide for contributors and AI agents |
-| `PROPOSAL.md` | Full idea, tech stack rationale, v1 scope |
+| `server/` | Express + TypeScript API, SQLite (better-sqlite3). See [`docs/AGENT.md`](docs/AGENT.md) for the layout and conventions. |
+| `web/` | React 18 + Vite + TypeScript + Tailwind, framer-motion for animation |
+| `web/public/examples/` | The 12 example receipts and 5 demo policy documents. **Do not regenerate or re-save them**: the offline results are keyed to their exact bytes (`server/test/examples.integrity.test.ts` checks this). |
+| `scripts/smoke.mjs` | End-to-end smoke test |
+| `docs/API.md` | Every endpoint, with request and response shapes |
+| `docs/DECISIONS.md` | Judgement calls made while building |
+| `PROPOSAL.md` | The idea, stack and scope |
 
-### Receipt AI
+## Disclaimer
 
-Receipts are parsed by a pluggable `ReceiptParser`. By default a mock parser (keyed to demo image filenames) is used, so the demo never depends on an external API — unknown files are rejected rather than guessed. To use a real vision LLM (sends the actual image bytes), set these env vars in `server/` before starting:
+Tax figures are estimates for planning only, not tax advice. The YA2026 relief table was cross-checked against public Malaysian tax guides; LHDN publishes the official YA2026 rules in early 2027. Check hasil.gov.my before filing.
 
-```
-RECEIPT_AI_API_KEY=...
-RECEIPT_AI_URL=...     # chat-completions compatible endpoint
-RECEIPT_AI_MODEL=...
-```
-
-The provider request format is OpenAI-style and has not been verified against a live endpoint — test before demoing live AI.
-
-### Tests
-
-```bash
-cd server && npm test   # 21 regression tests: claim idempotency, period scoping,
-                        # shared relief groups, validation, lifecycle, saved cards
-```
-
-### Policy assumptions
-
-All benefit limits, insurance coverage, and LHDN relief values are **demo data, not verified policy**. See "DEMO POLICY ASSUMPTIONS" in [docs/AGENT.md](./docs/AGENT.md).
-
-### Regenerate the demo receipt image
-
-```bash
-node scripts/make-demo-receipt.mjs
-```
+All companies, insurers, clinics, shops and people in the demo data are fictional.

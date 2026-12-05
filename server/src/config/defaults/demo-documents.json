@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "note": "SHA-256 of the demo policy documents. Do NOT regenerate these files: re-rendering changes the bytes and breaks the offline fallback.",
+  "company": [
+    {
+      "fileName": "Acme-Benefits-at-a-Glance-2026.png",
+      "url": "/examples/handbook/Acme-Benefits-at-a-Glance-2026.png",
+      "sizeBytes": 86302,
+      "sha256": "e7e40f9f494e7441fb52910661e0536f1cda693314d158b6d3f2b9bfb05206f2"
+    },
+    {
+      "fileName": "Acme-Employee-Handbook-2026-Section7.pdf",
+      "url": "/examples/handbook/Acme-Employee-Handbook-2026-Section7.pdf",
+      "sizeBytes": 186941,
+      "sha256": "c2fef78e56588e6320e84d424ac1ac1e2d11fc1f2fa1cb8b6f198fff87e1ddab"
+    },
+    {
+      "fileName": "Acme-HR-Memo-2026-014-Optical.pdf",
+      "url": "/examples/handbook/Acme-HR-Memo-2026-014-Optical.pdf",
+      "sizeBytes": 64972,
+      "sha256": "a48712693cd54170c60c109042c96e5caee8affadd5d089579e4d96a1f218799"
+    }
+  ],
+  "insurance": [
+    {
+      "fileName": "MyHealth-Plus-Policy-Schedule-MHP-2025-0048213.pdf",
+      "url": "/examples/insurance/MyHealth-Plus-Policy-Schedule-MHP-2025-0048213.pdf",
+      "sizeBytes": 97556,
+      "sha256": "623d9cc43477a4bafd134c53fb191ed09b059cce3cc464d17d15962bc786dbca"
+    },
+    {
+      "fileName": "MyHealth-Plus-Policy-Wording.pdf",
+      "url": "/examples/insurance/MyHealth-Plus-Policy-Wording.pdf",
+      "sizeBytes": 101439,
+      "sha256": "cc2ee8651b1d5a95fdad2009b8992a79afac194a269cf5aef9545618a8d1ab73"
+    }
+  ]
+}

@@ -1,0 +1,274 @@
+import type Database from "better-sqlite3";
+
+type Migration = { version: number; name: string; up: (db: Database.Database) => void };
+
+const migration2 = (db: Database.Database): void => {
+  // Drop the legacy v1 tables if they exist.
+  db.exec(`
+    DROP TABLE IF EXISTS claims;
+    DROP TABLE IF EXISTS receipts;
+    DROP TABLE IF EXISTS relief_rules;
+    DROP TABLE IF EXISTS insurance;
+    DROP TABLE IF EXISTS benefits;
+    DROP TABLE IF EXISTS users;
+  `);
+
+  db.exec(`
+    CREATE TABLE users (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL,
+      employer_name TEXT,
+      employment_type TEXT NOT NULL DEFAULT 'permanent_confirmed'
+        CHECK (employment_type IN ('permanent_confirmed','probation','contract_12m_plus','intern_or_short_contract')),
+      employment_start_date TEXT,
+      est_annual_chargeable_income_sen INTEGER NOT NULL DEFAULT 0,
+      tax_resident INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE family_members (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      relationship TEXT NOT NULL CHECK (relationship IN ('self','spouse','child','parent','grandparent')),
+      dob TEXT NOT NULL,
+      is_disabled INTEGER NOT NULL DEFAULT 0,
+      is_studying INTEGER NOT NULL DEFAULT 0,
+      aliases TEXT NOT NULL DEFAULT '[]',
+      archived INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE UNIQUE INDEX family_members_one_self
+      ON family_members(user_id) WHERE relationship = 'self' AND archived = 0;
+
+    CREATE TABLE files (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      original_name TEXT NOT NULL,
+      mime TEXT NOT NULL,
+      size_bytes INTEGER NOT NULL,
+      sha256 TEXT NOT NULL,
+      storage_name TEXT NOT NULL,
+      purpose TEXT NOT NULL CHECK (purpose IN ('receipt','company_doc','insurance_doc')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX files_sha256_idx ON files(sha256);
+
+    CREATE TABLE policy_documents (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK (kind IN ('company','insurance')),
+      file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      issued_on TEXT,
+      precedence INTEGER NOT NULL DEFAULT 0,
+      uploaded_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE policy_versions (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK (kind IN ('company','insurance')),
+      version INTEGER NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('draft','active','archived')),
+      config_json TEXT NOT NULL,
+      source TEXT NOT NULL CHECK (source IN ('seed','ai','manual','fallback')),
+      document_ids TEXT NOT NULL DEFAULT '[]',
+      ai_model TEXT,
+      extraction_job_id TEXT,
+      activated_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(user_id, kind, version)
+    );
+    CREATE UNIQUE INDEX policy_versions_one_active
+      ON policy_versions(user_id, kind) WHERE status = 'active';
+
+    CREATE TABLE extraction_jobs (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK (kind IN ('company','insurance','receipt')),
+      status TEXT NOT NULL CHECK (status IN ('queued','running','succeeded','failed')),
+      stage TEXT,
+      input_ids TEXT NOT NULL DEFAULT '[]',
+      result_json TEXT,
+      error_code TEXT,
+      error_message TEXT,
+      used_fallback INTEGER NOT NULL DEFAULT 0,
+      started_at TEXT,
+      finished_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE receipt_batches (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE receipts (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      batch_id TEXT REFERENCES receipt_batches(id) ON DELETE SET NULL,
+      file_id TEXT REFERENCES files(id) ON DELETE SET NULL,
+      status TEXT NOT NULL DEFAULT 'uploaded'
+        CHECK (status IN ('uploaded','extracting','needs_review','ready','checked','failed')),
+      document_type TEXT,
+      merchant_name TEXT,
+      merchant_reg_no TEXT,
+      merchant_address TEXT,
+      receipt_no TEXT,
+      receipt_date TEXT,
+      discharge_date TEXT,
+      patient_member_id INTEGER REFERENCES family_members(id) ON DELETE SET NULL,
+      patient_name_printed TEXT,
+      payer_name TEXT,
+      diagnosis TEXT,
+      subtotal_sen INTEGER,
+      tax_sen INTEGER,
+      discount_sen INTEGER,
+      total_sen INTEGER NOT NULL DEFAULT 0,
+      payment_method TEXT,
+      overall_confidence REAL,
+      extraction_json TEXT,
+      extraction_source TEXT CHECK (extraction_source IN ('ai','fallback','manual')),
+      ai_model TEXT,
+      warnings_json TEXT NOT NULL DEFAULT '[]',
+      duplicate_of_receipt_id INTEGER REFERENCES receipts(id) ON DELETE SET NULL,
+      confirmed_at TEXT,
+      current_check_id INTEGER,
+      updated_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX receipts_user_date_idx ON receipts(user_id, receipt_date);
+
+    CREATE TABLE receipt_line_items (
+      id INTEGER PRIMARY KEY,
+      receipt_id INTEGER NOT NULL REFERENCES receipts(id) ON DELETE CASCADE,
+      position INTEGER NOT NULL,
+      description TEXT NOT NULL,
+      quantity INTEGER NOT NULL DEFAULT 1,
+      unit_price_sen INTEGER NOT NULL DEFAULT 0,
+      amount_sen INTEGER NOT NULL DEFAULT 0,
+      expense_type TEXT NOT NULL,
+      flags_json TEXT NOT NULL DEFAULT '{}',
+      confidence REAL,
+      user_edited INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE check_results (
+      id INTEGER PRIMARY KEY,
+      receipt_id INTEGER NOT NULL REFERENCES receipts(id) ON DELETE CASCADE,
+      version INTEGER NOT NULL,
+      company_policy_version_id INTEGER REFERENCES policy_versions(id) ON DELETE SET NULL,
+      insurance_policy_version_id INTEGER REFERENCES policy_versions(id) ON DELETE SET NULL,
+      relief_ya INTEGER,
+      result_json TEXT NOT NULL,
+      out_of_pocket_sen INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(receipt_id, version)
+    );
+
+    CREATE TABLE claims (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      receipt_id INTEGER NOT NULL REFERENCES receipts(id) ON DELETE CASCADE,
+      check_id INTEGER REFERENCES check_results(id) ON DELETE SET NULL,
+      channel TEXT NOT NULL CHECK (channel IN ('company','insurance')),
+      benefit_id TEXT,
+      policy_version_id INTEGER REFERENCES policy_versions(id) ON DELETE SET NULL,
+      period_key TEXT NOT NULL,
+      pool_key TEXT NOT NULL,
+      member_id INTEGER REFERENCES family_members(id) ON DELETE SET NULL,
+      amount_sen INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending','submitted','paid','rejected','cancelled')),
+      deadline TEXT,
+      submitted_at TEXT,
+      paid_at TEXT,
+      rejected_reason TEXT,
+      updated_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX claims_user_pool_status_idx ON claims(user_id, pool_key, status);
+    CREATE UNIQUE INDEX claims_one_active_per_channel
+      ON claims(receipt_id, channel) WHERE status IN ('pending','submitted','paid');
+
+    CREATE TABLE tax_relief_records (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      receipt_id INTEGER NOT NULL REFERENCES receipts(id) ON DELETE CASCADE,
+      check_id INTEGER REFERENCES check_results(id) ON DELETE SET NULL,
+      ya INTEGER NOT NULL,
+      pool_code TEXT NOT NULL,
+      item_code TEXT NOT NULL,
+      member_id INTEGER REFERENCES family_members(id) ON DELETE SET NULL,
+      amount_sen INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN ('planned','kept','filed','cancelled')),
+      updated_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX tax_relief_user_ya_pool_idx ON tax_relief_records(user_id, ya, pool_code, status);
+    CREATE UNIQUE INDEX tax_relief_one_per_item
+      ON tax_relief_records(receipt_id, item_code) WHERE status <> 'cancelled';
+  `);
+};
+
+const migration3 = (db: Database.Database): void => {
+  // Extraction jobs report a 0-100 progress value that the policy pages poll.
+  db.exec(`ALTER TABLE extraction_jobs ADD COLUMN progress INTEGER NOT NULL DEFAULT 0`);
+};
+
+const migration4 = (db: Database.Database): void => {
+  // Part 3: several company claims per receipt (one per benefit), insured share and month keys,
+  // receipt review flags and per-receipt extraction progress.
+  db.exec(`
+    ALTER TABLE claims ADD COLUMN insured_share_sen INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE claims ADD COLUMN month_key TEXT;
+    DROP INDEX IF EXISTS claims_one_active_per_channel;
+    CREATE UNIQUE INDEX claims_one_active_per_benefit
+      ON claims(receipt_id, channel, COALESCE(benefit_id, '')) WHERE status IN ('pending','submitted','paid');
+
+    ALTER TABLE receipts ADD COLUMN pre_approval_confirmed INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE receipts ADD COLUMN total_mismatch_accepted INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE receipts ADD COLUMN warnings_acknowledged INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE receipts ADD COLUMN sha256 TEXT;
+    ALTER TABLE receipts ADD COLUMN file_name TEXT;
+    ALTER TABLE receipts ADD COLUMN stage TEXT;
+    ALTER TABLE receipts ADD COLUMN progress INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE receipts ADD COLUMN error_code TEXT;
+    ALTER TABLE receipts ADD COLUMN error_message TEXT;
+    ALTER TABLE receipts ADD COLUMN user_edited_fields TEXT NOT NULL DEFAULT '[]';
+    CREATE INDEX receipts_user_sha_idx ON receipts(user_id, sha256);
+  `);
+};
+
+const migrations: Migration[] = [
+  {
+    version: 2,
+    name: "v2 schema: integer sen, policy versions, claims state machine",
+    up: migration2,
+  },
+  {
+    version: 3,
+    name: "extraction job progress",
+    up: migration3,
+  },
+  {
+    version: 4,
+    name: "receipt pipeline: per-benefit claims, review flags, extraction progress",
+    up: migration4,
+  },
+];
+
+export function runMigrations(db: Database.Database): void {
+  db.exec("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime('now')))");
+  const current = (db.prepare("SELECT COALESCE(MAX(version), 0) AS v FROM schema_version").get() as { v: number }).v;
+  for (const m of migrations) {
+    if (m.version <= current) continue;
+    db.transaction(() => {
+      m.up(db);
+      db.prepare("INSERT INTO schema_version (version) VALUES (?)").run(m.version);
+    })();
+  }
+}

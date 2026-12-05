@@ -1,8 +1,15 @@
+import { openDatabase } from "./db/index.js";
+import { seedIfEmptyDb } from "./db/seed.js";
 import { createApp } from "./app.js";
+import { env } from "./config/env.js";
+import { failInterruptedJobs } from "./ai/extractPolicy.js";
+import { failInterruptedReceipts } from "./ai/extractReceipt.js";
 
-const app = createApp();
-const PORT = Number(process.env.PORT ?? 4000);
+seedIfEmptyDb(openDatabase());
+failInterruptedJobs();
+failInterruptedReceipts();
 
-app.listen(PORT, () => {
-  console.log(`JimatKu server listening on http://localhost:${PORT}`);
+const port = env.PORT;
+createApp().listen(port, () => {
+  console.log(`JimatKu server listening on http://localhost:${port}`);
 });

@@ -5,23 +5,28 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc",
+    "build": "tsc && node -e \"const fs=require('fs');fs.cpSync('src/config/defaults','dist/config/defaults',{recursive:true})\"",
     "start": "node dist/index.js",
-    "seed:reset": "tsx src/scripts/reset.ts",
-    "test": "vitest run"
+    "reset": "tsx src/scripts/reset.ts",
+    "smoke": "node ../scripts/smoke.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "better-sqlite3": "^12.2.0",
     "express": "^4.21.2",
-    "multer": "^1.4.5-lts.1"
+    "multer": "^2.5.0",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",
     "@types/express": "^4.17.21",
-    "@types/multer": "^1.4.12",
+    "@types/multer": "^2.3.0",
     "@types/node": "^24.0.0",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2",
     "tsx": "^4.20.0",
     "typescript": "^5.7.0",
-    "vitest": "^5.1.2"
+    "vitest": "^2.1.9"
   }
 }

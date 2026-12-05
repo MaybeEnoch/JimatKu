@@ -1,72 +1,53 @@
-import { db } from "./index.js";
+import { readFileSync } from "node:fs";
+import type Database from "better-sqlite3";
+import { companyPolicySchema, insurancePolicySchema } from "../config/policySchemas.js";
+import type { CompanyPolicy, InsurancePolicy } from "../config/policyTypes.js";
 
 export const DEFAULT_USER_ID = 1;
 
-/** Demo policy period: seeded rules apply to the 2026 benefit/tax year. */
-export const DEMO_PERIOD = 2026;
+function loadDefaultCompanyPolicy(): CompanyPolicy {
+  const raw = JSON.parse(readFileSync(new URL("../config/defaults/acme-company-policy.json", import.meta.url), "utf8"));
+  return companyPolicySchema.parse(raw) as CompanyPolicy;
+}
+
+function loadDefaultInsurancePolicy(): InsurancePolicy {
+  const raw = JSON.parse(readFileSync(new URL("../config/defaults/myhealth-plus-policy.json", import.meta.url), "utf8"));
+  return insurancePolicySchema.parse(raw) as InsurancePolicy;
+}
 
 /**
- * Seed the demo data: Aina, her employer's benefits, her insurance plan,
- * and a simplified LHDN relief table. Runs only when the DB is empty.
- *
- * All limits/rates below are DEMO VALUES, not verified policy. See docs/AGENT.md.
+ * Seed demo data (Aina + family + active policy version 1 for company and insurance)
+ * inside one transaction when `users` is empty.
  */
-export function seedIfEmpty(): void {
+export function seedIfEmptyDb(db: Database.Database): void {
   const userCount = (db.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number }).n;
   if (userCount > 0) return;
 
   const seed = db.transaction(() => {
     db.prepare(
-      "INSERT INTO users (name, employer, insurance_plan, family_members) VALUES (?, ?, ?, ?)"
-    ).run("Aina Rahman", "Acme Sdn Bhd", "MyHealth Plus", '["Aina Rahman","Danish (son)","Farah (daughter)"]');
+      `INSERT INTO users (id, name, employer_name, employment_type, employment_start_date, est_annual_chargeable_income_sen, tax_resident)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    ).run(DEFAULT_USER_ID, "Aina Rahman", "Acme Sdn Bhd", "permanent_confirmed", "2021-04-01", 8500000, 1);
 
-    const benefits: [string, number, number, number, string][] = [
-      ["dental", 30000, 1, DEMO_PERIOD, "2026-12-31"],
-      ["medical", 80000, 1, DEMO_PERIOD, "2026-12-31"],
-      ["optical", 30000, 1, DEMO_PERIOD, "2026-12-31"],
-      ["wellness", 50000, 1, DEMO_PERIOD, "2026-12-31"],
-    ];
-    const insertBenefit = db.prepare(
-      "INSERT INTO benefits (employer, category, annual_limit_sen, reset_month, period, deadline) VALUES (?, ?, ?, ?, ?, ?)"
+    const insertMember = db.prepare(
+      `INSERT INTO family_members (user_id, name, relationship, dob, is_disabled, is_studying, aliases)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
     );
-    for (const [category, limitSen, resetMonth, period, deadline] of benefits) {
-      insertBenefit.run("Acme Sdn Bhd", category, limitSen, resetMonth, period, deadline);
-    }
+    insertMember.run(DEFAULT_USER_ID, "Aina Rahman", "self", "1992-05-14", 0, 0, JSON.stringify(["AINA BINTI RAHMAN", "AINA RAHMAN"]));
+    insertMember.run(DEFAULT_USER_ID, "Hakim Ismail", "spouse", "1990-03-02", 0, 0, JSON.stringify(["HAKIM BIN ISMAIL"]));
+    insertMember.run(DEFAULT_USER_ID, "Danish", "child", "2018-08-09", 0, 0, JSON.stringify(["DANISH BIN HAKIM"]));
+    insertMember.run(DEFAULT_USER_ID, "Farah", "child", "2022-02-22", 0, 0, JSON.stringify(["FARAH BINTI HAKIM"]));
+    insertMember.run(DEFAULT_USER_ID, "Rohani Abdullah", "parent", "1960-07-11", 0, 0, JSON.stringify(["ROHANI BINTI ABDULLAH"]));
 
-    const insurance: [string, number, string][] = [
-      ["hospitalisation", 10000000, ""],
-      ["surgery", 10000000, ""],
-      ["medical", 500000, "Outpatient capped at RM5,000/yr"],
-      ["dental", 0, "Routine dental excluded; accident-related dental covered"],
-      ["optical", 0, "Optical not covered"],
-    ];
-    const insertInsurance = db.prepare(
-      "INSERT INTO insurance (plan, category, covered, annual_limit_sen, exclusion_notes, period) VALUES (?, ?, ?, ?, ?, ?)"
-    );
-    for (const [category, limitSen, notes] of insurance) {
-      insertInsurance.run("MyHealth Plus", category, limitSen > 0 ? 1 : 0, limitSen, notes, DEMO_PERIOD);
-    }
+    const company = loadDefaultCompanyPolicy();
+    const insurance = loadDefaultInsurancePolicy();
 
-    // medical + dental share the Section 45(3)(a) RM9,000 pool (limit_group 'medical').
-    const relief: [string, string, string, number][] = [
-      ["medical", "Section 45(3)(a)", "medical", 900000],
-      ["dental", "Section 45(3)(a)", "medical", 900000],
-      ["optical", "Section 45(3)(n)", "optical", 275000],
-      ["wellness", "Section 45(3)(m)", "wellness", 100000],
-    ];
-    const insertRelief = db.prepare(
-      "INSERT INTO relief_rules (category, lhdn_section, limit_group, relief_limit_sen, eligibility_notes, period) VALUES (?, ?, ?, ?, ?, ?)"
+    const insertVersion = db.prepare(
+      `INSERT INTO policy_versions (user_id, kind, version, status, config_json, source, document_ids, activated_at)
+       VALUES (?, ?, 1, 'active', ?, 'seed', '[]', datetime('now'))`
     );
-    for (const [category, section, group, limitSen] of relief) {
-      insertRelief.run(
-        category,
-        section,
-        group,
-        limitSen,
-        "DEMO VALUE — simplified, not verified policy",
-        DEMO_PERIOD
-      );
-    }
+    insertVersion.run(DEFAULT_USER_ID, "company", JSON.stringify(company));
+    insertVersion.run(DEFAULT_USER_ID, "insurance", JSON.stringify(insurance));
   });
 
   seed();
