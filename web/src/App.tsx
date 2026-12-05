@@ -13,7 +13,10 @@ import PolicyPage from "./pages/PolicyPage";
 import ProfilePage from "./pages/ProfilePage";
 import AccountPage from "./pages/AccountPage";
 
-/** The team's bottom-pill navigation: Snap first, then the dashboard, receipts and account. */
+/**
+ * Main navigation: Snap first, then the dashboard, receipts and account.
+ * A left sidebar from the md breakpoint up; the team's bottom pill bar on phones.
+ */
 const NAV: { route: "snap" | "dashboard" | "receipts" | "account"; href: string; label: string; Icon: ComponentType<{ className?: string }> }[] = [
   { route: "snap", href: "/snap", label: "Snap", Icon: CameraIcon },
   { route: "dashboard", href: "/dashboard", label: "Dashboard", Icon: ChartIcon },
@@ -52,30 +55,33 @@ function Shell() {
 
   return (
     <div className="min-h-screen bg-mist">
-      <Header />
-      <main className="mx-auto w-full max-w-3xl px-4 pb-32 pt-5 sm:px-6 md:pb-28 lg:max-w-[60vw]">
-        {profileError && !profile ? (
-          <div className="space-y-4">
-            <ErrorBanner message={`Can't reach the JimatKu server (${profileError}).`} onRetry={reload} />
-            <div className="card flex flex-col items-center gap-3 p-8 text-center">
-              <p className="text-sm text-ink-soft">
-                Is the API running? Start it with <code className="rounded bg-stone-100 px-1.5 py-0.5 text-xs">npm run dev</code> in{" "}
-                <code className="rounded bg-stone-100 px-1.5 py-0.5 text-xs">server/</code>.
-              </p>
-              <Button variant="secondary" onClick={reload}>
-                <RefreshIcon className="h-4 w-4" /> Retry
-              </Button>
+      <SideNav active={active} />
+      <div className="md:pl-56 lg:pl-64">
+        <Header />
+        <main className="mx-auto w-full max-w-3xl px-4 pb-32 pt-5 sm:px-6 md:pb-12 lg:max-w-[60vw]">
+          {profileError && !profile ? (
+            <div className="space-y-4">
+              <ErrorBanner message={`Can't reach the JimatKu server (${profileError}).`} onRetry={reload} />
+              <div className="card flex flex-col items-center gap-3 p-8 text-center">
+                <p className="text-sm text-ink-soft">
+                  Is the API running? Start it with <code className="rounded bg-stone-100 px-1.5 py-0.5 text-xs">npm run dev</code> in{" "}
+                  <code className="rounded bg-stone-100 px-1.5 py-0.5 text-xs">server/</code>.
+                </p>
+                <Button variant="secondary" onClick={reload}>
+                  <RefreshIcon className="h-4 w-4" /> Retry
+                </Button>
+              </div>
             </div>
-          </div>
-        ) : (
-          <AnimatePresence mode="wait">
-            <motion.div key={route.name === "receipt" ? `receipt-${route.id}` : route.name} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
-              {route.name === "snap" && profile && <Greeting name={profile.user.name} />}
-              <Page route={route} />
-            </motion.div>
-          </AnimatePresence>
-        )}
-      </main>
+          ) : (
+            <AnimatePresence mode="wait">
+              <motion.div key={route.name === "receipt" ? `receipt-${route.id}` : route.name} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
+                {route.name === "snap" && profile && <Greeting name={profile.user.name} />}
+                <Page route={route} />
+              </motion.div>
+            </AnimatePresence>
+          )}
+        </main>
+      </div>
       <BottomNav active={active} />
     </div>
   );
@@ -162,8 +168,9 @@ function Header() {
 
   return (
     <header className="sticky top-0 z-20 border-b border-stone-200/80 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:max-w-[60vw]">
-        <a href="#/" className="flex items-center gap-2.5">
+      <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-4 py-3 sm:px-6 md:justify-end lg:max-w-[60vw]">
+        {/* The sidebar carries the logo from md up. */}
+        <a href="#/" className="flex items-center gap-2.5 md:hidden">
           <Logo />
           <div>
             <h1 className="text-lg font-extrabold tracking-tight text-ink sm:text-xl">JimatKu</h1>
@@ -198,9 +205,42 @@ function Header() {
   );
 }
 
+function SideNav({ active }: { active: string }) {
+  return (
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 flex-col border-r border-stone-200/80 bg-white md:flex lg:w-64">
+      <a href="#/" className="flex items-center gap-2.5 px-5 py-4">
+        <Logo />
+        <div>
+          <h1 className="text-xl font-extrabold tracking-tight text-ink">JimatKu</h1>
+          <p className="-mt-0.5 hidden whitespace-nowrap text-xs font-medium text-ink-soft lg:block">One receipt, three claims</p>
+        </div>
+      </a>
+      <nav aria-label="Main" className="flex flex-col gap-1 px-3 pt-2">
+        {NAV.map(({ route, href, label, Icon }) => {
+          const on = active === route;
+          return (
+            <a
+              key={route}
+              href={`#${href}`}
+              aria-current={on ? "page" : undefined}
+              className={`relative flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
+                on ? "text-white" : "text-ink-soft hover:bg-brand-50 hover:text-brand-700"
+              }`}
+            >
+              {on && <motion.span layoutId="side-nav-pill" className="absolute inset-0 rounded-xl bg-brand-600 shadow-pop" transition={{ type: "spring", stiffness: 400, damping: 32 }} />}
+              <Icon className="relative h-5 w-5 shrink-0" />
+              <span className="relative">{label}</span>
+            </a>
+          );
+        })}
+      </nav>
+    </aside>
+  );
+}
+
 function BottomNav({ active }: { active: string }) {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 pb-[env(safe-area-inset-bottom)]">
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 pb-[env(safe-area-inset-bottom)] md:hidden">
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-full bg-gradient-to-t from-mist via-mist/70 to-transparent" />
       <div className="relative mx-auto w-full max-w-3xl px-4 pb-3 sm:px-6 sm:pb-4 lg:max-w-[60vw]">
         <div className="flex justify-around gap-1 rounded-2xl border border-stone-200 bg-white/95 p-1.5 shadow-card backdrop-blur sm:p-2">
