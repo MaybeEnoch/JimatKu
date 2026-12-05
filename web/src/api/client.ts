@@ -1,126 +1,264 @@
-export type Channel = "company" | "insurance" | "tax";
+/**
+ * Typed fetch wrapper for every JimatKu endpoint (Parts 1 to 3).
+ * Errors throw ApiError with the server's { error: { code, message, details } }.
+ */
+import type { CompanyPolicy, InsurancePolicy } from "./policyTypes";
+import type {
+  AiStatus,
+  Balances,
+  BatchItem,
+  BatchUploadResponse,
+  CheckResult,
+  Claim,
+  ClaimStatus,
+  ConfirmAllResponse,
+  ExampleReceipt,
+  Member,
+  ProfileResponse,
+  ReceiptDetail,
+  ReceiptListItem,
+  ReliefRecord,
+  ReliefStatus,
+  Reminder,
+  Summary,
+  UserProfile,
+} from "./types";
 
-export type CheckStatus =
-  | "claimable"
-  | "not_covered"
-  | "eligible"
-  | "not_eligible"
-  | "limit_reached";
-
-export interface Profile {
-  name: string;
-  employer: string;
-  insurance_plan: string;
-  family_members: string[];
-}
-
-export interface Receipt {
-  id: string;
-  merchant: string;
-  amount: number;
-  date: string;
-  category: string;
-  patient: string;
-  image_path: string | null;
-  confidence: number | null;
-  created_at: string;
-  claims?: { channel: Channel; status: string; amount: number }[];
-}
-
-export interface ChannelResult {
-  channel: Channel;
-  status: CheckStatus;
-  amount: number;
-  remaining: number | null;
-  reason: string;
-  deadline?: string;
-}
-
-export interface CheckResponse {
-  receipt_id: string;
-  out_of_pocket: number;
-  results: ChannelResult[];
-}
-
-export interface BalanceRow {
-  channel: Channel;
-  category: string;
-  lhdn_section?: string;
-  limit: number;
-  used: number;
-  remaining: number;
-  deadline?: string;
-}
-
-export interface Balances {
-  company: BalanceRow[];
-  insurance: BalanceRow[];
-  tax: BalanceRow[];
-}
-
-export interface Reminder {
-  type: "deadline" | "reset";
-  title: string;
-  detail: string;
-  date: string;
-}
-
-export interface Claim {
-  id: string;
-  receipt_id: string;
-  channel: Channel;
-  status: "pending" | "submitted" | "paid" | "rejected";
-  amount: number;
-  merchant: string | null;
-  category: string | null;
-  receipt_date: string | null;
-}
-
-async function json<T>(res: Response): Promise<T> {
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({ error: res.statusText }));
-    throw new Error(body.error ?? `request failed: ${res.status}`);
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    public details?: unknown
+  ) {
+    super(message);
   }
-  return res.json() as Promise<T>;
+}
+
+async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method,
+      headers: body === undefined || body instanceof FormData ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, "network_error", "Can't reach the JimatKu server. Is it running?");
+  }
+  const text = await res.text();
+  const json: unknown = text ? safeJson(text) : null;
+  if (!res.ok) {
+    const err = (json as { error?: { code?: string; message?: string; details?: unknown } } | null)?.error;
+    throw new ApiError(res.status, err?.code ?? "http_error", err?.message ?? `Request failed (${res.status})`, err?.details);
+  }
+  return json as T;
+}
+
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+const get = <T>(url: string) => request<T>("GET", url);
+const post = <T>(url: string, body?: unknown) => request<T>("POST", url, body ?? {});
+const patch = <T>(url: string, body: unknown) => request<T>("PATCH", url, body);
+const put = <T>(url: string, body: unknown) => request<T>("PUT", url, body);
+const del = <T>(url: string) => request<T>("DELETE", url);
+
+// ---------------------------------------------------------------------------
+// Policies
+// ---------------------------------------------------------------------------
+
+export type PolicyKind = "company" | "insurance";
+export type PolicyConfig = CompanyPolicy | InsurancePolicy;
+
+export interface PolicyDocument {
+  id: string;
+  kind: PolicyKind;
+  fileId: string;
+  fileName: string;
+  title: string;
+  issuedOn: string | null;
+  precedence: number;
+  mime: string;
+  sizeBytes: number;
+  sha256: string;
+  uploadedAt: string;
+  fileUrl: string;
+  duplicate?: boolean;
+}
+
+export interface VersionMeta {
+  id: number;
+  version: number;
+  status: "draft" | "active" | "archived";
+  source: "seed" | "ai" | "manual" | "fallback";
+  createdAt: string;
+  activatedAt: string | null;
+  documentIds: string[];
+  summary: string;
+}
+
+export interface ActivePolicy {
+  config: PolicyConfig | null;
+  versionId: number | null;
+  version: number | null;
+  source: VersionMeta["source"] | null;
+  activatedAt: string | null;
+  documentIds: string[];
+  summary?: string;
+  documents: PolicyDocument[];
+}
+
+export interface PolicyConflict {
+  path: string;
+  values: { value: unknown; documentId: string; quote: string }[];
+  chosen: unknown;
+  reason: string;
+}
+
+export interface DiffEntry {
+  path: string;
+  label: string;
+  before: string | null;
+  after: string | null;
+}
+
+export interface ExtractionJob {
+  id: string;
+  kind: PolicyKind;
+  status: "queued" | "running" | "succeeded" | "failed";
+  stage: string | null;
+  progress: number;
+  usedFallback: boolean;
+  error?: { code: string; message: string };
+  result?: {
+    draftVersionId: number;
+    config: PolicyConfig;
+    conflicts: PolicyConflict[];
+    missing: { path: string; message: string }[];
+    warnings: { path: string | null; message: string }[];
+    diff: DiffEntry[];
+  };
+}
+
+export type CatalogControl =
+  | "text"
+  | "money"
+  | "percent"
+  | "integer"
+  | "date"
+  | "month-day"
+  | "boolean"
+  | "select"
+  | "multiselect"
+  | "relationships"
+  | "expenseTypes"
+  | "list-text";
+
+export interface CatalogEntry {
+  path: string;
+  label: string;
+  help: string;
+  control: CatalogControl;
+  options?: { value: string; label: string }[];
+  unit?: string;
+  group: string;
+  readOnly?: boolean;
+}
+
+export interface Catalog {
+  kind: PolicyKind;
+  groups: { id: string; label: string; repeatable?: string }[];
+  entries: CatalogEntry[];
+  expenseTypes: { value: string; label: string; group: string }[];
+  relationships: { value: string; label: string }[];
+}
+
+export const policyApi = (kind: PolicyKind) => ({
+  active: () => get<ActivePolicy>(`/api/policies/${kind}`),
+  catalog: () => get<Catalog>(`/api/policies/${kind}/catalog`),
+  versions: () => get<{ versions: VersionMeta[] }>(`/api/policies/${kind}/versions`),
+  version: (id: number) => get<VersionMeta & { config: PolicyConfig }>(`/api/policies/${kind}/versions/${id}`),
+  activate: (id: number) =>
+    post<{ activated: true; versionId: number; version: number; pendingReceiptsAffected: number }>(`/api/policies/${kind}/versions/${id}/activate`),
+  createDraft: (from: "active" | "template" | number) => post<VersionMeta & { config: PolicyConfig }>(`/api/policies/${kind}/drafts`, { from }),
+  saveDraft: (id: number, config: PolicyConfig) => put<VersionMeta & { config: PolicyConfig; diffVsActive: DiffEntry[] }>(`/api/policies/${kind}/draft/${id}`, config),
+  resetDemo: () => post<VersionMeta & { config: PolicyConfig; pendingReceiptsAffected: number }>(`/api/policies/${kind}/reset-demo`),
+  updateDocument: (id: string, body: { title?: string; issuedOn?: string | null; precedence?: number }) =>
+    patch<PolicyDocument>(`/api/policies/${kind}/documents/${id}`, body),
+  deleteDocument: (id: string) => del<{ deleted: true }>(`/api/policies/${kind}/documents/${id}`),
+  extract: (documentIds: string[]) => post<{ jobId: string }>(`/api/policies/${kind}/extract`, { documentIds }),
+  job: (jobId: string) => get<ExtractionJob>(`/api/policies/${kind}/extract/${jobId}`),
+});
+
+// ---------------------------------------------------------------------------
+// Everything else
+// ---------------------------------------------------------------------------
+
+export interface ReceiptPatch {
+  documentType?: string;
+  merchantName?: string | null;
+  merchantRegNo?: string | null;
+  receiptNo?: string | null;
+  date?: string;
+  dischargeDate?: string | null;
+  patientMemberId?: number | null;
+  payerName?: string | null;
+  diagnosis?: string | null;
+  totalSen?: number;
+  preApprovalConfirmed?: boolean;
+  totalMismatchAccepted?: boolean;
+  acknowledgeWarnings?: boolean;
+  lineItems?: {
+    description: string;
+    quantity: number;
+    unitPriceSen: number;
+    amountSen: number;
+    expenseType: string;
+    flags: Record<string, boolean>;
+  }[];
 }
 
 export const api = {
-  profile: () => fetch("/api/profile").then((r) => json<Profile>(r)),
+  aiStatus: () => get<AiStatus>("/api/ai/status"),
+  reset: () => post<unknown>("/api/dev/reset"),
 
-  receipts: () => fetch("/api/receipts").then((r) => json<Receipt[]>(r)),
+  profile: () => get<ProfileResponse>("/api/profile"),
+  updateProfile: (body: Partial<Omit<UserProfile, "marginalTaxRatePercent">>) => patch<ProfileResponse>("/api/profile", body),
+  addMember: (body: Omit<Member, "id" | "age">) => post<Member>("/api/profile/members", body),
+  updateMember: (id: number, body: Partial<Omit<Member, "id" | "age">>) => patch<Member>(`/api/profile/members/${id}`, body),
+  archiveMember: (id: number) => del<{ status: "ok" }>(`/api/profile/members/${id}`),
 
-  receipt: (id: string) => fetch(`/api/receipts/${id}`).then((r) => json<Receipt>(r)),
-
-  uploadReceipt: (file: File, patient: string) => {
-    const form = new FormData();
-    form.append("image", file);
-    form.append("patient", patient);
-    return fetch("/api/receipts", { method: "POST", body: form }).then((r) => json<Receipt>(r));
+  receipts: (q: { status?: string; memberId?: number; from?: string; to?: string } = {}) => {
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== "") params.set(k, String(v));
+    const qs = params.toString();
+    return get<{ receipts: ReceiptListItem[] }>(`/api/receipts${qs ? `?${qs}` : ""}`);
   },
+  receipt: (id: number) => get<ReceiptDetail>(`/api/receipts/${id}`),
+  batch: (batchId: string) => get<{ batchId: string; items: BatchItem[] }>(`/api/receipts/batches/${batchId}`),
+  manualReceipt: () => post<ReceiptDetail>("/api/receipts/manual"),
+  updateReceipt: (id: number, body: ReceiptPatch) => patch<ReceiptDetail>(`/api/receipts/${id}`, body),
+  confirmReceipt: (id: number) => post<CheckResult>(`/api/receipts/${id}/confirm`),
+  retryReceipt: (id: number) => post<ReceiptDetail>(`/api/receipts/${id}/retry-extraction`),
+  deleteReceipt: (id: number) => del<{ deleted: true }>(`/api/receipts/${id}`),
+  confirmAll: (receiptIds: number[]) => post<ConfirmAllResponse>("/api/receipts/confirm-all", { receiptIds }),
+  recheckPending: () => post<{ rechecked: number; changed: { receiptId: number; before: unknown; after: unknown }[] }>("/api/receipts/recheck-pending"),
+  examples: () => get<{ examples: ExampleReceipt[] }>("/api/examples/receipts"),
 
-  checkReceipt: (id: string) =>
-    fetch(`/api/receipts/${id}/check`, { method: "POST" }).then((r) => json<CheckResponse>(r)),
+  claims: () => get<Claim[]>("/api/claims"),
+  updateClaim: (id: number, body: { status: ClaimStatus; rejectedReason?: string }) => patch<Claim>(`/api/claims/${id}`, body),
+  reliefs: (ya: number) => get<ReliefRecord[]>(`/api/tax-relief?ya=${ya}`),
+  updateRelief: (id: number, status: ReliefStatus) => patch<ReliefRecord>(`/api/tax-relief/${id}`, { status }),
 
-  patchReceipt: (id: string, patch: Partial<Pick<Receipt, "amount" | "category" | "patient" | "date">>) =>
-    fetch(`/api/receipts/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(patch),
-    }).then((r) => json<Receipt>(r)),
-
-  deleteReceipt: (id: string) =>
-    fetch(`/api/receipts/${id}`, { method: "DELETE" }).then((r) => json<{ deleted: true }>(r)),
-
-  claims: () => fetch("/api/claims").then((r) => json<Claim[]>(r)),
-
-  patchClaim: (id: string, status: Claim["status"]) =>
-    fetch(`/api/claims/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
-    }).then((r) => json<Claim>(r)),
-
-  balances: () => fetch("/api/balances").then((r) => json<Balances>(r)),
-
-  reminders: () => fetch("/api/reminders").then((r) => json<Reminder[]>(r)),
+  balances: () => get<Balances>("/api/balances"),
+  reminders: () => get<{ reminders: Reminder[] }>("/api/reminders"),
+  summary: (year: number) => get<Summary>(`/api/summary?year=${year}`),
 };
+
+export type { BatchUploadResponse };
