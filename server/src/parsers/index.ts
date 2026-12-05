@@ -1,5 +1,5 @@
 import type { ParsedReceipt } from "../types.js";
-import { isValidIsoDate, isValidCategory, isValidConfidence, rmToSen } from "../util.js";
+import { isValidIsoDate, isValidCategory, isValidConfidence, mainCategory, rmToSen, validateItems } from "../util.js";
 
 export interface ParserInput {
   /** Raw image bytes as stored on disk. */
@@ -40,10 +40,23 @@ export function validateParsed(raw: unknown): ParsedReceipt {
 
   if (!isValidIsoDate(o.date)) problems.push("date is not a valid calendar date");
 
-  const category = typeof o.category === "string" ? o.category.toLowerCase().trim() : "";
-  if (!isValidCategory(category)) problems.push(`unknown category "${String(o.category)}"`);
-
   if (!isValidConfidence(o.confidence)) problems.push("confidence must be a number in [0,1]");
+
+  // Line items: when the parser returns none, the whole receipt is one line
+  // in the receipt-level category (the pre-v2 shape).
+  let items: ParsedReceipt["items"] = [];
+  let category = typeof o.category === "string" ? o.category.toLowerCase().trim() : "";
+  if (Array.isArray(o.items) && o.items.length > 0) {
+    const parsed = validateItems(o.items, isValidConfidence(o.confidence) ? o.confidence : 0);
+    problems.push(...parsed.problems);
+    items = parsed.items;
+    if (parsed.problems.length === 0) category = mainCategory(items);
+  } else {
+    if (!isValidCategory(category)) problems.push(`unknown category "${String(o.category)}"`);
+    if (amountSen !== null && isValidConfidence(o.confidence)) {
+      items = [{ description: merchant, amount_sen: amountSen, category, confidence: o.confidence }];
+    }
+  }
 
   if (problems.length > 0 || amountSen === null) {
     throw new Error(`unverifiable receipt: ${problems.join("; ")}`);
@@ -55,5 +68,6 @@ export function validateParsed(raw: unknown): ParsedReceipt {
     date: o.date as string,
     category,
     confidence: o.confidence as number,
+    items,
   };
 }

@@ -57,6 +57,47 @@ export function isValidConfidence(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
 }
 
+/**
+ * Validate line items sent as RM amounts (parser output or a client edit).
+ * Returns problems instead of throwing so each caller words its own error.
+ */
+export function validateItems(
+  raw: unknown,
+  defaultConfidence: number
+): { items: { description: string; amount_sen: number; category: string; confidence: number }[]; problems: string[] } {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > 50) {
+    return { items: [], problems: ["items must be a list of 1 to 50 lines"] };
+  }
+  const problems: string[] = [];
+  const items = raw.map((it, i) => {
+    const o = (it ?? {}) as Record<string, unknown>;
+    const line = `line ${i + 1}`;
+    const description = nonEmptyString(o.description, 200);
+    if (!description) problems.push(`${line}: description missing or too long`);
+    let amount_sen = 0;
+    try {
+      amount_sen = rmToSen(o.amount);
+    } catch {
+      problems.push(`${line}: amount must be a positive number with at most 2 decimals`);
+    }
+    const category = typeof o.category === "string" ? o.category.toLowerCase().trim() : "";
+    if (!isValidCategory(category)) problems.push(`${line}: unknown category "${String(o.category)}"`);
+    const confidence = o.confidence === undefined ? defaultConfidence : o.confidence;
+    if (!isValidConfidence(confidence)) problems.push(`${line}: confidence must be a number in [0,1]`);
+    return { description: description ?? "", amount_sen, category, confidence: confidence as number };
+  });
+  return { items, problems };
+}
+
+/** The category with the largest line-item total (ties: the first to appear). */
+export function mainCategory(items: { amount_sen: number; category: string }[]): string {
+  const totals = new Map<string, number>();
+  for (const it of items) totals.set(it.category, (totals.get(it.category) ?? 0) + it.amount_sen);
+  let best = items[0].category;
+  for (const [category, total] of totals) if (total > totals.get(best)!) best = category;
+  return best;
+}
+
 /** JSON error body helper. */
 export function jsonError(
   res: { status: (code: number) => { json: (body: unknown) => void } },

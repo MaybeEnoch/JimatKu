@@ -28,3 +28,20 @@ it("upgrades a v2 database to v3 without losing data", async () => {
   initSchema(); // a second start changes nothing
   expect((db.prepare("SELECT COUNT(*) AS n FROM relief_rules").get() as { n: number }).n).toBe(5);
 });
+
+// A receipt saved before schema v4 has no line items: startup gives it one.
+it("upgrades a v3 receipt to one line item", async () => {
+  const { db, initSchema } = await import("../src/db/index.js");
+  const { id } = db
+    .prepare(
+      "INSERT INTO receipts (user_id, merchant, amount_sen, receipt_date, category, patient, confidence) VALUES (1, 'Klinik Lama', 25000, '2026-11-01', 'medical', 'Aina Rahman', 0.9) RETURNING id"
+    )
+    .get() as { id: number };
+
+  initSchema();
+  initSchema(); // idempotent
+
+  expect(db.prepare("SELECT description, amount_sen, category, confidence FROM receipt_items WHERE receipt_id = ?").all(id)).toEqual([
+    { description: "Klinik Lama", amount_sen: 25000, category: "medical", confidence: 0.9 },
+  ]);
+});

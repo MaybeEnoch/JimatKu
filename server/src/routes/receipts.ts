@@ -10,8 +10,17 @@ import { runCheck, invalidatePendingClaims, hasCommittedClaims } from "../servic
 import { MockReceiptParser } from "../parsers/mockParser.js";
 import { LlmReceiptParser } from "../parsers/llmParser.js";
 import type { ParserInput, ReceiptParser } from "../parsers/index.js";
-import type { ReceiptRow } from "../types.js";
-import { rmToSen, senToRm, isValidIsoDate, isValidCategory, nonEmptyString, jsonError } from "../util.js";
+import { CATEGORIES, type ChannelResult, type GroupResult, type ItemRow, type ReceiptRow } from "../types.js";
+import {
+  rmToSen,
+  senToRm,
+  isValidIsoDate,
+  isValidCategory,
+  mainCategory,
+  nonEmptyString,
+  jsonError,
+  validateItems,
+} from "../util.js";
 
 export const receiptsRouter = Router();
 
@@ -63,26 +72,65 @@ const familyMembers = (): string[] => {
   return JSON.parse(profile.family_members) as string[];
 };
 
+const itemRows = (receiptId: number): ItemRow[] =>
+  db
+    .prepare("SELECT description, amount_sen, category, confidence FROM receipt_items WHERE receipt_id = ? ORDER BY position, id")
+    .all(receiptId) as ItemRow[];
+
+/** A receipt with its line items, and a warning when they don't add up to the printed total. */
+const receiptDetail = (r: ReceiptRow) => {
+  const items = itemRows(r.id);
+  const itemsTotal = items.reduce((s, i) => s + i.amount_sen, 0);
+  const warnings =
+    itemsTotal === r.amount_sen
+      ? []
+      : [`line items add up to RM${senToRm(itemsTotal).toFixed(2)} but the receipt total is RM${senToRm(r.amount_sen).toFixed(2)}`];
+  return {
+    ...receiptToApi(r),
+    items: items.map((i) => ({ description: i.description, amount: senToRm(i.amount_sen), category: i.category, confidence: i.confidence })),
+    warnings,
+  };
+};
+
+const insertItems = (receiptId: number, items: ItemRow[]) => {
+  const insert = db.prepare(
+    "INSERT INTO receipt_items (receipt_id, position, description, amount_sen, category, confidence) VALUES (?, ?, ?, ?, ?, ?)"
+  );
+  items.forEach((i, position) => insert.run(receiptId, position, i.description, i.amount_sen, i.category, i.confidence));
+};
+
+const resultToApi = (r: ChannelResult) => ({
+  channel: r.channel,
+  status: r.status,
+  amount: senToRm(r.amount_sen),
+  remaining: r.remaining_sen === null ? null : senToRm(r.remaining_sen),
+  reason: r.reason,
+  deadline: r.deadline,
+});
+
+const groupToApi = (g: GroupResult) => ({
+  category: g.category,
+  amount: senToRm(g.amount_sen),
+  out_of_pocket: senToRm(g.out_of_pocket_sen),
+  results: g.results.map(resultToApi),
+});
+
 function savedCheck(receiptId: number) {
   const row = db
     .prepare("SELECT out_of_pocket_sen, results_json FROM receipt_checks WHERE receipt_id = ?")
     .get(receiptId) as { out_of_pocket_sen: number; results_json: string } | undefined;
   if (!row) return undefined;
+  // Cards saved before schema v4 have no groups.
   const parsed = JSON.parse(row.results_json) as {
     out_of_pocket_is_estimate: boolean;
-    results: { channel: string; status: string; amount_sen: number; remaining_sen: number | null; reason: string; deadline?: string }[];
+    results: ChannelResult[];
+    groups?: GroupResult[];
   };
   return {
     out_of_pocket: senToRm(row.out_of_pocket_sen),
     out_of_pocket_is_estimate: parsed.out_of_pocket_is_estimate,
-    results: parsed.results.map((r) => ({
-      channel: r.channel,
-      status: r.status,
-      amount: senToRm(r.amount_sen),
-      remaining: r.remaining_sen === null ? null : senToRm(r.remaining_sen),
-      reason: r.reason,
-      deadline: r.deadline,
-    })),
+    results: parsed.results.map(resultToApi),
+    groups: (parsed.groups ?? []).map(groupToApi),
   };
 }
 
@@ -129,25 +177,30 @@ receiptsRouter.post("/", (req, res) => {
         return;
       }
 
-      const info = db
-        .prepare(
-          "INSERT INTO receipts (user_id, merchant, amount_sen, receipt_date, category, patient, image_path, image_mimetype, confidence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-        )
-        .run(
-          DEFAULT_USER_ID,
-          parsed.merchant,
-          rmToSen(parsed.amount),
-          parsed.date,
-          parsed.category,
-          patient,
-          file.path,
-          file.mimetype,
-          parsed.confidence
-        );
+      const receiptId = db.transaction(() => {
+        const info = db
+          .prepare(
+            "INSERT INTO receipts (user_id, merchant, amount_sen, receipt_date, category, patient, image_path, image_mimetype, confidence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+          )
+          .run(
+            DEFAULT_USER_ID,
+            parsed.merchant,
+            rmToSen(parsed.amount),
+            parsed.date,
+            parsed.category,
+            patient,
+            file.path,
+            file.mimetype,
+            parsed.confidence
+          );
+        insertItems(Number(info.lastInsertRowid), parsed.items);
+        return info.lastInsertRowid;
+      })();
 
-      const receipt = getReceipt(String(info.lastInsertRowid))!;
+      const receipt = getReceipt(String(receiptId))!;
       // A fresh receipt is not auto-checked: the client reviews the extraction first.
-      res.status(201).json({ ...receiptToApi(receipt), needs_review: parsed.confidence < 0.9 });
+      const lowest = Math.min(parsed.confidence, ...parsed.items.map((i) => i.confidence ?? 0));
+      res.status(201).json({ ...receiptDetail(receipt), needs_review: lowest < 0.9 });
     } catch (e) {
       // Full-operation catch: DB/conversion failures must clean the file and
       // return JSON (Express 4 does not handle rejected async callbacks).
@@ -179,7 +232,44 @@ receiptsRouter.get("/:id", (req, res) => {
       const row = c as { channel: string; status: string; amount_sen: number };
       return { channel: row.channel, status: row.status, amount: senToRm(row.amount_sen) };
     });
-  res.json({ ...receiptToApi(receipt), claims, check: savedCheck(receipt.id) ?? null });
+  res.json({ ...receiptDetail(receipt), claims, check: savedCheck(receipt.id) ?? null });
+});
+
+// GET /api/receipts/:id/image — the receipt photo, for the confirm screen and history
+receiptsRouter.get("/:id/image", (req, res) => {
+  const receipt = getReceipt(req.params.id);
+  if (!receipt?.image_path) {
+    jsonError(res, "receipt image not found", 404);
+    return;
+  }
+  res.type(receipt.image_mimetype ?? "application/octet-stream").sendFile(receipt.image_path, (err) => {
+    if (err && !res.headersSent) jsonError(res, "receipt image not found", 404);
+  });
+});
+
+// PUT /api/receipts/:id/items — replace the line items (the confirm screen's edit)
+receiptsRouter.put("/:id/items", (req, res) => {
+  const receipt = getReceipt(req.params.id);
+  if (!receipt) {
+    jsonError(res, "receipt not found", 404);
+    return;
+  }
+  const { items, problems } = validateItems((req.body ?? {}).items, 1); // edited by a person
+  if (problems.length > 0) {
+    jsonError(res, problems.join("; "), 400);
+    return;
+  }
+  if (hasCommittedClaims(receipt.id)) {
+    jsonError(res, "receipt has submitted or paid claims; its line items cannot be edited", 409);
+    return;
+  }
+  db.transaction(() => {
+    db.prepare("DELETE FROM receipt_items WHERE receipt_id = ?").run(receipt.id);
+    insertItems(receipt.id, items);
+    db.prepare("UPDATE receipts SET category = ?, confidence = 1 WHERE id = ?").run(mainCategory(items), receipt.id);
+    invalidatePendingClaims(receipt.id);
+  })();
+  res.json(receiptDetail(getReceipt(req.params.id)!));
 });
 
 // 8 ⭐ PATCH /api/receipts/:id — correct misread details
@@ -205,7 +295,14 @@ receiptsRouter.patch("/:id", (req, res) => {
     return;
   }
   if (category !== undefined && !isValidCategory(category)) {
-    jsonError(res, "category must be dental|medical|optical|wellness", 400);
+    jsonError(res, `category must be ${CATEGORIES.join("|")}`, 400);
+    return;
+  }
+  // A one-line receipt is edited through its single line; a multi-line one
+  // through PUT /items (amount here then corrects only the printed total).
+  const items = itemRows(receipt.id);
+  if (category !== undefined && items.length > 1) {
+    jsonError(res, "receipt has several line items; change their categories with PUT /api/receipts/:id/items", 409);
     return;
   }
   if (patient !== undefined && !nonEmptyString(patient, 100)) {
@@ -251,13 +348,18 @@ receiptsRouter.patch("/:id", (req, res) => {
       newConfidence,
       receipt.id
     );
+    if (items.length === 1 && (amount !== undefined || category !== undefined)) {
+      db.prepare(
+        "UPDATE receipt_items SET amount_sen = ?, category = ?, confidence = 1 WHERE receipt_id = ?"
+      ).run(amountSen, typeof category === "string" ? category : items[0].category, receipt.id);
+    }
     // Corrected values invalidate pending reservations AND the saved result
     // card (history must not present stale results as current).
     if (financialEdit) invalidatePendingClaims(receipt.id);
   });
   tx();
 
-  res.json(receiptToApi(getReceipt(req.params.id)!));
+  res.json(receiptDetail(getReceipt(req.params.id)!));
 });
 
 // 9 DELETE /api/receipts/:id
@@ -292,13 +394,8 @@ receiptsRouter.post("/:id/check", (req, res) => {
       receipt_id: result.receipt_id,
       out_of_pocket: senToRm(result.out_of_pocket_sen),
       out_of_pocket_is_estimate: result.out_of_pocket_is_estimate,
-      results: result.results.map((r) => ({
-        ...r,
-        amount: senToRm(r.amount_sen),
-        remaining: r.remaining_sen === null ? null : senToRm(r.remaining_sen),
-        amount_sen: undefined,
-        remaining_sen: undefined,
-      })),
+      results: result.results.map(resultToApi),
+      groups: result.groups.map(groupToApi),
     });
   } catch (e) {
     jsonError(res, (e as Error).message, 409);

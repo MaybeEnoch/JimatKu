@@ -55,7 +55,8 @@ Both dev servers must be running for the app to work (Vite proxies `/api` to `lo
 - **Money is integer sen in storage and all computation** (`*_sen` columns). Convert to RM only at the API boundary (`senToRm`) and back on input (`rmToSen` — strict: numbers or 2-decimal numeric strings only; booleans/arrays/sub-sen values are rejected). Never use floating-point arithmetic on money.
 - **Rules are data, not code.** Benefit limits, insurance exclusions, and LHDN relief rules live in `seed.ts`. Rules are period-scoped (`period` column) — company, insurance, and tax usage all filter by period. Insurance rules carry a `period` too.
 - **Rules functions are pure.** `server/src/rules/` takes (receipt-like, rules, group usage) and returns result objects; no DB access. `services/check.ts` does DB reads/writes and is the only place rules are applied.
-- **Claims have one active row per receipt/channel** (partial unique index `idx_claims_active`). Rechecks update pending rows in place; submitted/paid rows are immutable history. Rejected rows go inactive (`is_active = 0`). Status transitions are enforced in `types.ts` (`CLAIM_TRANSITIONS`): pending → submitted/rejected, submitted → paid/rejected, rejected → pending, paid → nothing. Inactive (superseded/rejected) rows can never be mutated — `PATCH /api/claims/:id` rejects them with 409. Submitting a pending claim validates that it isn't obsolete (amount within the current receipt, no newer active row for the channel).
+- **Receipts have line items** (`receipt_items`, schema v4; every receipt has at least one). The check runs the waterfall once per category group, in order of first appearance; tax relief taken by an earlier group counts against a later group in the same shared pool. `cosmetic` and `other` match no rule, so they never get money back.
+- **Claims have one active row per receipt/channel/category** (partial unique index `idx_claims_active_category`). Rechecks update pending rows in place; submitted/paid rows are immutable history. Rejected rows go inactive (`is_active = 0`). Status transitions are enforced in `types.ts` (`CLAIM_TRANSITIONS`): pending → submitted/rejected, submitted → paid/rejected, rejected → pending, paid → nothing. Inactive (superseded/rejected) rows can never be mutated — `PATCH /api/claims/:id` rejects them with 409. Submitting a pending claim validates that it isn't obsolete (amount within the current receipt, no newer active row for the channel and category).
 - **Committed-aware allocation:** a recheck treats submitted/paid reimbursement claims for the receipt as immutable commitments and only re-allocates the residual expense; the recorded reimbursement total for a receipt can never exceed its amount (asserted in the same transaction as the write).
 - **`out_of_pocket_is_estimate` is derived from actual claim statuses:** true while any reimbursement claim on the receipt is pending, including a zero remainder; false once none are pending.
 - **Saved result cards are invalidated atomically with pending claims** on any eligibility-sensitive receipt edit (amount/category/date/patient). History never shows stale results as current.
@@ -78,13 +79,21 @@ GET    /api/benefits                      {company, insurance, tax} rule sets fo
 POST   /api/receipts                      multipart: image + patient (must be a profile member).
                                         201 → receipt; NOT auto-checked. 422 if unreadable.
 GET    /api/receipts                      receipt list (image_id, not paths)
-GET    /api/receipts/:id                  receipt + claims[] + saved check (all three channels)
+GET    /api/receipts/:id                  receipt + items[] + warnings[] + claims[] + saved check
+GET    /api/receipts/:id/image            the receipt photo
+PUT    /api/receipts/:id/items            replace all line items {items:[{description, amount,
+                                        category}]}; blocked after submit (409); invalidates
+                                        pending claims + the saved check
 PATCH  /api/receipts/:id                  strict validation; eligibility-sensitive edits
                                         (amount/category/date/patient) blocked after submit (409)
-                                        and invalidate pending claims + the saved check
+                                        and invalidate pending claims + the saved check.
+                                        Multi-line receipts: category 409 (edit items);
+                                        amount corrects only the printed total
 DELETE /api/receipts/:id                  blocked (409) if submitted/paid claims exist
 POST   /api/receipts/:id/check            runs rules transactionally (committed-aware),
-                                        upserts claims, saves result card; idempotent
+                                        upserts claims, saves result card; idempotent.
+                                        groups[] = one result set per category;
+                                        results[] = per-channel totals across groups
 GET    /api/claims                        active claims (all statuses); ?history=1 adds
                                         rejected/superseded rows with is_active metadata
 PATCH  /api/claims/:id                    enforced lifecycle; inactive rows always 409

@@ -15,7 +15,7 @@ export const db = new Database(DB_PATH);
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 function tableNames(): string[] {
   return (
@@ -181,8 +181,24 @@ export function initSchema(): void {
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_claims_active
-      ON claims (receipt_id, channel) WHERE is_active = 1;
+    -- One active claim per receipt, channel AND category group (schema v4:
+    -- a receipt's line items can span several categories).
+    DROP INDEX IF EXISTS idx_claims_active;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_claims_active_category
+      ON claims (receipt_id, channel, category) WHERE is_active = 1;
+
+    -- Line items (schema v4). Every receipt has at least one; the check runs
+    -- the waterfall once per category group.
+    CREATE TABLE IF NOT EXISTS receipt_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      receipt_id INTEGER NOT NULL REFERENCES receipts(id) ON DELETE CASCADE,
+      position INTEGER NOT NULL,
+      description TEXT NOT NULL,
+      amount_sen INTEGER NOT NULL CHECK (amount_sen > 0),
+      category TEXT NOT NULL,
+      confidence REAL
+    );
+    CREATE INDEX IF NOT EXISTS idx_receipt_items_receipt ON receipt_items (receipt_id, position);
 
     -- Persisted check output: opening history shows saved results without re-running rules.
     CREATE TABLE IF NOT EXISTS receipt_checks (
@@ -194,6 +210,13 @@ export function initSchema(): void {
     );
   `);
   upgradeV2ReliefRules();
+  // Schema v3 → v4: a receipt without line items becomes a one-line receipt.
+  // Idempotent: every receipt written since v4 already has its items.
+  db.exec(`
+    INSERT INTO receipt_items (receipt_id, position, description, amount_sen, category, confidence)
+    SELECT r.id, 0, r.merchant, r.amount_sen, r.category, r.confidence FROM receipts r
+    WHERE NOT EXISTS (SELECT 1 FROM receipt_items i WHERE i.receipt_id = r.id)
+  `);
   db.prepare(
     "INSERT INTO schema_meta (key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
   ).run(String(SCHEMA_VERSION));

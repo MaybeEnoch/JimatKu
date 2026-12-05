@@ -50,6 +50,14 @@ export interface ChannelResult {
   deadline?: string;
 }
 
+/** The waterfall for one category group of a receipt's line items. */
+export interface GroupResult {
+  category: string;
+  amount_sen: number;
+  out_of_pocket_sen: number;
+  results: ChannelResult[];
+}
+
 export interface ClaimRow {
   id: number;
   receipt_id: number;
@@ -78,13 +86,29 @@ export interface ReceiptRow {
 
 export interface ParsedReceipt {
   merchant: string;
+  /** The printed total. Line items may not add up to it (a warning, not an error). */
   amount: number;
   date: string;
+  /** Main category: the category with the largest line-item total. */
   category: string;
   confidence: number;
+  items: ItemRow[];
 }
 
-export const CATEGORIES = ["dental", "medical", "vaccination", "optical", "wellness"] as const;
+/** One line on a receipt, amount in sen. */
+export interface ItemRow {
+  description: string;
+  amount_sen: number;
+  category: string;
+  confidence: number | null;
+}
+
+/**
+ * Line-item categories. cosmetic (e.g. whitening) and other (medicine,
+ * groceries) match no benefit, insurance or relief rule, so they never get
+ * money back.
+ */
+export const CATEGORIES = ["dental", "medical", "vaccination", "optical", "wellness", "cosmetic", "other"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 export const CLAIM_TRANSITIONS: Record<ClaimStatus, ClaimStatus[]> = {

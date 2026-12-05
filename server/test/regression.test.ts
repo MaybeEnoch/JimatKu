@@ -321,7 +321,7 @@ describe("issue 7: validation", () => {
 
   it("invalid category rejected on PATCH", async () => {
     const up = await uploadReceipt();
-    const res = await call("PATCH", `/api/receipts/${up.body.id}`, { category: "cosmetic" });
+    const res = await call("PATCH", `/api/receipts/${up.body.id}`, { category: "spa" });
     expect(res.status).toBe(400);
   });
 
@@ -625,5 +625,111 @@ describe("review 2, findings 3+12: schema handling", () => {
     db.close();
     fs.rmSync(oldDir, { recursive: true, force: true });
     process.env.JIMATKU_DB_DIR = dbDir;
+  });
+});
+
+describe("task 3: line items, checked per category group", () => {
+  const putItems = (id: string, items: { description: string; amount: number; category: string }[]) =>
+    call("PUT", `/api/receipts/${id}/items`, { items });
+
+  const group = (check: any, category: string) => {
+    const g = check.groups.find((x: any) => x.category === category);
+    return { ...g, by: Object.fromEntries(g.results.map((r: any) => [r.channel, r])) };
+  };
+
+  it("upload returns one line item, no warnings, and the photo can be fetched", async () => {
+    const up = await uploadReceipt();
+    expect(up.body.items).toEqual([
+      { description: "Taming Sari Dental Clinic", amount: 180, category: "dental", confidence: 0.97 },
+    ]);
+    expect(up.body.warnings).toEqual([]);
+    const img = await fetch(`${baseUrl}/api/receipts/${up.body.id}/image`);
+    expect(img.status).toBe(200);
+    expect(img.headers.get("content-type")).toMatch(/^image\/png/);
+  });
+
+  it("split receipt: scaling is paid as dental, whitening (cosmetic) gets nothing", async () => {
+    const up = await uploadReceipt();
+    const put = await putItems(up.body.id, [
+      { description: "Scaling", amount: 180, category: "dental" },
+      { description: "Whitening", amount: 350, category: "cosmetic" },
+    ]);
+    expect(put.status).toBe(200);
+    expect(put.body.warnings[0]).toMatch(/add up to RM530\.00 but the receipt total is RM180\.00/);
+
+    const check = (await checkReceipt(up.body.id)).body;
+    const dental = group(check, "dental");
+    const cosmetic = group(check, "cosmetic");
+    expect(dental.by.company).toMatchObject({ status: "claimable", amount: 180, remaining: 120 });
+    expect(cosmetic.by.company).toMatchObject({ status: "not_covered", amount: 0 });
+    expect(cosmetic.by.insurance.amount).toBe(0);
+    expect(cosmetic.by.tax).toMatchObject({ status: "not_eligible", amount: 0 });
+    expect(cosmetic.out_of_pocket).toBe(350);
+
+    // Top-level results stay one card per channel: totals across groups.
+    const by = Object.fromEntries(check.results.map((r: any) => [r.channel, r]));
+    expect(by.company).toMatchObject({ status: "claimable", amount: 180, remaining: null });
+    expect(check.out_of_pocket).toBe(350);
+
+    const claims = (await call("GET", "/api/claims")).body.filter((c: any) => c.receipt_id === up.body.id);
+    expect(claims.map((c: any) => [c.channel, c.category])).toEqual([["company", "dental"]]);
+  });
+
+  it("groups on one receipt share a tax pool: a later group gets only what is left", async () => {
+    const up = await uploadReceipt();
+    await putItems(up.body.id, [
+      { description: "Vaccine course", amount: 8900, category: "vaccination" },
+      { description: "Filling", amount: 450, category: "dental" },
+    ]);
+    const check = (await checkReceipt(up.body.id)).body;
+    expect(group(check, "vaccination").by.tax.amount).toBe(8900);
+    expect(group(check, "dental").by.company.amount).toBe(300);
+    expect(group(check, "dental").by.tax.amount).toBe(100); // RM9,000 pool − 8,900 = 100, not 150
+
+    const again = (await checkReceipt(up.body.id)).body; // recheck: no double-counting
+    expect(group(again, "dental").by.tax.amount).toBe(100);
+    const pool = (await call("GET", "/api/balances")).body.tax.find((t: any) => t.categories.includes("dental"));
+    expect(pool.used).toBe(9000);
+  });
+
+  it("replacing items invalidates pending claims and the saved result card", async () => {
+    const id = await receiptOf(450);
+    await checkReceipt(id);
+    expect((await dentalBalance()).used).toBe(300);
+
+    await putItems(id, [{ description: "Whitening", amount: 450, category: "cosmetic" }]);
+    expect((await dentalBalance()).used).toBe(0);
+    const detail = (await call("GET", `/api/receipts/${id}`)).body;
+    expect(detail.check).toBeNull();
+    expect(detail.category).toBe("cosmetic");
+  });
+
+  it("line items cannot change once a claim is submitted", async () => {
+    const up = await uploadReceipt();
+    await checkReceipt(up.body.id);
+    const c = await companyClaimFor(up.body.id);
+    await call("PATCH", `/api/claims/${c.id}`, { status: "submitted" });
+    const res = await putItems(up.body.id, [{ description: "Scaling", amount: 100, category: "dental" }]);
+    expect(res.status).toBe(409);
+  });
+
+  it("multi-line receipts: PATCH category is refused, PATCH amount corrects only the printed total", async () => {
+    const up = await uploadReceipt();
+    await putItems(up.body.id, [
+      { description: "Scaling", amount: 180, category: "dental" },
+      { description: "Whitening", amount: 350, category: "cosmetic" },
+    ]);
+    expect((await call("PATCH", `/api/receipts/${up.body.id}`, { category: "dental" })).status).toBe(409);
+    const fixed = await call("PATCH", `/api/receipts/${up.body.id}`, { amount: 530 });
+    expect(fixed.body.amount).toBe(530);
+    expect(fixed.body.items.map((i: any) => i.amount)).toEqual([180, 350]);
+    expect(fixed.body.warnings).toEqual([]);
+  });
+
+  it("invalid line items are rejected", async () => {
+    const up = await uploadReceipt();
+    for (const items of [[], [{ description: "Spa", amount: 50, category: "spa" }], [{ description: "", amount: 50, category: "dental" }], [{ description: "Scaling", amount: -5, category: "dental" }]]) {
+      expect((await putItems(up.body.id, items as any)).status).toBe(400);
+    }
   });
 });

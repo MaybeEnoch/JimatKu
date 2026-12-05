@@ -6,7 +6,8 @@ import { validateParsed, type ParserInput, type ReceiptParser } from "./index.js
  * Unknown filenames throw so untrusted input never becomes fabricated
  * financial data — the caller surfaces the error for manual review.
  */
-const fixtures: Record<string, ParsedReceipt> = {
+// Raw parser output, as the AI would return it: validateParsed builds the line items.
+const fixtures: Record<string, Record<string, unknown>> = {
   "dental-receipt.png": {
     merchant: "Taming Sari Dental Clinic",
     amount: 180,

@@ -43,7 +43,7 @@ claimsRouter.get("/", (req, res) => {
     history
       ? db
           .prepare(
-            `SELECT c.*, r.merchant, r.category, r.receipt_date, r.user_id FROM claims c
+            `SELECT c.*, r.merchant, r.receipt_date, r.user_id FROM claims c
              LEFT JOIN receipts r ON r.id = c.receipt_id
              WHERE r.user_id = ?
              ORDER BY c.is_active DESC, c.id DESC`
@@ -51,7 +51,7 @@ claimsRouter.get("/", (req, res) => {
           .all(DEFAULT_USER_ID)
       : db
           .prepare(
-            `SELECT c.*, r.merchant, r.category, r.receipt_date, r.user_id FROM claims c
+            `SELECT c.*, r.merchant, r.receipt_date, r.user_id FROM claims c
              LEFT JOIN receipts r ON r.id = c.receipt_id
              WHERE c.is_active = 1 AND r.user_id = ?
              ORDER BY c.id DESC`
@@ -76,11 +76,11 @@ claimsRouter.patch("/:id", (req, res) => {
 
   const claim = db
     .prepare(
-      `SELECT c.id, c.receipt_id, c.channel, c.status, c.amount_sen, c.is_active, r.user_id, r.amount_sen AS receipt_amount_sen
+      `SELECT c.id, c.receipt_id, c.channel, c.category, c.status, c.amount_sen, c.is_active, r.user_id, r.amount_sen AS receipt_amount_sen
        FROM claims c JOIN receipts r ON r.id = c.receipt_id WHERE c.id = ?`
     )
     .get(id) as
-    | (Omit<ClaimWithReceipt, "merchant" | "category" | "receipt_date"> & {
+    | (Omit<ClaimWithReceipt, "merchant" | "receipt_date"> & {
         receipt_amount_sen: number;
       })
     | undefined;
@@ -115,9 +115,9 @@ claimsRouter.patch("/:id", (req, res) => {
       }
       const newer = db
         .prepare(
-          "SELECT id FROM claims WHERE receipt_id = ? AND channel = ? AND is_active = 1 AND id > ?"
+          "SELECT id FROM claims WHERE receipt_id = ? AND channel = ? AND category = ? AND is_active = 1 AND id > ?"
         )
-        .get(claim.receipt_id, claim.channel, claim.id);
+        .get(claim.receipt_id, claim.channel, claim.category, claim.id);
       if (newer) {
         throw new Error("claim was superseded by a newer check");
       }

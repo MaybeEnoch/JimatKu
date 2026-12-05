@@ -28,10 +28,15 @@ export class LlmReceiptParser implements ReceiptParser {
   }
 
   async parse(input: ParserInput): Promise<ParsedReceipt> {
-    const systemPrompt = `You extract structured data from Malaysian medical/dental receipts.
-Return ONLY a JSON object with keys: merchant (string), amount (number, Ringgit,
-may include cents), date (YYYY-MM-DD), category (one of: ${CATEGORIES.join(", ")}), confidence (0-1, your certainty in the extraction). If a field is
-unreadable, set confidence below 0.5. No markdown, no explanation.`;
+    const systemPrompt = `You extract structured data from Malaysian receipts (clinics, pharmacies, shops).
+Return ONLY a JSON object with keys: merchant (string), amount (number: the printed
+total in Ringgit, may include cents), date (YYYY-MM-DD), category (one of:
+${CATEGORIES.join(", ")}), confidence (0-1, your certainty in the extraction), and
+items: one entry per printed line, each {description (string), amount (number,
+Ringgit), category (one of the same), confidence (0-1)}. Use "cosmetic" for
+cosmetic treatment such as whitening, and "other" for anything that is not
+dental, medical, vaccination, optical or wellness (medicine, groceries). If a
+field is unreadable, set its confidence below 0.5. No markdown, no explanation.`;
 
     const dataUrl = `data:${input.mimetype || "image/png"};base64,${input.imageBytes.toString("base64")}`;
 
