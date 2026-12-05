@@ -10,7 +10,7 @@ import { deleteFileIfUnreferenced, saveFile, sniffMime, upload } from "../lib/fi
 import { isRealDate } from "../lib/dates.js";
 import { validatePolicy } from "../config/policySchemas.js";
 import { catalogFor } from "../config/policyCatalog.js";
-import { markUserEdits } from "../ai/normalizePolicy.js";
+import { diffPolicies, markUserEdits } from "../ai/normalizePolicy.js";
 import {
   createExtractionJob,
   findRunningJob,
@@ -137,7 +137,8 @@ policiesRouter.put("/:kind/draft/:versionId", (req, res) => {
   const marked = markUserEdits(kind, v.config, valid);
   updateDraftConfig(v.id, marked);
   const saved = getVersion(kind, v.id)!;
-  res.json({ ...versionMeta(saved), config: saved.config });
+  const active = getActiveVersion(kind);
+  res.json({ ...versionMeta(saved), config: saved.config, diffVsActive: diffPolicies(kind, active?.config ?? {}, saved.config) });
 });
 
 // POST /:kind/reset-demo: new active version from the bundled demo config
