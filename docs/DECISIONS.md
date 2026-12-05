@@ -3,6 +3,51 @@
 Choices made while building, newest first. When the build prompt was ambiguous,
 the option that keeps money correct and data honest was chosen and recorded here.
 
+## Part 5 — demo reliability, smoke test and docs (2026-12-05)
+
+- **The smoke test reads expected numbers from `server/src/config/defaults/example-receipts.json`**, not from `docs/build-kit/reference/`, because the build kit is not committed. The `expected` blocks in both files are identical.
+- **`npm run smoke` resets the target server's data** (step 1 of the spec). It defaults to `http://localhost:4000`; point `JIMATKU_URL` at a throwaway server to keep your data.
+- **Tests for "key set, network down"** set a fake key before importing any source module (`test/demo.unreachable.test.ts`), because `config/env.ts` reads the environment once at import.
+- **The reset test checks `POST /api/dev/reset`**: `resetDatabase()` only resets rows; uploads are cleared by `clearUploads()`, which the endpoint and `npm run reset` both call.
+- **Ages** (child age limits for company benefits and relief items) are measured on the receipt date, not on 1 January. For the demo family the result is the same (Farah is 4 all year).
+- **Skills courses** default to the LIFESTYLE relief pool; the relief table note says the user can move them on the review screen.
+- **The tonsillectomy is not a serious disease** for the medical relief: tonsillitis is not on LHDN's list, so receipt 12 gets no relief (insurance pays most of it anyway).
+- **Tax saved** is relief × the marginal rate only (rounded down to the sen); rebates and the progressive bands below the marginal one are ignored. The UI calls it an estimate.
+- **Engine citations repeat once per line item** in the API (see `docs/API.md`); the web app shows each citation once rather than changing the engine output late in the build.
+
+### Backend review coverage
+
+Every defect from the backend review has a regression test:
+
+| Finding | Test |
+|---|---|
+| Re-check duplicated claims | `checks.idempotency.test.ts` |
+| Rejected claims subtracted from the limit | `regression.review.test.ts` (rejected claim frees its limit), `checks.idempotency.test.ts` (re-open) |
+| Stale results after edits | `checks.edit.test.ts` |
+| Prior-year usage counted this year | `checks.period.test.ts` |
+| Three channels paying the same amount | `regression.review.test.ts` (insurance + company + you = total for all 12 examples) |
+| Shared relief limits | `engine.sequence.test.ts` (laptop then bookstore share Flexi and the lifestyle pool) |
+| Invalid dates, null amounts | `checks.validation.test.ts` |
+| Unknown file given a made-up result | `demo.fallback.test.ts`, `policies.test.ts` |
+| Reset crash | `reset.test.ts` (twice in a row), `demo.fallback.test.ts` (uploads deleted) |
+| Submitted or rejected claims hidden | `claims.test.ts`, `regression.review.test.ts` |
+| Profile save wiping members | `profile.test.ts` |
+| File paths leaked in responses | `files.test.ts`, `regression.review.test.ts` (13 endpoints scanned) |
+
+The v1 regression file on the teammates' branch tested the v1 API (`/api/receipts/:id/check` with whole-ringgit amounts); its cases map onto the tests above rather than being copied.
+
+## Part 4 — frontend (2026-12-05)
+
+- **Layout follows the team's redesigned UI** (from `origin/main`): sticky header, a centred column (60% of the screen width on large screens) and the floating bottom-pill navigation on every screen size. Tabs: Snap (home), Dashboard, Receipts, Account. The handbook, insurance and profile pages sit under Account, each with a back link. The spec's desktop sidebar was dropped to match the team design.
+- **Single-column pages**: the result page and the review form stack the document above the details, because a side column does not fit the 60% layout. Dashboard balance cards stack, each with a two-column grid of rows.
+- **Colours per channel**: insurance sky, company emerald, tax violet, you pay slate, used for the waterfall, cards, chips and balance bars.
+- **The legacy RM180 dental image is hidden from the example gallery** (only `/examples/` files are listed) but its offline result still works.
+- **Expense type picker is a native `<select>` with option groups**, not a searchable combobox: no extra dependency and it works well on phones.
+- **The Snap page keeps its batch in a module-level cache**, so going to a receipt and back keeps the cards (a demo reset clears it).
+- **Activate dialog lists the real changes**: saving a draft returns `diffVsActive`, and Activate saves first so validation errors show before the dialog.
+- **The Vite proxy target can be changed** with `JIMATKU_API_URL`, so a second API can run on another port during testing.
+- **Reminders show three at a time** with "Show more", so the dashboard does not open with a long list.
+
 ## Part 3 — receipts, three-channel engine, balances and reminders (2026-12-05)
 
 - **Schema change is migration 4**: the spec says "Migration 3", but migration 3 already adds `extraction_jobs.progress` (Part 2). Migration 4 adds the receipt pipeline columns (`sha256`, `file_name`, `stage`, `progress`, `error_code`, `error_message`, `user_edited_fields`, `pre_approval_confirmed`, `total_mismatch_accepted`, `warnings_acknowledged`) and the claim columns `insured_share_sen` and `month_key`.
