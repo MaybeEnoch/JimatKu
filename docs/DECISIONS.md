@@ -3,6 +3,14 @@
 Choices made while building, newest first. When the build prompt was ambiguous,
 the option that keeps money correct and data honest was chosen and recorded here.
 
+## Smart Ledger backend (2026-12-05)
+
+- **"Possible" vs "confirmed" is derived from `receipts.file_id`**, not stored: an entry with a receipt file is confirmed, a hand-added one without is possible. One source of truth, nothing to keep in sync when a receipt is attached.
+- **Possible relief does not use up relief limits** (`buildUsage` excludes it), so a forgotten hand-added entry never shrinks the relief of a real receipt. It is reported separately as `possibleSen` / `possibleReliefSen`, and tax saved counts confirmed relief only.
+- **Company and insurance claims from a possible entry still count against their limits** (unchanged), but cannot be submitted until the receipt is attached (409 `receipt_required`): HR and the insurer need the receipt.
+- **Attaching a receipt keeps the typed fields** and does not re-read the file with ILMU AI; the photo is the evidence. A cross-check of the typed amounts against the photo can come later.
+- **Quick add reuses PATCH**: `POST /api/receipts/manual` accepts the same fields, applied in the same transaction as the insert, so a bad field leaves no half-made entry.
+
 ## Part 5 — demo reliability, smoke test and docs (2026-12-05)
 
 - **The smoke test reads expected numbers from `server/src/config/defaults/example-receipts.json`**, the same file the offline fallback uses, so there is one source of truth for the expected results.

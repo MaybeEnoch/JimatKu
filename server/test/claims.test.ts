@@ -12,10 +12,15 @@ function insertPendingClaim(): number {
   // Minimal receipt + claim rows to drive the state machine.
   const user = db.prepare("SELECT id FROM users").get() as { id: number };
   const member = db.prepare("SELECT id FROM family_members LIMIT 1").get() as { id: number };
+  // An uploaded receipt: claims from entries without a receipt file can't be submitted.
+  db.prepare(
+    `INSERT OR IGNORE INTO files (id, user_id, original_name, mime, size_bytes, sha256, storage_name, purpose)
+     VALUES ('test-receipt-file', ?, 'receipt.png', 'image/png', 1, 'test', 'test-receipt-file', 'receipt')`
+  ).run(user.id);
   const r = db
     .prepare(
-      `INSERT INTO receipts (user_id, status, total_sen, receipt_date, merchant_name)
-       VALUES (?, 'ready', 30000, '2026-06-01', 'Contoh Dental Clinic')`
+      `INSERT INTO receipts (user_id, status, total_sen, receipt_date, merchant_name, file_id)
+       VALUES (?, 'ready', 30000, '2026-06-01', 'Contoh Dental Clinic', 'test-receipt-file')`
     )
     .run(user.id);
   const receiptId = Number(r.lastInsertRowid);

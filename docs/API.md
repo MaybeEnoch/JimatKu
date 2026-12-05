@@ -68,9 +68,10 @@ A document is `{ id, kind, fileId, fileName, title, issuedOn, precedence, mime, 
 |---|---|---|---|
 | POST | `/api/receipts/batch` | multipart `files` (up to 20) | 202 `{ batchId, items: [{ receiptId, fileName, fileUrl, status }] }`. A file uploaded before gives `status: "duplicate", duplicateOf`. Reading runs in the background, 3 at a time. |
 | GET | `/api/receipts/batches/:batchId` | | `{ batchId, items: [{ receiptId, fileName, fileUrl, status, stage, progress, merchantName, totalSen, warnings, error }] }` |
-| POST | `/api/receipts/manual` | | 201 with the receipt: a blank receipt to fill in (source `manual`) |
-| GET | `/api/receipts` | query `status`, `from`, `to`, `memberId` | `{ receipts: [header + summary] }`, where `summary` = `{ insuranceSen, companySen, outOfPocketSen, reliefSen, estTaxSavedSen }` once checked |
-| GET | `/api/receipts/:id` | | the header, `lineItems`, `reviewIssues`, `currentCheck` (a CheckResult or null), `claims`, `taxReliefRecords`, `locked` |
+| POST | `/api/receipts/manual` | optional: the same fields as PATCH (Quick add) | 201 with the receipt (source `manual`, no file). With no body it is blank, to fill in on the review form; with fields it is filled in one call. 400 `invalid_member` creates nothing. |
+| GET | `/api/receipts` | query `status`, `from`, `to`, `memberId`, `missingReceipt=1` | `{ receipts: [header + reliefStatus + summary] }`, where `summary` = `{ insuranceSen, companySen, outOfPocketSen, reliefSen, estTaxSavedSen }` once checked. `missingReceipt=1` lists only entries whose `reliefStatus` is `possible`. |
+| GET | `/api/receipts/:id` | | the header, `reliefStatus`, `lineItems`, `reviewIssues`, `currentCheck` (a CheckResult or null), `claims`, `taxReliefRecords`, `locked` |
+| POST | `/api/receipts/:id/attach` | multipart `file` (image or PDF) | the receipt, now with its file. For a hand-added entry: the relief becomes `confirmed` and a checked entry is re-checked; the typed fields stay. 409 `already_has_receipt`; 409 `duplicate` with `details.duplicateOf` when the file was uploaded before. |
 | PATCH | `/api/receipts/:id` | any header field (`documentType`, `merchantName`, `date`, `dischargeDate`, `patientMemberId`, `diagnosis`, `totalSen`, ...), `lineItems: [{ description, quantity, unitPriceSen, amountSen, expenseType, flags }]`, `preApprovalConfirmed`, `totalMismatchAccepted`, `acknowledgeWarnings` | the receipt. Editing a checked receipt cancels its pending claims and returns it to `ready`. 409 `receipt_locked` once a claim is submitted. |
 | POST | `/api/receipts/:id/confirm` | | the CheckResult. 422 `receipt_incomplete` while review issues remain. |
 | POST | `/api/receipts/:id/check` | | re-check a checked receipt with the active settings; claim ids are kept |
@@ -81,12 +82,14 @@ A document is `{ id, kind, fileId, fileName, title, issuedOn, precedence, mime, 
 
 Receipt `status`: `uploaded`, `extracting`, `needs_review`, `ready`, `checked`, `failed`.
 
+Receipt `reliefStatus` (Smart Ledger): `confirmed` (has a receipt file and relief), `possible` (hand-added, no file yet, has relief), `not_relevant` (checked, no relief), or `null` before it is checked. Possible relief never uses up relief limits and is not counted in `reliefSen` or `estTaxSavedSen` totals.
+
 ## Claims and tax relief records
 
 | Method | Path | Body | Response |
 |---|---|---|---|
 | GET | `/api/claims` | query `status` (comma list; default pending, submitted, paid, rejected), `channel` | `[{ id, receiptId, channel, benefitId, benefitName, memberName, amountSen, status, deadline, daysLeft, submittedAt, paidAt, rejectedReason, merchantName, receiptDate }]` |
-| PATCH | `/api/claims/:id` | `{ status, rejectedReason? }` | the claim. Allowed: pending → submitted or cancelled; submitted → paid or rejected; rejected → pending (re-checks the receipt). Others: 409 `invalid_transition`. |
+| PATCH | `/api/claims/:id` | `{ status, rejectedReason? }` | the claim. Allowed: pending → submitted or cancelled; submitted → paid or rejected; rejected → pending (re-checks the receipt). Others: 409 `invalid_transition`. Submitting a claim from an entry with no receipt file: 409 `receipt_required`. |
 | GET | `/api/tax-relief` | query `ya` | `[{ id, ya, poolCode, itemCode, memberId, amountSen, status, merchantName, receiptId }]` |
 | PATCH | `/api/tax-relief/:id` | `{ status }` | the record. Allowed: planned → kept or cancelled; kept → filed or cancelled; filed → cancelled. |
 
@@ -94,9 +97,9 @@ Receipt `status`: `uploaded`, `extracting`, `needs_review`, `ready`, `checked`, 
 
 | Method | Path | Response |
 |---|---|---|
-| GET | `/api/balances` | `company`: per benefit (and per person where the limit is per person) `{ benefitId, name, scope, periodEnd, deadline, memberId, memberName, limitSen, pendingSen, submittedSen, paidSen, usedSen, remainingSen }`; `insurance`: `{ planName, policyYearStart, policyYearEnd, persons: [{ name, limitGroups, coInsurance }] }`; `tax`: `{ ya, pools: [{ poolCode, name, limitSen, usedSen, items }], reliefSen, estTaxSavedSen, marginalTaxRatePercent, expenseDeadline, disclaimer }` |
+| GET | `/api/balances` | `company`: per benefit (and per person where the limit is per person) `{ benefitId, name, scope, periodEnd, deadline, memberId, memberName, limitSen, pendingSen, submittedSen, paidSen, usedSen, remainingSen }`; `insurance`: `{ planName, policyYearStart, policyYearEnd, persons: [{ name, limitGroups, coInsurance }] }`; `tax`: `{ ya, pools: [{ poolCode, name, limitSen, usedSen, possibleSen, remainingSen, items }], reliefSen, possibleReliefSen, estTaxSavedSen, marginalTaxRatePercent, expenseDeadline, disclaimer }`. `usedSen`, `reliefSen` and `estTaxSavedSen` count confirmed relief only; `possibleSen` is relief from hand-added entries without a receipt. |
 | GET | `/api/reminders` | `{ reminders: [{ id, type, severity (urgent, warning, info), title, detail, date, daysLeft, action: { label, href } }] }`, built only from data (claim deadlines, benefit year ends, relief deadlines) |
-| GET | `/api/summary?year=2026` | `{ year, receiptsCount, totalSpentSen, insurancePaysSen, companyPaysSen, receivedSen, pendingClaimsSen, outOfPocketSen, reliefSen, estTaxSavedSen, needsReviewCount }` |
+| GET | `/api/summary?year=2026` | `{ year, receiptsCount, totalSpentSen, insurancePaysSen, companyPaysSen, receivedSen, pendingClaimsSen, outOfPocketSen, reliefSen, estTaxSavedSen, possibleReliefSen, missingReceiptsCount, needsReviewCount }`. `reliefSen` and `estTaxSavedSen` are confirmed only; `possibleReliefSen` and `missingReceiptsCount` cover hand-added entries still waiting for their receipt. |
 | GET | `/api/examples/receipts` | `{ examples: [{ id, title, url, fileName, thumbnailUrl, headline }] }` (the 12 example receipts) |
 | GET | `/api/files/:id` | the stored file with its content type |
 
