@@ -41,8 +41,8 @@ balancesRouter.get("/", (req, res) => {
 
   const insurance = (
     db
-      .prepare("SELECT category, covered, annual_limit_sen, exclusion_notes FROM insurance WHERE plan = ?")
-      .all(user.insurance_plan) as {
+      .prepare("SELECT category, covered, annual_limit_sen, exclusion_notes FROM insurance WHERE plan = ? AND period = ?")
+      .all(user.insurance_plan, period) as {
       category: string;
       covered: number;
       annual_limit_sen: number;

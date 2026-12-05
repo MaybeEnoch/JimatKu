@@ -41,10 +41,10 @@ export function seedIfEmpty(): void {
       ["optical", 0, "Optical not covered"],
     ];
     const insertInsurance = db.prepare(
-      "INSERT INTO insurance (plan, category, covered, annual_limit_sen, exclusion_notes) VALUES (?, ?, ?, ?, ?)"
+      "INSERT INTO insurance (plan, category, covered, annual_limit_sen, exclusion_notes, period) VALUES (?, ?, ?, ?, ?, ?)"
     );
     for (const [category, limitSen, notes] of insurance) {
-      insertInsurance.run("MyHealth Plus", category, limitSen > 0 ? 1 : 0, limitSen, notes);
+      insertInsurance.run("MyHealth Plus", category, limitSen > 0 ? 1 : 0, limitSen, notes, DEMO_PERIOD);
     }
 
     // medical, dental and vaccination share the Section 45(3)(a) RM9,000 pool

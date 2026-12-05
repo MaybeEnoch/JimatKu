@@ -1,8 +1,8 @@
 import { Router } from "express";
 import multer from "multer";
 import path from "node:path";
-import { randomUUID } from "node:crypto";
 import { mkdirSync, rmSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { db } from "../db/index.js";
 import { DEFAULT_USER_ID } from "../db/seed.js";
@@ -16,7 +16,9 @@ import { rmToSen, senToRm, isValidIsoDate, isValidCategory, nonEmptyString, json
 export const receiptsRouter = Router();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const uploadDir = path.resolve(__dirname, "../../data/uploads");
+const uploadDir = process.env.JIMATKU_UPLOAD_DIR
+  ? path.resolve(process.env.JIMATKU_UPLOAD_DIR)
+  : path.resolve(__dirname, "../../data/uploads");
 mkdirSync(uploadDir, { recursive: true });
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -54,6 +56,13 @@ const getReceipt = (idParam: string): ReceiptRow | undefined => {
     | undefined;
 };
 
+const familyMembers = (): string[] => {
+  const profile = db
+    .prepare("SELECT family_members FROM users WHERE id = ?")
+    .get(DEFAULT_USER_ID) as { family_members: string };
+  return JSON.parse(profile.family_members) as string[];
+};
+
 function savedCheck(receiptId: number) {
   const row = db
     .prepare("SELECT out_of_pocket_sen, results_json FROM receipt_checks WHERE receipt_id = ?")
@@ -85,63 +94,66 @@ receiptsRouter.post("/", (req, res) => {
       return;
     }
     const file = req.file;
-    const patient = nonEmptyString(req.body?.patient, 100);
-    if (!patient) {
-      if (file) rmSync(file.path, { force: true });
-      jsonError(res, "patient (who the treatment was for) is required", 400);
-      return;
-    }
-
-    // Patient must be a known profile member (single seeded user v1).
-    const profile = db
-      .prepare("SELECT family_members FROM users WHERE id = ?")
-      .get(DEFAULT_USER_ID) as { family_members: string };
-    const members = JSON.parse(profile.family_members) as string[];
-    if (!members.includes(patient)) {
-      if (file) rmSync(file.path, { force: true });
-      jsonError(res, `patient "${patient}" is not a profile member`, 400);
-      return;
-    }
-
-    if (!file) {
-      jsonError(res, "image file is required", 400);
-      return;
-    }
-
-    let parsed;
     try {
-      const imageBytes = await (await import("node:fs/promises")).readFile(file.path);
-      const input: ParserInput = {
-        imageBytes,
-        originalFilename: file.originalname,
-        mimetype: file.mimetype,
-      };
-      parsed = await parser.parse(input);
+      const patient = nonEmptyString(req.body?.patient, 100);
+      if (!patient) {
+        if (file) rmSync(file.path, { force: true });
+        jsonError(res, "patient (who the treatment was for) is required", 400);
+        return;
+      }
+
+      // Patient must be a known profile member (single seeded user v1).
+      if (!familyMembers().includes(patient)) {
+        if (file) rmSync(file.path, { force: true });
+        jsonError(res, `patient "${patient}" is not a profile member`, 400);
+        return;
+      }
+
+      if (!file) {
+        jsonError(res, "image file is required", 400);
+        return;
+      }
+
+      let parsed;
+      try {
+        const imageBytes = await readFile(file.path);
+        const input: ParserInput = {
+          imageBytes,
+          originalFilename: file.originalname,
+          mimetype: file.mimetype,
+        };
+        parsed = await parser.parse(input);
+      } catch (e) {
+        rmSync(file.path, { force: true });
+        jsonError(res, `receipt could not be read: ${(e as Error).message}`, 422);
+        return;
+      }
+
+      const info = db
+        .prepare(
+          "INSERT INTO receipts (user_id, merchant, amount_sen, receipt_date, category, patient, image_path, image_mimetype, confidence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        )
+        .run(
+          DEFAULT_USER_ID,
+          parsed.merchant,
+          rmToSen(parsed.amount),
+          parsed.date,
+          parsed.category,
+          patient,
+          file.path,
+          file.mimetype,
+          parsed.confidence
+        );
+
+      const receipt = getReceipt(String(info.lastInsertRowid))!;
+      // A fresh receipt is not auto-checked: the client reviews the extraction first.
+      res.status(201).json({ ...receiptToApi(receipt), needs_review: parsed.confidence < 0.9 });
     } catch (e) {
-      rmSync(file.path, { force: true });
-      jsonError(res, `receipt could not be read: ${(e as Error).message}`, 422);
-      return;
+      // Full-operation catch: DB/conversion failures must clean the file and
+      // return JSON (Express 4 does not handle rejected async callbacks).
+      if (file) rmSync(file.path, { force: true });
+      jsonError(res, `upload failed: ${(e as Error).message}`, 500);
     }
-
-    const info = db
-      .prepare(
-        "INSERT INTO receipts (user_id, merchant, amount_sen, receipt_date, category, patient, image_path, image_mimetype, confidence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-      )
-      .run(
-        DEFAULT_USER_ID,
-        parsed.merchant,
-        rmToSen(parsed.amount),
-        parsed.date,
-        parsed.category,
-        patient,
-        file.path,
-        file.mimetype,
-        parsed.confidence
-      );
-
-    const receipt = getReceipt(String(info.lastInsertRowid))!;
-    // A fresh receipt is not auto-checked: the client reviews the extraction first.
-    res.status(201).json({ ...receiptToApi(receipt), needs_review: parsed.confidence < 0.9 });
   });
 });
 
@@ -200,41 +212,50 @@ receiptsRouter.patch("/:id", (req, res) => {
     jsonError(res, "patient must be a non-empty string", 400);
     return;
   }
+  // Patient is eligibility-sensitive: same membership rule as upload.
+  if (patient !== undefined && !familyMembers().includes(nonEmptyString(patient, 100)!)) {
+    jsonError(res, `patient "${patient}" is not a profile member`, 400);
+    return;
+  }
   if (date !== undefined && !isValidIsoDate(date)) {
     jsonError(res, "date must be a valid YYYY-MM-DD calendar date", 400);
     return;
   }
 
-  // Financial edits are blocked once claims are submitted/paid: history stays truthful.
-  const financialEdit = amount !== undefined || category !== undefined || date !== undefined;
+  // Financial or eligibility-sensitive edits are blocked once claims are
+  // submitted/paid: committed history stays truthful.
+  const financialEdit =
+    amount !== undefined || category !== undefined || date !== undefined || patient !== undefined;
   if (financialEdit && hasCommittedClaims(receipt.id)) {
     jsonError(
       res,
-      "receipt has submitted or paid claims; amount/category/date cannot be edited",
+      "receipt has submitted or paid claims; amount/category/date/patient cannot be edited",
       409
     );
     return;
   }
 
-  const newConfidence =
-    merchant !== undefined || amount !== undefined || category !== undefined || patient !== undefined || date !== undefined
-      ? 1 // human-confirmed values
-      : receipt.confidence;
+  // Confidence tracks only the fields actually confirmed by a human edit.
+  const editedFields = [merchant, amount, category, patient, date].filter((f) => f !== undefined).length;
+  const newConfidence = editedFields > 0 ? 1 : receipt.confidence;
 
-  db.prepare(
-    "UPDATE receipts SET merchant = ?, amount_sen = ?, category = ?, patient = ?, receipt_date = ?, confidence = ? WHERE id = ?"
-  ).run(
-    typeof merchant === "string" ? merchant.trim() : receipt.merchant,
-    amountSen,
-    typeof category === "string" ? category : receipt.category,
-    typeof patient === "string" ? patient : receipt.patient,
-    date !== undefined ? date : receipt.receipt_date,
-    newConfidence,
-    receipt.id
-  );
-
-  // Corrected values invalidate pending reservations; the next check recomputes.
-  if (financialEdit) invalidatePendingClaims(receipt.id);
+  const tx = db.transaction(() => {
+    db.prepare(
+      "UPDATE receipts SET merchant = ?, amount_sen = ?, category = ?, patient = ?, receipt_date = ?, confidence = ? WHERE id = ?"
+    ).run(
+      typeof merchant === "string" ? merchant.trim() : receipt.merchant,
+      amountSen,
+      typeof category === "string" ? category : receipt.category,
+      typeof patient === "string" ? patient : receipt.patient,
+      date !== undefined ? date : receipt.receipt_date,
+      newConfidence,
+      receipt.id
+    );
+    // Corrected values invalidate pending reservations AND the saved result
+    // card (history must not present stale results as current).
+    if (financialEdit) invalidatePendingClaims(receipt.id);
+  });
+  tx();
 
   res.json(receiptToApi(getReceipt(req.params.id)!));
 });
@@ -265,17 +286,21 @@ receiptsRouter.post("/:id/check", (req, res) => {
     jsonError(res, "receipt not found", 404);
     return;
   }
-  const result = runCheck(receipt);
-  res.json({
-    receipt_id: result.receipt_id,
-    out_of_pocket: senToRm(result.out_of_pocket_sen),
-    out_of_pocket_is_estimate: result.out_of_pocket_is_estimate,
-    results: result.results.map((r) => ({
-      ...r,
-      amount: senToRm(r.amount_sen),
-      remaining: r.remaining_sen === null ? null : senToRm(r.remaining_sen),
-      amount_sen: undefined,
-      remaining_sen: undefined,
-    })),
-  });
+  try {
+    const result = runCheck(receipt);
+    res.json({
+      receipt_id: result.receipt_id,
+      out_of_pocket: senToRm(result.out_of_pocket_sen),
+      out_of_pocket_is_estimate: result.out_of_pocket_is_estimate,
+      results: result.results.map((r) => ({
+        ...r,
+        amount: senToRm(r.amount_sen),
+        remaining: r.remaining_sen === null ? null : senToRm(r.remaining_sen),
+        amount_sen: undefined,
+        remaining_sen: undefined,
+      })),
+    });
+  } catch (e) {
+    jsonError(res, (e as Error).message, 409);
+  }
 });

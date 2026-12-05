@@ -2,24 +2,26 @@ import { Router } from "express";
 import { db } from "../db/index.js";
 import { DEFAULT_USER_ID } from "../db/seed.js";
 import { senToRm } from "../util.js";
+import { periodForDate } from "../rules/index.js";
 
 export const benefitsRouter = Router();
 
-// 4 GET /api/benefits — all three rule sets for the seeded user
+// 4 GET /api/benefits — all three rule sets for the seeded user (current period)
 benefitsRouter.get("/", (_req, res) => {
   const user = db
     .prepare("SELECT employer, insurance_plan FROM users WHERE id = ?")
     .get(DEFAULT_USER_ID) as { employer: string; insurance_plan: string };
+  const period = periodForDate(new Date().toISOString().slice(0, 10));
 
   const benefits = db
     .prepare(
-      "SELECT category, annual_limit_sen, reset_month, deadline FROM benefits WHERE employer = ?"
+      "SELECT category, annual_limit_sen, reset_month, deadline FROM benefits WHERE employer = ? AND period = ?"
     )
-    .all(user.employer) as { category: string; annual_limit_sen: number; reset_month: number; deadline: string }[];
+    .all(user.employer, period) as { category: string; annual_limit_sen: number; reset_month: number; deadline: string }[];
 
   const insurance = db
-    .prepare("SELECT category, covered, annual_limit_sen, exclusion_notes FROM insurance WHERE plan = ?")
-    .all(user.insurance_plan) as {
+    .prepare("SELECT category, covered, annual_limit_sen, exclusion_notes FROM insurance WHERE plan = ? AND period = ?")
+    .all(user.insurance_plan, period) as {
     category: string;
     covered: number;
     annual_limit_sen: number;
@@ -28,9 +30,9 @@ benefitsRouter.get("/", (_req, res) => {
 
   const relief = db
     .prepare(
-      "SELECT category, lhdn_section, limit_group, relief_limit_sen, sublimit_sen, eligibility_notes, period FROM relief_rules"
+      "SELECT category, lhdn_section, limit_group, relief_limit_sen, sublimit_sen, eligibility_notes, period FROM relief_rules WHERE period = ?"
     )
-    .all() as {
+    .all(period) as {
     category: string;
     lhdn_section: string;
     limit_group: string;

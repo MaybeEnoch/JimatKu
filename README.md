@@ -59,7 +59,7 @@ The provider request format is OpenAI-style and has not been verified against a 
 ### Tests
 
 ```bash
-cd server && npm test   # 24 regression tests: claim waterfall, sub-limits, claim idempotency, period scoping,
+cd server && npm test   # 40 tests: claim waterfall, sub-limits, schema upgrade, claim idempotency, period scoping,
                         # shared relief groups, validation, lifecycle, saved cards
 ```
 
