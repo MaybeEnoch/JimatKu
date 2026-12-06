@@ -37,9 +37,6 @@ export default function ReceiptsPage() {
     <div>
       <PageHeader title={t("receiptsPage.title")} subtitle={t("receiptsPage.subtitle")} actions={
         <>
-          <Button variant="secondary" onClick={() => navigate("/expenses")}>
-            {t("expenses.title")}
-          </Button>
           <Button onClick={() => navigate("/snap")}>{t("receiptsPage.snapReceipts")}</Button>
         </>
       }

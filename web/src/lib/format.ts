@@ -9,6 +9,14 @@ export function formatRM(sen: number | null | undefined): string {
   return `${negative ? "-" : ""}RM${ringgit.toLocaleString("en-US")}.${String(cents).padStart(2, "0")}`;
 }
 
+/** Money in any currency: RM1,234.50 for the base currency, "USD 1,234.50" for others. */
+export function formatMoney(sen: number | null | undefined, currency = "MYR"): string {
+  if (currency === "MYR") return formatRM(sen);
+  if (sen == null) return "—";
+  const abs = Math.abs(Math.trunc(sen));
+  return `${sen < 0 ? "-" : ""}${currency} ${Math.floor(abs / 100).toLocaleString("en-US")}.${String(abs % 100).padStart(2, "0")}`;
+}
+
 /** Short form without cents when whole: RM300 / RM12.50. */
 export function formatRMShort(sen: number | null | undefined): string {
   if (sen == null) return "—";

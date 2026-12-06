@@ -1,43 +1,4 @@
 {
-  "expenses": {
-    "title": "开销记录",
-    "subtitle": "几秒钟记下日常开销，看清这个月的钱花在哪里。",
-    "statement": "月度对账单",
-    "addTitle": "新增开销",
-    "editEntry": "编辑开销",
-    "amount": "金额",
-    "date": "日期",
-    "description": "用在什么上？",
-    "descriptionPlaceholder": "例如：在嘛嘛档吃午餐",
-    "category": "类别",
-    "categoryGuess": "根据说明自动判断",
-    "categoryAuto": "我们会根据说明选择类别，您随时可以更改。",
-    "add": "新增开销",
-    "save": "保存更改",
-    "cancel": "取消",
-    "edit": "编辑",
-    "delete": "删除",
-    "open": "打开",
-    "receipt": "收据",
-    "added": "已新增开销",
-    "saved": "开销已更新",
-    "deleted": "开销已删除",
-    "deleteTitle": "删除这笔开销？",
-    "needAmount": "请输入大于零的金额。",
-    "needDescription": "请说明用途。",
-    "prevMonth": "上个月",
-    "nextMonth": "下个月",
-    "count_other": "{{count}} 笔记录",
-    "spent": "本月支出",
-    "moreThanLast": "比上月多 {{amount}}",
-    "lessThanLast": "比上月少 {{amount}}",
-    "sameAsLast": "与上月相同",
-    "ofBudget": "预算 {{limit}}",
-    "search": "搜索开销",
-    "noMatch": "没有符合的开销。",
-    "emptyTitle": "本月没有开销",
-    "emptyBody": "在上方新增您的第一笔开销。它也会出现在月度对账单和预算中。"
-  },
   "profiles": {
     "title": "谁在使用 JimatKu？",
     "subtitle": "选择一个档案、试用演示，或新增一个。每个档案都有自己的收据、保单和索赔。",
@@ -84,7 +45,11 @@
     "dashboard": "总览",
     "receipts": "收据",
     "account": "账户",
-    "journey": "学习之旅"
+    "journey": "学习之旅",
+    "home": "首页",
+    "accounts": "账户",
+    "tax": "税务",
+    "settings": "设置"
   },
   "journey": {
     "title": "你的第一个税务年度",
@@ -383,7 +348,14 @@
     "travel": "旅行",
     "savings": "储蓄",
     "other": "其他",
-    "uncategorised": "未分类"
+    "uncategorised": "未分类",
+    "salary": "薪水",
+    "bonus": "奖金",
+    "freelance": "自由职业",
+    "investment_income": "投资收入",
+    "gift": "礼金",
+    "refund": "退款",
+    "other_income": "其他收入"
   },
   "statement": {
     "title": "月结单",
@@ -423,14 +395,56 @@
     "duplicate": "重复",
     "skipped": "跳过",
     "confirm": "导入 {{count}} 行",
-    "done": "已导入 {{count}} 条"
+    "done": "已导入 {{count}} 条",
+    "account": "这些记录的付款账户",
+    "accountHint": "这些记录会成为此账户上的支出。",
+    "file": "选择 CSV 文件",
+    "seeHome": "在首页查看"
   },
   "budgets": {
-    "title": "每月预算"
+    "title": "每月预算",
+    "hint": "为每个类别设定每月上限。达到 80% 变为橙色，达到 100% 变为红色。",
+    "emptyTitle": "还没有预算",
+    "emptyBody": "选择类别并设定每月上限即可开始。",
+    "add": "添加预算",
+    "limit": "每月上限",
+    "needLimit": "请输入大于零的上限。",
+    "saved": "预算已保存",
+    "deleted": "预算已移除",
+    "over": "超出 {{amount}}",
+    "left": "剩余 {{amount}}"
   },
   "goals": {
     "title": "储蓄目标",
-    "namePlaceholder": "目标名称"
+    "namePlaceholder": "例如：应急基金",
+    "name": "目标名称",
+    "target": "目标金额",
+    "targetDate": "目标日期（可选）",
+    "account": "存放于",
+    "accountHint": "存放这笔钱的账户。钱仍留在账户里，目标只是把它预留起来。",
+    "noAccount": "无账户",
+    "inAccount": "存于 {{account}}",
+    "by": "{{date}} 前",
+    "of": "目标 {{target}}",
+    "reached": "已达成",
+    "add": "新目标",
+    "created": "目标已创建",
+    "deleted": "目标已删除",
+    "emptyTitle": "还没有目标",
+    "emptyBody": "设定目标，并从某个账户里预留资金。",
+    "putAway": "存入",
+    "takeBack": "取回",
+    "putAwayTitle": "为 {{name}} 存入资金",
+    "takeBackTitle": "从 {{name}} 取回资金",
+    "putAwayDone": "已存入",
+    "tookBackDone": "已取回",
+    "stays": "钱仍在 {{account}} 里，只是预留给这个目标。",
+    "notEnough": "该账户的可用资金不足。",
+    "belowZero": "超过了已存入的金额。",
+    "needName": "请为目标命名。",
+    "needTarget": "请输入大于零的目标金额。",
+    "deleteTitle": "删除此目标？",
+    "deleteBody": "{{name}} 将被移除，资金仍留在你的账户里。"
   },
   "dash": {
     "leftToClaim": "待申索",
@@ -445,7 +459,6 @@
     "missingLink": "{{count}} 条潜在减免记录缺收据",
     "missingLinkOne": "1 条潜在减免记录缺收据",
     "needReview": "{{count}} 张待检查",
-    "expensesLink": "开销记录 →",
     "statementLink": "月结单与预算 →",
     "companyBenefits": "公司福利",
     "insurance": "保险",
@@ -626,5 +639,435 @@
     "roomFilesPlural": "只能再添加 {{room}} 个文件（上限 {{count}}）。",
     "fileTypes": "最多 {{count}} 个文件",
     "dropToAdd": "松开以添加 {{count}} 个文件"
+  },
+  "tax": {
+    "journey": "旅程",
+    "overall": "总览",
+    "receipts": "收据"
+  },
+  "theme": {
+    "title": "主题",
+    "light": "浅色",
+    "dark": "深色",
+    "switchToDark": "切换到深色主题",
+    "switchToLight": "切换到浅色主题"
+  },
+  "settings": {
+    "tracking": "记录时长",
+    "trackingValue": "{{span}} · 自 {{since}}",
+    "duration": {
+      "days_other": "{{count}} 天",
+      "months_other": "{{count}} 个月",
+      "years_other": "{{count}} 年"
+    },
+    "groups": {
+      "manage": "管理",
+      "data": "数据",
+      "help": "帮助与关于"
+    },
+    "comingSoon": "{{name}} 即将推出。",
+    "cards": {
+      "accounts": {
+        "title": "账户",
+        "hint": "现金、银行、卡、储蓄等"
+      },
+      "family": {
+        "title": "家人",
+        "hint": "您记录和代为索赔的人"
+      },
+      "groups": {
+        "title": "群组",
+        "hint": "旅行、活动和项目"
+      },
+      "receipts": {
+        "title": "收据",
+        "hint": "用于报税和索赔的收据"
+      },
+      "budget": {
+        "title": "预算",
+        "hint": "按类别设置每月上限"
+      },
+      "currencies": {
+        "title": "货币",
+        "hint": "其他货币与汇率"
+      },
+      "categories": {
+        "title": "类别",
+        "hint": "您的支出和收入标签"
+      },
+      "recurring": {
+        "title": "定期交易",
+        "hint": "房租、薪水、订阅"
+      },
+      "instalments": {
+        "title": "分期付款",
+        "hint": "分期购买的项目"
+      },
+      "claim-back": {
+        "title": "索回",
+        "hint": "向公司索赔的申请包"
+      },
+      "statement-import": {
+        "title": "导入对账单",
+        "hint": "导入银行或电子钱包的 CSV"
+      },
+      "data": {
+        "title": "数据管理",
+        "hint": "导出或导入您的数据"
+      },
+      "tutorials": {
+        "title": "教程",
+        "hint": "充分使用 JimatKu"
+      },
+      "whats-new": {
+        "title": "新功能",
+        "hint": "最新更新"
+      }
+    }
+  },
+  "money": {
+    "type": {
+      "expense": "支出",
+      "income": "收入",
+      "transfer": "转账"
+    },
+    "accountType": {
+      "cash": "现金",
+      "bank": "银行账户",
+      "card": "银行卡",
+      "savings": "储蓄",
+      "outstanding": "未还余额",
+      "prepaid": "充值 / 预付",
+      "investment": "投资"
+    },
+    "accountTypePlural": {
+      "cash": "现金",
+      "bank": "银行账户",
+      "card": "银行卡",
+      "savings": "储蓄",
+      "outstanding": "未还余额",
+      "prepaid": "充值 / 预付",
+      "investment": "投资"
+    },
+    "cardKind": {
+      "credit": "信用卡",
+      "debit": "借记卡"
+    },
+    "save": "保存",
+    "cancel": "取消",
+    "delete": "删除",
+    "account": {
+      "addTitle": "添加账户",
+      "editTitle": "编辑账户",
+      "name": "名称",
+      "namePlaceholder": "例如：Maybank 储蓄",
+      "needName": "请为账户命名。",
+      "type": "类型",
+      "cardKind": "卡类型",
+      "currency": "货币",
+      "opening": "今日余额",
+      "openingHint": "账户里现在的金额，可随时修改。",
+      "owed": "欠款金额",
+      "owedHint": "你目前欠多少。",
+      "limit": "信用额度",
+      "note": "备注（可选）",
+      "added": "账户已添加",
+      "saved": "账户已更新",
+      "deleted": "账户已删除",
+      "deleteTitle": "删除此账户？",
+      "deleteBody": "{{name}} 将被移除，无法撤销。",
+      "inUseTitle": "此账户有交易记录",
+      "inUseBody": "删除会丢失历史记录。改为归档？归档后不再出现在列表中，但过往记录会保留。",
+      "archive": "归档"
+    },
+    "tx": {
+      "type": "类型",
+      "addTitle": "添加交易",
+      "editTitle": "编辑交易",
+      "amount": "金额",
+      "date": "日期",
+      "paidFrom": "付款账户",
+      "intoAccount": "收款账户",
+      "fromAccount": "转出账户",
+      "toAccount": "转入账户",
+      "choose": "请选择…",
+      "category": "类别",
+      "autoCategory": "自动选择",
+      "note": "备注",
+      "notePlaceholder": "例如：嘛嘛档午餐",
+      "group": "分组",
+      "noGroup": "无分组",
+      "arrives": "到账金额（{{currency}}）",
+      "arrivesHint": "留空则按已保存的汇率换算。",
+      "needAmount": "请输入大于零的金额。",
+      "needAccount": "请选择账户。",
+      "needToAccount": "请选择转入账户。",
+      "added": "已添加",
+      "saved": "已更新",
+      "deleted": "已删除",
+      "deleteTitle": "删除此交易？",
+      "deleteBody": "账户余额会立即更新。"
+    },
+    "pay": {
+      "title": "从账户支付此收据",
+      "body": "{{merchant}} · {{amount}}。选择付款账户，余额才会准确。",
+      "thisReceipt": "此收据",
+      "confirm": "加入账户",
+      "done": "收据已加入账户"
+    }
+  },
+  "home": {
+    "today": "今天",
+    "yesterday": "昨天",
+    "thisMonth": "本月",
+    "spent": "支出",
+    "earned": "收入",
+    "net": "结余",
+    "search": "搜索交易",
+    "filter": "按类型筛选",
+    "all": "全部",
+    "noMatch": "没有符合的记录。",
+    "emptyTitle": "还没有交易",
+    "emptyBody": "点击 + 按钮，扫描收据或添加第一笔支出。",
+    "emptyNoAccount": "请先在“账户”页添加账户，再点击 + 记账。",
+    "daySpent": "支出 {{amount}}",
+    "showMore": "再显示 {{count}} 条",
+    "from": "来自 {{account}}",
+    "into": "存入 {{account}}",
+    "receipt": "收据",
+    "assign": "选择账户",
+    "menu": {
+      "open": "添加",
+      "close": "关闭菜单",
+      "scan": "扫描收据",
+      "expense": "添加支出",
+      "income": "添加收入",
+      "transfer": "添加转账"
+    }
+  },
+  "accountsPage": {
+    "netAssets": "净资产",
+    "assets": "资产",
+    "debts": "负债",
+    "tabs": "账户或目标",
+    "accounts": "账户",
+    "goals": "目标",
+    "available": "可用 {{amount}}",
+    "emptyTitle": "还没有账户",
+    "emptyBody": "添加钱包、银行账户和银行卡，查看你的净资产。",
+    "archived": "已归档账户（{{count}}）",
+    "restore": "恢复"
+  },
+  "review": {
+    "title": "支出回顾",
+    "subtitle": "查看所选期间内钱花到了哪里。",
+    "period": "期间",
+    "periods": {
+      "day": "日",
+      "week": "周",
+      "month": "月",
+      "3m": "3 个月",
+      "6m": "6 个月",
+      "year": "年",
+      "custom": "日期范围"
+    },
+    "from": "从",
+    "to": "到",
+    "prev": "上一期间",
+    "next": "下一期间",
+    "filters": "筛选",
+    "show": "展开",
+    "hide": "收起",
+    "categories": "类别",
+    "accounts": "账户",
+    "clear": "清除筛选",
+    "badRange": "开始日期不能晚于结束日期。",
+    "emptyTitle": "此期间没有记录",
+    "emptyBody": "试试其他期间，或清除筛选。",
+    "summary": "摘要",
+    "spent": "支出",
+    "earned": "收入",
+    "net": "结余",
+    "avgDay": "日均",
+    "vsPrev": "较上期 {{percent}}%",
+    "overTime": "趋势",
+    "byCategory": "花在哪里",
+    "noSpending": "此期间没有支出。",
+    "byAccount": "按账户",
+    "noAccount": "无账户（收据）",
+    "largest": "最大支出",
+    "statementLink": "月度对账单"
+  },
+  "groups": {
+    "hint": "把一次旅行、活动或项目的交易归为一组，查看总花费。",
+    "emptyTitle": "还没有分组",
+    "emptyBody": "创建分组，然后在添加交易时选择它。",
+    "add": "新建分组",
+    "edit": "编辑分组",
+    "name": "分组名称",
+    "namePlaceholder": "例如：兰卡威之旅",
+    "needName": "请为分组命名。",
+    "archived": "已归档",
+    "archiveIt": "归档此分组（不再出现在选项中）",
+    "summary": "{{count}} 笔交易 · 花费 {{amount}}",
+    "deleteTitle": "删除此分组？",
+    "deleteBody": "{{name}} 将被移除。其中的交易会保留，只是不再属于任何分组。",
+    "deleted": "分组已删除"
+  },
+  "currencies": {
+    "hint": "添加你持有的其他货币，以及一单位等于多少 {{base}}。这些货币的账户会按此汇率计入净资产。",
+    "emptyTitle": "目前只有 {{base}}",
+    "emptyBody": "添加 USD 或 SGD 等货币，即可创建该货币的账户。",
+    "add": "添加货币",
+    "edit": "编辑汇率",
+    "code": "货币代码",
+    "codeHint": "三个字母，例如 USD 或 SGD。",
+    "rate": "1 {{code}} = {{rate}} {{base}}",
+    "rateLabel": "1 {{code}} 等于多少 {{base}}？",
+    "needCode": "请输入 3 个字母的货币代码。",
+    "needRate": "请输入大于零的汇率。",
+    "deleted": "货币已移除",
+    "inUse": "仍有账户使用此货币。"
+  },
+  "categoriesPage": {
+    "hint": "类别为每笔支出和收入贴上标签。隐藏用不到的，或添加自己的类别。",
+    "expense": "支出类别",
+    "income": "收入类别",
+    "hidden": "已隐藏",
+    "builtin": "内置",
+    "custom": "自定义",
+    "used": "使用 {{count}} 次",
+    "add_expense": "添加支出类别",
+    "add_income": "添加收入类别",
+    "needName": "请为类别命名。",
+    "namePlaceholder": "例如：宠物",
+    "builtinNote": "内置类别不能重命名或删除，但可以隐藏。",
+    "inUse": "此类别正在使用中，请改为隐藏。",
+    "show": "重新显示",
+    "hide": "隐藏"
+  },
+  "recurring": {
+    "hint": "房租、薪水、订阅：设定一次，交易会在对应日期自动出现。",
+    "emptyTitle": "没有定期交易",
+    "emptyBody": "添加你的房租、薪水或订阅。",
+    "add": "添加定期交易",
+    "added": "定期交易已添加",
+    "paused": "已暂停",
+    "pause": "暂停",
+    "resume": "恢复",
+    "next": "下次 {{date}}",
+    "freq": {
+      "weekly": "每周",
+      "monthly": "每月",
+      "yearly": "每年"
+    },
+    "every": "重复",
+    "notePlaceholder": "例如：房租",
+    "starts": "首次日期",
+    "startsHint": "若是过去的日期，会补上错过的几笔。",
+    "ends": "最后日期（可选）",
+    "deleteTitle": "删除此规则？",
+    "deleteBody": "不会再新增交易，已新增的会保留。"
+  },
+  "instalments": {
+    "hint": "分几个月付清的购买。每月新增一笔支出，最后一期承担四舍五入的差额。",
+    "emptyTitle": "没有分期",
+    "emptyBody": "添加你正在分期付款的手机、电器或课程。",
+    "add": "添加分期计划",
+    "added": "分期计划已添加",
+    "name": "用途",
+    "namePlaceholder": "例如：新手机",
+    "total": "总价",
+    "months": "月数",
+    "needName": "请说明用途。",
+    "needMonths": "请选择 2 到 120 个月。",
+    "preview": "约每月 {{amount}}，共 {{months}} 个月。",
+    "firstPayment": "首期付款",
+    "perMonth": "{{amount}} / 月",
+    "progress": "已付 {{paid}} / {{months}} 期",
+    "done": "已还清",
+    "deleteTitle": "删除此计划？",
+    "deleteBody": "{{name}} 将不再新增付款，已新增的会保留。"
+  },
+  "data": {
+    "exportTitle": "导出",
+    "exportHint": "下载账本中的全部内容：账户、类别、分组、交易、目标、预算和货币。不含收据和保单。",
+    "exportJson": "导出全部（JSON）",
+    "exportCsv": "交易（CSV）",
+    "importTitle": "导入",
+    "importHint": "加入某个 JSON 导出文件的内容。同名的账户和分组会沿用，已有的交易会被跳过。",
+    "chooseFile": "选择 JSON 文件",
+    "imported": "新增 {{accounts}} 个账户、{{groups}} 个分组、{{categories}} 个类别和 {{transactions}} 笔交易，跳过 {{skipped}} 笔。",
+    "importDone": "导入完成",
+    "notJson": "该文件不是 JSON 导出文件。",
+    "note": "数据保存在你所用的服务器上。导出文件是纯文本，请妥善保管。"
+  },
+  "tutorials": {
+    "open": "打开",
+    "scan": {
+      "title": "扫描收据",
+      "body": "在首页点击 +，再选“扫描收据”。JimatKu 会读取并告诉你保险、公司和 LHDN 各承担多少。选择付款账户，余额才会准确。"
+    },
+    "log": {
+      "title": "记录支出和收入",
+      "body": "在首页点击 +，再选添加支出、收入或转账。类别保持“自动选择”，会根据备注猜测。"
+    },
+    "accounts": {
+      "title": "账户与净资产",
+      "body": "添加现金、银行、银行卡、储蓄、充值、投资和贷款。净资产就是你拥有的减去你欠的。"
+    },
+    "goals": {
+      "title": "储蓄目标",
+      "body": "创建目标并为它预留资金。钱仍留在账户里，目标只是把它预留起来，免得不小心花掉。"
+    },
+    "review": {
+      "title": "回顾支出",
+      "body": "仪表板显示钱花到了哪里。可在日、周、月、3 个月、6 个月和年之间切换，或选择日期范围，并按类别或账户筛选。"
+    },
+    "recurring": {
+      "title": "设置定期付款",
+      "body": "房租、薪水和订阅可以自动重复。到“设置”里的“定期交易”添加。"
+    },
+    "tax": {
+      "title": "索赔与税务减免",
+      "body": "“税务”页包含旅程、总览和收据：保险赔多少、公司报销多少、哪些可作 LHDN 减免。"
+    },
+    "theme": {
+      "title": "浅色与深色",
+      "body": "点击顶部的太阳或月亮图标，或在设置中选择主题。"
+    }
+  },
+  "whatsNew": {
+    "latest": "最新",
+    "v2": {
+      "title": "JimatKu 2.0：记账与税务合二为一",
+      "date": "2026 年 12 月",
+      "items": [
+        "五个标签：首页、账户、仪表板、税务和设置",
+        "首页按日期列出所有交易，圆形 + 按钮可扫描收据，或添加支出、收入、转账",
+        "账户：现金、银行、银行卡、储蓄、充值、投资和未还余额，并显示净资产",
+        "可在账户里预留资金的目标",
+        "仪表板按日、周、月、3 个月、6 个月或年回顾支出，并可按类别和账户筛选",
+        "设置里有预算、分组、货币、类别、定期交易和分期",
+        "把对账单导入账户，以及数据导出与导入",
+        "浅色与深色主题"
+      ]
+    },
+    "v1_2": {
+      "title": "多个档案",
+      "date": "2026 年 11 月",
+      "items": [
+        "演示档案和你自己的档案，各自独立保存数据",
+        "可在顶部切换档案"
+      ]
+    },
+    "v1_1": {
+      "title": "收据、索赔与税务减免",
+      "date": "更早",
+      "items": [
+        "读取收据，并在保险、公司和 LHDN 减免之间拆分",
+        "索赔包、提醒和申报旅程"
+      ]
+    }
   }
 }

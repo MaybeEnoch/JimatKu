@@ -360,6 +360,8 @@ export interface UserProfile {
   /** UI language, remembered per user (v3). */
   language: "en" | "ms" | "zh";
   taxYear: number;
+  /** When this profile was created, "YYYY-MM-DD HH:MM:SS" (UTC): how long it has been tracking. */
+  createdAt: string;
 }
 
 export interface Member {

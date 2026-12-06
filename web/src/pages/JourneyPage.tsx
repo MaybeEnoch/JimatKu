@@ -354,13 +354,13 @@ function GuideDo({ lesson, t, ea, eaVersion, onEaSaved, onActed }: {
     );
   }
 
-  // Step 7: the year summary lives on the dashboard.
+  // Step 7: the year summary lives on Tax → Overall.
   if (lesson.action.kind === "summary") {
     return (
       <div className="card p-5">
         <h3 className="label-base">DO</h3>
         <p className="text-sm text-ink-soft">{tt("journey.summaryHint")}</p>
-        <Button className="mt-3 w-full" onClick={() => { onActed(); navigate("/dashboard"); }}>
+        <Button className="mt-3 w-full" onClick={() => { onActed(); navigate("/tax"); }}>
           📊 {tt("journey.goDashboard")}
         </Button>
       </div>

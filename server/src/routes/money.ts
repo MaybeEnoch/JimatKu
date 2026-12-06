@@ -10,7 +10,7 @@ import { currentUserId } from "../lib/userContext.js";
 import { today } from "../lib/dates.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
 import { badRequest, conflict, notFound } from "../lib/errors.js";
-import { accountsWithBalances } from "../finance/ledger.js";
+import { accountsWithBalances, baseCurrency, feedItems, toBase } from "../finance/ledger.js";
 
 export const budgetsRouter = Router();
 
@@ -19,17 +19,15 @@ interface BudgetRow {
   limit_sen: number;
 }
 
+/** This month's spending in a category, in the base currency: ledger expenses plus receipts not yet paid from an account. */
 function usedSen(category: string): number {
+  const userId = currentUserId();
   const month = today().slice(0, 7);
-  return (
-    db
-      .prepare(
-        `SELECT COALESCE(SUM(total_sen), 0) AS s FROM receipts
-          WHERE user_id = ? AND spending_category = ? AND receipt_date LIKE ? || '%'
-            AND status IN ('needs_review','ready','checked')`
-      )
-      .get(currentUserId(), category, month) as { s: number }
-  ).s;
+  const base = baseCurrency(userId);
+  return feedItems(userId, { from: `${month}-01`, to: `${month}-31`, types: ["expense"], categories: [category] }).reduce(
+    (sum, i) => sum + toBase(userId, i.amountSen, i.accountCurrency ?? base, base),
+    0
+  );
 }
 
 const budgetApi = (b: BudgetRow) => {

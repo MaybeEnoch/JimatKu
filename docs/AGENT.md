@@ -20,6 +20,7 @@ server/   Express 4 + TypeScript (strict, ESM) + better-sqlite3 + zod, port 4000
     ai/        ILMU client, receipt and policy extraction, prompts, normalisation
     engine/    pure rules: insurance.ts, company.ts, tax.ts, allocate.ts, runCheck.ts
     ledger/    usage snapshot: what each pool has used so far, from saved claims
+    finance/   the money ledger: account balances, net assets, the Home feed, defaults, recurring and instalment catch-up
     services/  database work around the engine: checkReceipt, receipts, balances, policyStore
     domain/    small shared logic (matching a printed name to a family member)
     routes/    one file per resource; validate with zod, call services, return JSON
@@ -31,7 +32,7 @@ web/      React 18 + Vite + TypeScript + Tailwind + framer-motion, port 5173
     api/       typed client and the types mirrored from the server
     lib/       hash router, formatting, app state, polling, waterfall split
     components/ UI kit, dropzone, examples gallery, result view, policy editor
-    pages/     Snap, Receipt, Receipts, Dashboard, Account, Profile, Policy (handbook and insurance)
+    pages/     Home, Accounts (and Goals), Dashboard (spending review), Settings (+ pages/settings/*), Snap, Receipt, Receipts, Journey, TaxOverall, Profile, Policy (handbook and insurance)
   public/examples/  example receipts and demo policy files (never regenerate: hashed)
 scripts/  smoke.mjs (end-to-end check)
 docs/     this file, API.md, DECISIONS.md

@@ -1,44 +1,4 @@
 {
-  "expenses": {
-    "title": "Penjejak perbelanjaan",
-    "subtitle": "Catat perbelanjaan harian dalam beberapa saat dan lihat ke mana wang anda pergi.",
-    "statement": "Penyata bulanan",
-    "addTitle": "Tambah perbelanjaan",
-    "editEntry": "Edit perbelanjaan",
-    "amount": "Jumlah",
-    "date": "Tarikh",
-    "description": "Untuk apa?",
-    "descriptionPlaceholder": "cth. Makan tengah hari di mamak",
-    "category": "Kategori",
-    "categoryGuess": "Teka daripada penerangan",
-    "categoryAuto": "Kami pilih kategori daripada penerangan. Anda boleh tukar bila-bila masa.",
-    "add": "Tambah perbelanjaan",
-    "save": "Simpan perubahan",
-    "cancel": "Batal",
-    "edit": "Edit",
-    "delete": "Padam",
-    "open": "Buka",
-    "receipt": "Resit",
-    "added": "Perbelanjaan ditambah",
-    "saved": "Perbelanjaan dikemas kini",
-    "deleted": "Perbelanjaan dipadam",
-    "deleteTitle": "Padam perbelanjaan ini?",
-    "needAmount": "Masukkan jumlah lebih daripada sifar.",
-    "needDescription": "Nyatakan untuk apa.",
-    "prevMonth": "Bulan sebelumnya",
-    "nextMonth": "Bulan seterusnya",
-    "count_one": "{{count}} catatan",
-    "count_other": "{{count}} catatan",
-    "spent": "Dibelanjakan bulan ini",
-    "moreThanLast": "{{amount}} lebih daripada bulan lepas",
-    "lessThanLast": "{{amount}} kurang daripada bulan lepas",
-    "sameAsLast": "Sama seperti bulan lepas",
-    "ofBudget": "daripada belanjawan {{limit}}",
-    "search": "Cari perbelanjaan",
-    "noMatch": "Tiada perbelanjaan yang sepadan.",
-    "emptyTitle": "Tiada perbelanjaan bulan ini",
-    "emptyBody": "Tambah perbelanjaan pertama anda di atas. Ia juga muncul dalam penyata bulanan dan belanjawan anda."
-  },
   "profiles": {
     "title": "Siapa yang menggunakan JimatKu?",
     "subtitle": "Pilih profil, cuba Demo, atau tambah yang baharu. Setiap profil menyimpan resit, polisi dan tuntutannya sendiri.",
@@ -85,7 +45,11 @@
     "dashboard": "Papan Pemuka",
     "receipts": "Resit",
     "account": "Akaun",
-    "journey": "Perjalanan"
+    "journey": "Perjalanan",
+    "home": "Utama",
+    "accounts": "Akaun",
+    "tax": "Cukai",
+    "settings": "Tetapan"
   },
   "journey": {
     "title": "Tahun cukai pertama anda",
@@ -384,7 +348,14 @@
     "travel": "Percutian",
     "savings": "Simpanan",
     "other": "Lain-lain",
-    "uncategorised": "Tanpa kategori"
+    "uncategorised": "Tanpa kategori",
+    "salary": "Gaji",
+    "bonus": "Bonus",
+    "freelance": "Kerja bebas",
+    "investment_income": "Pendapatan pelaburan",
+    "gift": "Hadiah",
+    "refund": "Bayaran balik",
+    "other_income": "Pendapatan lain"
   },
   "statement": {
     "title": "Penyata bulanan",
@@ -424,14 +395,56 @@
     "duplicate": "Pendua",
     "skipped": "Dilangkau",
     "confirm": "Import {{count}} baris",
-    "done": "{{count}} entri diimport"
+    "done": "{{count}} entri diimport",
+    "account": "Akaun tempat baris dibayar",
+    "accountHint": "Baris menjadi perbelanjaan pada akaun ini.",
+    "file": "Pilih fail CSV",
+    "seeHome": "Lihat di Utama"
   },
   "budgets": {
-    "title": "Bajet bulanan"
+    "title": "Bajet bulanan",
+    "hint": "Tetapkan had bulanan bagi setiap kategori. Bar bertukar jingga pada 80% dan merah pada 100%.",
+    "emptyTitle": "Belum ada bajet",
+    "emptyBody": "Pilih kategori dan had bulanan untuk bermula.",
+    "add": "Tambah bajet",
+    "limit": "Had bulanan",
+    "needLimit": "Masukkan had melebihi sifar.",
+    "saved": "Bajet disimpan",
+    "deleted": "Bajet dibuang",
+    "over": "Lebih {{amount}}",
+    "left": "Baki {{amount}}"
   },
   "goals": {
     "title": "Matlamat simpanan",
-    "namePlaceholder": "Nama matlamat"
+    "namePlaceholder": "cth. Dana kecemasan",
+    "name": "Nama matlamat",
+    "target": "Jumlah sasaran",
+    "targetDate": "Tarikh sasaran (pilihan)",
+    "account": "Simpan di",
+    "accountHint": "Akaun tempat wang disimpan. Wang kekal di sana; matlamat hanya menandakannya.",
+    "noAccount": "Tiada akaun",
+    "inAccount": "Dalam {{account}}",
+    "by": "sebelum {{date}}",
+    "of": "daripada {{target}}",
+    "reached": "Tercapai",
+    "add": "Matlamat baharu",
+    "created": "Matlamat dicipta",
+    "deleted": "Matlamat dipadam",
+    "emptyTitle": "Belum ada matlamat",
+    "emptyBody": "Tetapkan matlamat dan asingkan wang untuknya dalam salah satu akaun anda.",
+    "putAway": "Asingkan",
+    "takeBack": "Ambil balik",
+    "putAwayTitle": "Asingkan wang untuk {{name}}",
+    "takeBackTitle": "Ambil balik wang daripada {{name}}",
+    "putAwayDone": "Wang diasingkan",
+    "tookBackDone": "Wang diambil balik",
+    "stays": "Wang kekal dalam {{account}}; ia hanya ditempah untuk matlamat ini.",
+    "notEnough": "Wang bebas dalam akaun itu tidak mencukupi.",
+    "belowZero": "Jumlah itu melebihi yang telah diasingkan.",
+    "needName": "Beri nama pada matlamat.",
+    "needTarget": "Masukkan sasaran melebihi sifar.",
+    "deleteTitle": "Padam matlamat ini?",
+    "deleteBody": "{{name}} akan dibuang. Wang kekal dalam akaun anda."
   },
   "dash": {
     "leftToClaim": "Belum dituntut",
@@ -446,7 +459,6 @@
     "missingLink": "{{count}} entri pelepasan mungkin perlukan resit",
     "missingLinkOne": "1 entri pelepasan mungkin perlukan resit",
     "needReview": "{{count}} perlu semakan",
-    "expensesLink": "Penjejak perbelanjaan →",
     "statementLink": "Penyata bulanan & bajet →",
     "companyBenefits": "Faedah syarikat",
     "insurance": "Insurans",
@@ -627,5 +639,438 @@
     "roomFilesPlural": "Hanya {{room}} fail lagi muat (maks {{count}}).",
     "fileTypes": "sehingga {{count}} fail",
     "dropToAdd": "Lepaskan untuk tambah {{count}} fail"
+  },
+  "tax": {
+    "journey": "Perjalanan",
+    "overall": "Keseluruhan",
+    "receipts": "Resit"
+  },
+  "theme": {
+    "title": "Tema",
+    "light": "Cerah",
+    "dark": "Gelap",
+    "switchToDark": "Tukar ke tema gelap",
+    "switchToLight": "Tukar ke tema cerah"
+  },
+  "settings": {
+    "tracking": "Penjejakan",
+    "trackingValue": "{{span}} · sejak {{since}}",
+    "duration": {
+      "days_one": "{{count}} hari",
+      "days_other": "{{count}} hari",
+      "months_one": "{{count}} bulan",
+      "months_other": "{{count}} bulan",
+      "years_one": "{{count}} tahun",
+      "years_other": "{{count}} tahun"
+    },
+    "groups": {
+      "manage": "Urus",
+      "data": "Data",
+      "help": "Bantuan & Tentang"
+    },
+    "comingSoon": "{{name}} akan tiba tidak lama lagi.",
+    "cards": {
+      "accounts": {
+        "title": "Akaun",
+        "hint": "Tunai, bank, kad, simpanan dan lain-lain"
+      },
+      "family": {
+        "title": "Keluarga",
+        "hint": "Siapa yang anda jejak dan tuntut untuknya"
+      },
+      "groups": {
+        "title": "Kumpulan",
+        "hint": "Percutian, acara dan projek"
+      },
+      "receipts": {
+        "title": "Resit",
+        "hint": "Resit untuk cukai dan tuntutan"
+      },
+      "budget": {
+        "title": "Belanjawan",
+        "hint": "Had bulanan mengikut kategori"
+      },
+      "currencies": {
+        "title": "Mata wang",
+        "hint": "Mata wang lain dan kadar"
+      },
+      "categories": {
+        "title": "Kategori",
+        "hint": "Label perbelanjaan dan pendapatan anda"
+      },
+      "recurring": {
+        "title": "Transaksi berulang",
+        "hint": "Sewa, gaji, langganan"
+      },
+      "instalments": {
+        "title": "Ansuran",
+        "hint": "Pembelian bayaran berperingkat"
+      },
+      "claim-back": {
+        "title": "Tuntut semula",
+        "hint": "Pek untuk dituntut daripada syarikat"
+      },
+      "statement-import": {
+        "title": "Import penyata",
+        "hint": "Bawa masuk CSV bank atau e-dompet"
+      },
+      "data": {
+        "title": "Pengurusan data",
+        "hint": "Eksport atau import data anda"
+      },
+      "tutorials": {
+        "title": "Tutorial",
+        "hint": "Cara menggunakan JimatKu sepenuhnya"
+      },
+      "whats-new": {
+        "title": "Apa yang baharu",
+        "hint": "Perubahan terkini"
+      }
+    }
+  },
+  "money": {
+    "type": {
+      "expense": "Perbelanjaan",
+      "income": "Pendapatan",
+      "transfer": "Pemindahan"
+    },
+    "accountType": {
+      "cash": "Tunai",
+      "bank": "Akaun bank",
+      "card": "Kad",
+      "savings": "Simpanan",
+      "outstanding": "Baki tertunggak",
+      "prepaid": "Tambah nilai / prabayar",
+      "investment": "Pelaburan"
+    },
+    "accountTypePlural": {
+      "cash": "Tunai",
+      "bank": "Akaun bank",
+      "card": "Kad",
+      "savings": "Simpanan",
+      "outstanding": "Baki tertunggak",
+      "prepaid": "Tambah nilai / prabayar",
+      "investment": "Pelaburan"
+    },
+    "cardKind": {
+      "credit": "Kad kredit",
+      "debit": "Kad debit"
+    },
+    "save": "Simpan",
+    "cancel": "Batal",
+    "delete": "Padam",
+    "account": {
+      "addTitle": "Tambah akaun",
+      "editTitle": "Edit akaun",
+      "name": "Nama",
+      "namePlaceholder": "cth. Maybank Simpanan",
+      "needName": "Beri nama pada akaun.",
+      "type": "Jenis",
+      "cardKind": "Jenis kad",
+      "currency": "Mata wang",
+      "opening": "Baki hari ini",
+      "openingHint": "Jumlah dalam akaun sekarang. Boleh diubah pada bila-bila masa.",
+      "owed": "Jumlah terhutang",
+      "owedHint": "Berapa yang anda hutang sekarang.",
+      "limit": "Had kredit",
+      "note": "Nota (pilihan)",
+      "added": "Akaun ditambah",
+      "saved": "Akaun dikemas kini",
+      "deleted": "Akaun dipadam",
+      "deleteTitle": "Padam akaun ini?",
+      "deleteBody": "{{name}} akan dibuang. Tindakan ini tidak boleh dibatalkan.",
+      "inUseTitle": "Akaun ini ada transaksi",
+      "inUseBody": "Ia tidak boleh dipadam tanpa menghilangkan sejarah. Arkibkan sebaliknya? Ia hilang daripada senarai tetapi entri lama kekal.",
+      "archive": "Arkib"
+    },
+    "tx": {
+      "type": "Jenis",
+      "addTitle": "Tambah transaksi",
+      "editTitle": "Edit transaksi",
+      "amount": "Jumlah",
+      "date": "Tarikh",
+      "paidFrom": "Dibayar daripada",
+      "intoAccount": "Diterima ke dalam",
+      "fromAccount": "Daripada akaun",
+      "toAccount": "Ke akaun",
+      "choose": "Pilih…",
+      "category": "Kategori",
+      "autoCategory": "Pilihkan untuk saya",
+      "note": "Nota",
+      "notePlaceholder": "cth. Makan tengah hari di mamak",
+      "group": "Kumpulan",
+      "noGroup": "Tiada kumpulan",
+      "arrives": "Jumlah diterima ({{currency}})",
+      "arrivesHint": "Kosongkan untuk tukar mengikut kadar tersimpan.",
+      "needAmount": "Masukkan jumlah lebih daripada sifar.",
+      "needAccount": "Pilih akaun.",
+      "needToAccount": "Pilih akaun destinasi.",
+      "added": "Ditambah",
+      "saved": "Dikemas kini",
+      "deleted": "Dipadam",
+      "deleteTitle": "Padam transaksi ini?",
+      "deleteBody": "Baki akaun akan dikemas kini serta-merta."
+    },
+    "pay": {
+      "title": "Bayar resit ini daripada akaun",
+      "body": "{{merchant}} · {{amount}}. Pilih akaun pembayaran supaya baki anda tepat.",
+      "thisReceipt": "Resit ini",
+      "confirm": "Tambah ke akaun",
+      "done": "Resit ditambah ke akaun"
+    }
+  },
+  "home": {
+    "today": "Hari ini",
+    "yesterday": "Semalam",
+    "thisMonth": "Bulan ini",
+    "spent": "Dibelanjakan",
+    "earned": "Diperoleh",
+    "net": "Bersih",
+    "search": "Cari transaksi",
+    "filter": "Tapis mengikut jenis",
+    "all": "Semua",
+    "noMatch": "Tiada yang sepadan.",
+    "emptyTitle": "Belum ada transaksi",
+    "emptyBody": "Tekan butang + untuk mengimbas resit atau tambah perbelanjaan pertama anda.",
+    "emptyNoAccount": "Tambah akaun di tab Akaun dahulu, kemudian tekan + untuk merekod perbelanjaan.",
+    "daySpent": "Belanja {{amount}}",
+    "showMore": "Tunjuk {{count}} lagi",
+    "from": "daripada {{account}}",
+    "into": "ke {{account}}",
+    "receipt": "Resit",
+    "assign": "Pilih akaun",
+    "menu": {
+      "open": "Tambah",
+      "close": "Tutup menu",
+      "scan": "Imbas resit",
+      "expense": "Tambah perbelanjaan",
+      "income": "Tambah pendapatan",
+      "transfer": "Tambah pemindahan"
+    }
+  },
+  "accountsPage": {
+    "netAssets": "Aset bersih",
+    "assets": "Aset",
+    "debts": "Hutang",
+    "tabs": "Akaun atau matlamat",
+    "accounts": "Akaun",
+    "goals": "Matlamat",
+    "available": "{{amount}} tersedia",
+    "emptyTitle": "Belum ada akaun",
+    "emptyBody": "Tambah dompet, akaun bank dan kad anda untuk melihat aset bersih.",
+    "archived": "Akaun diarkib ({{count}})",
+    "restore": "Pulihkan"
+  },
+  "review": {
+    "title": "Semakan perbelanjaan",
+    "subtitle": "Lihat ke mana wang anda pergi dalam tempoh pilihan anda.",
+    "period": "Tempoh",
+    "periods": {
+      "day": "Hari",
+      "week": "Minggu",
+      "month": "Bulan",
+      "3m": "3 bulan",
+      "6m": "6 bulan",
+      "year": "Tahun",
+      "custom": "Julat tarikh"
+    },
+    "from": "Dari",
+    "to": "Hingga",
+    "prev": "Tempoh sebelumnya",
+    "next": "Tempoh seterusnya",
+    "filters": "Tapisan",
+    "show": "Tunjuk",
+    "hide": "Sorok",
+    "categories": "Kategori",
+    "accounts": "Akaun",
+    "clear": "Kosongkan tapisan",
+    "badRange": "Tarikh mula tidak boleh selepas tarikh akhir.",
+    "emptyTitle": "Tiada apa-apa dalam tempoh ini",
+    "emptyBody": "Cuba tempoh lain atau kosongkan tapisan.",
+    "summary": "Ringkasan",
+    "spent": "Dibelanjakan",
+    "earned": "Diperoleh",
+    "net": "Bersih",
+    "avgDay": "Purata sehari",
+    "vsPrev": "{{percent}}% berbanding sebelumnya",
+    "overTime": "Mengikut masa",
+    "byCategory": "Ke mana perginya",
+    "noSpending": "Tiada perbelanjaan dalam tempoh ini.",
+    "byAccount": "Mengikut akaun",
+    "noAccount": "Tiada akaun (resit)",
+    "largest": "Perbelanjaan terbesar",
+    "statementLink": "Penyata bulanan"
+  },
+  "groups": {
+    "hint": "Kumpulkan transaksi sesuatu percutian, acara atau projek untuk melihat jumlah kosnya.",
+    "emptyTitle": "Belum ada kumpulan",
+    "emptyBody": "Cipta kumpulan, kemudian pilihnya semasa menambah transaksi.",
+    "add": "Kumpulan baharu",
+    "edit": "Edit kumpulan",
+    "name": "Nama kumpulan",
+    "namePlaceholder": "cth. Percutian Langkawi",
+    "needName": "Beri nama pada kumpulan.",
+    "archived": "Diarkib",
+    "archiveIt": "Arkibkan kumpulan ini (sorok daripada pilihan)",
+    "summary": "{{count}} transaksi · belanja {{amount}}",
+    "deleteTitle": "Padam kumpulan ini?",
+    "deleteBody": "{{name}} akan dibuang. Transaksinya kekal, cuma tanpa kumpulan.",
+    "deleted": "Kumpulan dipadam"
+  },
+  "currencies": {
+    "hint": "Tambah mata wang yang anda simpan wang di dalamnya, dan nilai satu unit dalam {{base}}. Akaun dalam mata wang itu ditukar pada kadar ini untuk aset bersih.",
+    "emptyTitle": "Hanya {{base}} setakat ini",
+    "emptyBody": "Tambah mata wang seperti USD atau SGD untuk mencipta akaun di dalamnya.",
+    "add": "Tambah mata wang",
+    "edit": "Edit kadar",
+    "code": "Kod mata wang",
+    "codeHint": "Tiga huruf, seperti USD atau SGD.",
+    "rate": "1 {{code}} = {{rate}} {{base}}",
+    "rateLabel": "1 {{code}} bernilai berapa {{base}}?",
+    "needCode": "Masukkan kod mata wang 3 huruf.",
+    "needRate": "Masukkan kadar melebihi sifar.",
+    "deleted": "Mata wang dibuang",
+    "inUse": "Ada akaun yang masih menggunakan mata wang ini."
+  },
+  "categoriesPage": {
+    "hint": "Kategori melabel setiap perbelanjaan dan pendapatan. Sorok yang tidak digunakan, atau tambah kategori anda sendiri.",
+    "expense": "Kategori perbelanjaan",
+    "income": "Kategori pendapatan",
+    "hidden": "Disorok",
+    "builtin": "Terbina dalam",
+    "custom": "Anda punya",
+    "used": "{{count}} digunakan",
+    "add_expense": "Tambah kategori perbelanjaan",
+    "add_income": "Tambah kategori pendapatan",
+    "needName": "Beri nama pada kategori.",
+    "namePlaceholder": "cth. Haiwan peliharaan",
+    "builtinNote": "Kategori terbina dalam tidak boleh dinamakan semula atau dipadam, tetapi boleh disorok.",
+    "inUse": "Kategori ini sedang digunakan. Sorokkannya sahaja.",
+    "show": "Tunjuk semula",
+    "hide": "Sorok"
+  },
+  "recurring": {
+    "hint": "Sewa, gaji, langganan: tetapkan sekali dan transaksi muncul pada tarikhnya.",
+    "emptyTitle": "Tiada transaksi berulang",
+    "emptyBody": "Tambah sewa, gaji atau langganan anda.",
+    "add": "Tambah transaksi berulang",
+    "added": "Transaksi berulang ditambah",
+    "paused": "Dijeda",
+    "pause": "Jeda",
+    "resume": "Sambung",
+    "next": "seterusnya {{date}}",
+    "freq": {
+      "weekly": "Setiap minggu",
+      "monthly": "Setiap bulan",
+      "yearly": "Setiap tahun"
+    },
+    "every": "Berulang",
+    "notePlaceholder": "cth. Sewa",
+    "starts": "Tarikh pertama",
+    "startsHint": "Tarikh lampau akan menambah yang terlepas juga.",
+    "ends": "Tarikh akhir (pilihan)",
+    "deleteTitle": "Padam peraturan ini?",
+    "deleteBody": "Tiada lagi transaksi akan ditambah. Yang sudah ditambah kekal."
+  },
+  "instalments": {
+    "hint": "Pembelian yang dibayar beberapa bulan. Satu perbelanjaan ditambah setiap bulan, dan yang terakhir menanggung pembundaran.",
+    "emptyTitle": "Tiada ansuran",
+    "emptyBody": "Tambah telefon, peralatan atau kursus yang sedang anda bayar.",
+    "add": "Tambah pelan ansuran",
+    "added": "Pelan ansuran ditambah",
+    "name": "Untuk apa?",
+    "namePlaceholder": "cth. Telefon baharu",
+    "total": "Jumlah harga",
+    "months": "Bilangan bulan",
+    "needName": "Nyatakan untuk apa.",
+    "needMonths": "Pilih antara 2 dan 120 bulan.",
+    "preview": "Kira-kira {{amount}} sebulan selama {{months}} bulan.",
+    "firstPayment": "Bayaran pertama",
+    "perMonth": "{{amount}} / bulan",
+    "progress": "{{paid}} daripada {{months}} dibayar",
+    "done": "Selesai dibayar",
+    "deleteTitle": "Padam pelan ini?",
+    "deleteBody": "{{name}} tidak akan menambah bayaran lagi. Yang sudah ditambah kekal."
+  },
+  "data": {
+    "exportTitle": "Eksport",
+    "exportHint": "Muat turun semua dalam lejar anda: akaun, kategori, kumpulan, transaksi, matlamat, bajet dan mata wang. Resit dan polisi tidak termasuk.",
+    "exportJson": "Eksport semua (JSON)",
+    "exportCsv": "Transaksi (CSV)",
+    "importTitle": "Import",
+    "importHint": "Tambah kandungan eksport JSON. Akaun dan kumpulan bernama sama digunakan semula, dan transaksi yang sudah ada dilangkau.",
+    "chooseFile": "Pilih fail JSON",
+    "imported": "Ditambah {{accounts}} akaun, {{groups}} kumpulan, {{categories}} kategori dan {{transactions}} transaksi. Dilangkau {{skipped}}.",
+    "importDone": "Import selesai",
+    "notJson": "Fail itu bukan eksport JSON.",
+    "note": "Data anda kekal pada pelayan yang anda gunakan. Eksport ialah teks biasa: simpan di tempat selamat."
+  },
+  "tutorials": {
+    "open": "Buka",
+    "scan": {
+      "title": "Imbas resit",
+      "body": "Tekan + di Utama, kemudian Imbas resit. JimatKu membacanya, lalu memberitahu apa yang ditanggung insurans, syarikat dan LHDN. Pilih akaun pembayaran supaya baki tepat."
+    },
+    "log": {
+      "title": "Tambah belanja dan pendapatan",
+      "body": "Tekan + di Utama, kemudian Tambah perbelanjaan, pendapatan atau pemindahan. Biarkan kategori pada Pilihkan untuk saya dan ia diteka daripada nota anda."
+    },
+    "accounts": {
+      "title": "Akaun dan aset bersih",
+      "body": "Tambah tunai, bank, kad, simpanan, tambah nilai, pelaburan dan pinjaman. Aset bersih ialah yang anda miliki tolak yang anda hutang."
+    },
+    "goals": {
+      "title": "Matlamat simpanan",
+      "body": "Cipta matlamat dan asingkan wang untuknya. Wang kekal dalam akaunnya; matlamat hanya menempahnya supaya tidak terbelanja."
+    },
+    "review": {
+      "title": "Semak perbelanjaan",
+      "body": "Papan pemuka menunjukkan ke mana wang pergi. Tukar antara hari, minggu, bulan, 3 bulan, 6 bulan dan tahun, atau pilih julat tarikh, dan tapis mengikut kategori atau akaun."
+    },
+    "recurring": {
+      "title": "Sediakan bayaran berulang",
+      "body": "Sewa, gaji dan langganan boleh berulang sendiri. Tambah di Tetapan, kemudian Transaksi berulang."
+    },
+    "tax": {
+      "title": "Tuntutan dan pelepasan cukai",
+      "body": "Tab Cukai mengandungi Perjalanan, ringkasan Keseluruhan dan Resit: apa yang insurans bayar, apa yang syarikat bayar balik, dan apa yang layak pelepasan LHDN."
+    },
+    "theme": {
+      "title": "Cerah dan gelap",
+      "body": "Tekan matahari atau bulan di pengepala, atau pilih tema di Tetapan."
+    }
+  },
+  "whatsNew": {
+    "latest": "Terkini",
+    "v2": {
+      "title": "JimatKu 2.0: jejak wang dan cukai, bersama",
+      "date": "Disember 2026",
+      "items": [
+        "Lima tab: Utama, Akaun, Papan pemuka, Cukai dan Tetapan",
+        "Utama menunjukkan setiap transaksi mengikut tarikh, dengan butang + bulat untuk mengimbas resit atau menambah perbelanjaan, pendapatan atau pemindahan",
+        "Akaun: tunai, bank, kad, simpanan, tambah nilai, pelaburan dan baki tertunggak, dengan aset bersih",
+        "Matlamat yang mengasingkan wang dalam akaun",
+        "Papan pemuka menyemak perbelanjaan mengikut hari, minggu, bulan, 3 bulan, 6 bulan atau tahun, dengan tapisan kategori dan akaun",
+        "Bajet, kumpulan, mata wang, kategori, transaksi berulang dan ansuran di Tetapan",
+        "Import penyata ke akaun, serta eksport dan import data",
+        "Tema cerah dan gelap"
+      ]
+    },
+    "v1_2": {
+      "title": "Profil",
+      "date": "November 2026",
+      "items": [
+        "Profil Demo dan profil anda sendiri, masing-masing dengan data sendiri",
+        "Tukar profil dari pengepala"
+      ]
+    },
+    "v1_1": {
+      "title": "Resit, tuntutan dan pelepasan cukai",
+      "date": "Sebelum ini",
+      "items": [
+        "Baca resit dan bahagikan antara insurans, syarikat dan pelepasan LHDN",
+        "Pek tuntutan, peringatan dan perjalanan pemfailan"
+      ]
+    }
   }
 }

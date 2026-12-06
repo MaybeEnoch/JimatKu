@@ -295,8 +295,6 @@ async function seedLedger() {
     const d = daysAgo(back);
     const dom = d.getDate();
     const dow = d.getDay();
-    if (dom === 1) add(back, "income", 7480, maybank.id, { categoryKey: "salary", note: "Salary, Acme Sdn Bhd" });
-    if (dom === 2) add(back, "expense", 1650, maybank.id, { categoryKey: "housing", note: "Rent" });
     if (dom === 3) add(back, "expense", 189, maybank.id, { categoryKey: "telco_internet", note: "Unifi + mobile" });
     if (dom === 5) add(back, "expense", 146 + rnd(40), maybank.id, { categoryKey: "utilities", note: "TNB and water" });
     if (dom === 12) add(back, "transfer", 1280, maybank.id, { toAccountId: loan.id, note: "Car loan instalment" });
@@ -322,12 +320,22 @@ async function seedLedger() {
   add(30, "transfer", 100, maybank.id, { toAccountId: wise.id, note: "To Wise", toAmountSen: 2250 });
   add(2, "expense", 75, tng.id, { categoryKey: "medical", note: "Pharmacy" });
 
+  // Salary, rent and a subscription repeat on their own; a phone is paid in instalments.
+  const monthStart = (back, day) => isoDay(new Date(today.getFullYear(), today.getMonth() - back, day));
+  await post("/api/recurring", { type: "income", amountSen: 748000, accountId: maybank.id, categoryKey: "salary", note: "Salary, Acme Sdn Bhd", frequency: "monthly", startDate: monthStart(4, 1) });
+  await post("/api/recurring", { type: "expense", amountSen: 165000, accountId: maybank.id, categoryKey: "housing", note: "Rent", frequency: "monthly", startDate: monthStart(4, 2) });
+  await post("/api/recurring", { type: "expense", amountSen: 5490, accountId: visa.id, categoryKey: "entertainment", note: "Netflix", frequency: "monthly", startDate: monthStart(4, 15) });
+  await post("/api/instalments", { name: "New phone", totalSen: 240000, months: 12, startDate: monthStart(3, 8), accountId: visa.id, categoryKey: "shopping" });
+  for (const [category, limit] of [["food", 60000], ["groceries", 80000], ["shopping", 30000], ["entertainment", 15000]]) {
+    await post("/api/budgets", { category, limitSen: limit });
+  }
+
   let made = 0;
   for (const body of tx) {
     await post("/api/transactions", body);
     made++;
   }
-  console.log(`ledger: 9 accounts, ${made} transactions, 1 group.`);
+  console.log(`ledger: 9 accounts, ${made} transactions, 1 group, 3 recurring rules, 1 instalment plan, 4 budgets.`);
 
   const goal = async (name, targetRM, savedRM, account, months) => {
     const { goal } = await post("/api/goals", { name, targetSen: targetRM * 100, accountId: account.id, targetDate: isoDay(new Date(today.getFullYear(), today.getMonth() + months, 1)) });

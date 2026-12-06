@@ -12,7 +12,8 @@ Malaysian employees leave money on the table because the rules are spread across
 - **Batch receipts.** Drop, paste or photograph many receipts at once and watch each one being read. A gallery of 12 example receipts makes the demo work without your own receipts. Low-confidence fields are highlighted for a quick review before checking.
 - **Insurance → company → tax engine.** Each receipt is split line by line: insurance first (limits, co-payment, co-insurance, exclusions), then the company covers what is left under its own rules, then LHDN relief applies to what you paid yourself. The three never pay the same ringgit twice.
 - **Real YA2026 relief table** with shared pools (for example medical expenses and their sub-limits), relationships (self, spouse, child, parent) and the marginal-rate estimate of tax saved.
-- **Dashboard and reminders.** Money still to claim, received, and estimated tax saved; balances per benefit, insured person and relief pool; claim deadlines and "spend by 31 Dec" reminders; claims move from pending to submitted to paid.
+- **Five tabs.** **Home** lists every transaction by date, with a round + button to scan a receipt or add an expense, income or transfer. **Accounts** holds cash, bank, card, savings, top-up, investment and outstanding-balance accounts with your net assets (what you own minus what you owe), plus savings Goals that put money away in an account. **Dashboard** reviews your spending by day, week, month (default), 3 months, 6 months or year, or a date range, filtered by category and account. **Tax** has Journey, Overall and Receipts. **Settings** shows your profile and manages accounts, family, groups, receipts, budgets, currencies, categories, recurring transactions, instalments, claim-back packs, statement import and data export/import. Light and dark themes (sun and moon icon in the header).
+- **Tax dashboard and reminders.** Money still to claim, received, and estimated tax saved; balances per benefit, insured person and relief pool; claim deadlines and "spend by 31 Dec" reminders; claims move from pending to submitted to paid.
 
 ## Run it
 
@@ -39,7 +40,7 @@ Open http://localhost:5173. The first screen asks **who's using JimatKu**:
 
 Each profile keeps its own receipts, policies, claims and files. Real profiles live only in `server/data/` (gitignored), never in Git. There is no login: anyone who can open the app can open any profile, so keep a real-profile server to yourself.
 
-For a fully loaded demo (about 45 receipts, claims in every state), run `npm run seed:demo` in `server/` with the API running. It resets and fills the Demo profile only.
+For a fully loaded demo (about 45 receipts, claims in every state, nine accounts, months of transactions, goals, budgets and a recurring salary), run `npm run seed:demo` in `server/` with the API running. It resets and fills the Demo profile only.
 
 **Works offline.** Without an API key (or with ILMU AI unreachable) the header shows "Offline demo mode" and every example receipt and demo policy file still works: their saved readings are matched by the file's SHA-256, so even a renamed example works. Other files then fail with a clear message and can be entered manually.
 
@@ -66,7 +67,7 @@ Database migrations run at startup, after the volume is mounted.
 If the link does not open, check the service's deploy logs for the line
 `JimatKu server listening on ...`, make sure a public domain is generated, and
 remove any custom `PORT` variable so Railway's own value is used. The web app uses
-hash routes (`/#/account`), so the server needs no extra page fallback.
+hash routes (`/#/home`), so the server needs no extra page fallback.
 
 The public site is one shared Demo profile: do not upload personal documents there.
 
@@ -84,13 +85,13 @@ The public site is one shared Demo profile: do not upload personal documents the
 
 ## The 90-second demo
 
-1. **Account → Company handbook.** Click "Use demo handbook (3 files)", then "Read with ILMU AI". Point at the conflict card: the HR memo raised optical to RM400 and wins over the handbook. Activate.
-2. **Account → Insurance policy.** "Use demo policy (2 files)" → read → activate. Routine dental is excluded; the outpatient rider pays up to RM100 per GP visit with a 20% co-payment at non-panel clinics.
-3. **Snap.** "Try example receipts" → pick the **Headline demo** (dental RM480) and three more (GP visit, laptop, kindergarten) → watch the cards fly in and get read.
+1. **Settings → Company handbook.** Click "Use demo handbook (3 files)", then "Read with ILMU AI". Point at the conflict card: the HR memo raised optical to RM400 and wins over the handbook. Activate.
+2. **Settings → Insurance policy.** "Use demo policy (2 files)" → read → activate. Routine dental is excluded; the outpatient rider pays up to RM100 per GP visit with a 20% co-payment at non-panel clinics.
+3. **Home → + → Scan a receipt.** "Try example receipts" → pick the **Headline demo** (dental RM480) and three more (GP visit, laptop, kindergarten) → watch the cards fly in and get read.
 4. Open the dental receipt ("Who was this for? Aina, matched") → **Looks right, check my benefits**.
 5. Show the result: Insurance RM0 (excluded) → Company RM300.00 → You pay RM180.00; tax relief RM180.00, est. saved RM34.20. The citation chips open the exact handbook and policy page.
 6. Show the laptop: Flexi pays RM800, lifestyle relief is capped at RM2,500, and the sleeve and warranty are excluded.
-7. **Dashboard:** reminders (claim deadlines, spend by 31 Dec), balances (the family dental pool is used up), claims → Mark submitted.
+7. **Tax → Overall:** reminders (claim deadlines, spend by 31 Dec), balances (the family dental pool is used up), claims → Mark submitted.
 
 The "Reset demo" button in the header (development builds, Demo profile only) restores the Demo's starting state without touching other profiles.
 

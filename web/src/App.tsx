@@ -2,50 +2,73 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "./api/client";
-import { CameraIcon, ChartIcon, ListIcon, MapIcon, RefreshIcon, UserIcon } from "./components/Icons";
+import { BankIcon, ChartIcon, HomeIcon, MoonIcon, PercentIcon, RefreshIcon, SettingsIcon, SunIcon } from "./components/Icons";
+import ProfilePicker from "./components/ProfilePicker";
 import { Button, ErrorBanner, ToastProvider, useConfirm, useToast } from "./components/ui";
 import { AppStateProvider, useAppState } from "./lib/appState";
 import { navigate, useRoute, type Route } from "./lib/router";
+import { useTheme } from "./lib/theme";
+import HomePage from "./pages/HomePage";
+import AccountsPage from "./pages/AccountsPage";
 import DashboardPage from "./pages/DashboardPage";
+import SettingsPage from "./pages/SettingsPage";
 import SnapPage from "./pages/SnapPage";
 import ReceiptsPage from "./pages/ReceiptsPage";
 import ReceiptPage from "./pages/ReceiptPage";
-import ProfilePicker from "./components/ProfilePicker";
 import PolicyPage from "./pages/PolicyPage";
 import ProfilePage from "./pages/ProfilePage";
-import AccountPage from "./pages/AccountPage";
+import TaxOverallPage from "./pages/TaxOverallPage";
 import JourneyPage from "./pages/JourneyPage";
 import StatementPage from "./pages/StatementPage";
-import ExpensesPage from "./pages/ExpensesPage";
 import { LANGUAGES, storeLanguage, type Language } from "./i18n";
 import "./i18n";
 
-/** The team's bottom-pill navigation: Snap first, then the journey, dashboard, receipts and account. */
-const NAV: { route: "snap" | "journey" | "dashboard" | "receipts" | "account"; href: string; labelKey: string; Icon: ComponentType<{ className?: string }> }[] = [
-  { route: "snap", href: "/snap", labelKey: "nav.snap", Icon: CameraIcon },
-  { route: "journey", href: "/journey", labelKey: "nav.journey", Icon: MapIcon },
-  { route: "dashboard", href: "/dashboard", labelKey: "nav.dashboard", Icon: ChartIcon },
-  { route: "receipts", href: "/receipts", labelKey: "nav.receipts", Icon: ListIcon },
-  { route: "account", href: "/account", labelKey: "nav.account", Icon: UserIcon },
+type Tab = "home" | "accounts" | "dashboard" | "tax" | "settings";
+
+/** The five bottom tabs. */
+const NAV: { tab: Tab; href: string; labelKey: string; Icon: ComponentType<{ className?: string }> }[] = [
+  { tab: "home", href: "/home", labelKey: "nav.home", Icon: HomeIcon },
+  { tab: "accounts", href: "/accounts", labelKey: "nav.accounts", Icon: BankIcon },
+  { tab: "dashboard", href: "/dashboard", labelKey: "nav.dashboard", Icon: ChartIcon },
+  { tab: "tax", href: "/journey", labelKey: "nav.tax", Icon: PercentIcon },
+  { tab: "settings", href: "/settings", labelKey: "nav.settings", Icon: SettingsIcon },
 ];
 
 /** Which bottom tab a page belongs to. */
-function tabOf(route: Route): string {
+function tabOf(route: Route): Tab {
   switch (route.name) {
+    case "accounts":
+    case "dashboard":
+    case "home":
+    case "settings":
+      return route.name;
     case "journey":
     case "journeyStep":
-      return "journey";
-    case "statement":
-    case "expenses":
+    case "taxOverall":
+    case "receipts":
     case "receipt":
-      return "receipts";
+      return "tax";
     case "handbook":
     case "insurance":
     case "profile":
-      return "account";
+    case "statement":
+      return "settings";
     default:
-      return route.name;
+      return "home"; // snap and unknown pages hang off Home
   }
+}
+
+/** Journey / Overall / Receipts: the three sub-tabs at the top of the Tax tab. */
+const TAX_TABS: { id: "journey" | "overall" | "receipts"; href: string; labelKey: string }[] = [
+  { id: "journey", href: "#/journey", labelKey: "tax.journey" },
+  { id: "overall", href: "#/tax", labelKey: "tax.overall" },
+  { id: "receipts", href: "#/receipts", labelKey: "tax.receipts" },
+];
+
+function taxTabOf(route: Route): "journey" | "overall" | "receipts" {
+  if (route.name === "taxOverall") return "overall";
+  if (route.name === "receipts" || route.name === "receipt") return "receipts";
+  return "journey";
 }
 
 export default function App() {
@@ -84,12 +107,14 @@ function Shell() {
         ) : gate === "loading" ? null : gate === "pick" ? (
           <ProfilePicker />
         ) : (
-          <AnimatePresence mode="wait">
-            <motion.div key={route.name === "receipt" ? `receipt-${route.id}` : route.name === "journeyStep" ? `journey-${route.step}` : route.name} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
-              {route.name === "snap" && profile && <Greeting name={profile.user.name} />}
-              <Page route={route} />
-            </motion.div>
-          </AnimatePresence>
+          <>
+            {active === "tax" && <TaxTabs current={taxTabOf(route)} />}
+            <AnimatePresence mode="wait">
+              <motion.div key={routeKey(route)} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
+                <Page route={route} />
+              </motion.div>
+            </AnimatePresence>
+          </>
         )}
       </main>
       {gate === "ready" && <BottomNav active={active} />}
@@ -97,50 +122,72 @@ function Shell() {
   );
 }
 
-function Greeting({ name }: { name: string }) {
+function routeKey(route: Route): string {
+  if (route.name === "receipt") return `receipt-${route.id}`;
+  if (route.name === "journeyStep") return `journey-${route.step}`;
+  if (route.name === "settings") return `settings-${route.section ?? "main"}`;
+  if (route.name === "accounts") return `accounts-${route.tab}`;
+  return route.name;
+}
+
+function TaxTabs({ current }: { current: "journey" | "overall" | "receipts" }) {
   const { t } = useTranslation();
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? t("greeting.morning") : hour < 18 ? t("greeting.afternoon") : t("greeting.evening");
   return (
-    <div className="mb-5">
-      <p className="text-sm font-medium text-ink-soft">{greeting},</p>
-      <p className="text-2xl font-extrabold tracking-tight text-ink">{name.split(" ")[0]}</p>
+    <div role="tablist" aria-label={t("nav.tax")} className="mb-5 flex gap-1 rounded-2xl border border-stone-200 bg-surface p-1 shadow-card">
+      {TAX_TABS.map((tab) => {
+        const on = tab.id === current;
+        return (
+          <a
+            key={tab.id}
+            role="tab"
+            aria-selected={on}
+            href={tab.href}
+            className={`flex-1 rounded-xl px-3 py-2 text-center text-sm font-semibold transition-colors ${on ? "bg-brand-600 text-white shadow-pop" : "text-ink-soft hover:bg-brand-50 hover:text-brand-700"}`}
+          >
+            {t(tab.labelKey)}
+          </a>
+        );
+      })}
     </div>
   );
 }
 
 function Page({ route }: { route: Route }) {
   switch (route.name) {
-    case "dashboard":
-      return <DashboardPage />;
+    case "home":
+      return <HomePage />;
     case "snap":
       return <SnapPage />;
+    case "accounts":
+      return <AccountsPage tab={route.tab} />;
+    case "dashboard":
+      return <DashboardPage />;
+    case "taxOverall":
+      return <TaxOverallPage />;
     case "journey":
       return <JourneyPage />;
     case "journeyStep":
       return <JourneyPage step={route.step} />;
-    case "statement":
-      return <StatementPage />;
-    case "expenses":
-      return <ExpensesPage />;
     case "receipts":
       return <ReceiptsPage />;
     case "receipt":
       return <ReceiptPage id={route.id} />;
+    case "statement":
+      return <StatementPage />;
+    case "settings":
+      return <SettingsPage section={route.section} />;
     case "handbook":
       return <PolicyPage kind="company" />;
     case "insurance":
       return <PolicyPage kind="insurance" />;
     case "profile":
       return <ProfilePage />;
-    case "account":
-      return <AccountPage />;
     default:
       return (
         <div className="card p-8 text-center">
           <p className="font-bold">Page not found</p>
           <Button className="mt-3" onClick={() => navigate("/")}>
-            Go to Snap
+            Go home
           </Button>
         </div>
       );
@@ -160,6 +207,7 @@ function Header() {
   const toast = useToast();
   const { confirm, dialog } = useConfirm();
   const { t, i18n } = useTranslation();
+  const { theme, toggle } = useTheme();
   const pill = !ai
     ? null
     : ai.configured && ai.reachable
@@ -228,7 +276,6 @@ function Header() {
             <span className="chip border border-stone-200 bg-white py-1 text-ink-soft" title={pill.tip}>
               <span className={`h-2 w-2 rounded-full ${pill.dot}`} />
               <span className="hidden sm:inline">{pill.text}</span>
-              <span className="sm:hidden">{pill.text === t("header.aiConnected") ? "AI" : t("header.offline")}</span>
             </span>
           )}
           {import.meta.env.DEV && gate === "ready" && activeProfile?.isDemo && (
@@ -237,6 +284,15 @@ function Header() {
               <span className="sm:hidden">{t("header.resetDemo")}</span>
             </Button>
           )}
+          <button
+            type="button"
+            onClick={toggle}
+            title={theme === "dark" ? t("theme.switchToLight") : t("theme.switchToDark")}
+            aria-label={theme === "dark" ? t("theme.switchToLight") : t("theme.switchToDark")}
+            className="rounded-xl p-2 text-ink-faint transition-colors hover:bg-brand-50 hover:text-brand-700"
+          >
+            {theme === "dark" ? <MoonIcon className="h-5 w-5" /> : <SunIcon className="h-5 w-5" />}
+          </button>
           <button
             onClick={reload}
             title={t("header.refresh")}
@@ -300,18 +356,18 @@ function LanguageSwitcher({ current, onChange }: { current: Language; onChange: 
   );
 }
 
-function BottomNav({ active }: { active: string }) {
+function BottomNav({ active }: { active: Tab }) {
   const { t } = useTranslation();
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 pb-[env(safe-area-inset-bottom)]">
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-full bg-gradient-to-t from-mist via-mist/70 to-transparent" />
       <div className="relative mx-auto w-full max-w-3xl px-4 pb-3 sm:px-6 sm:pb-4 lg:max-w-[60vw]">
         <div className="flex justify-around gap-1 rounded-2xl border border-stone-200 bg-white/95 p-1.5 shadow-card backdrop-blur sm:p-2">
-          {NAV.map(({ route, href, labelKey, Icon }) => {
-            const on = active === route;
+          {NAV.map(({ tab, href, labelKey, Icon }) => {
+            const on = active === tab;
             return (
               <a
-                key={route}
+                key={tab}
                 href={`#${href}`}
                 aria-current={on ? "page" : undefined}
                 className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-xl px-1 py-2 transition-colors sm:flex-row sm:justify-center sm:gap-1 sm:px-2 sm:py-2.5 ${

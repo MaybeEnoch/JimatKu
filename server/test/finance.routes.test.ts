@@ -136,6 +136,12 @@ describe("categories and groups", () => {
     expect(created.body.key).toBe("custom_pet_care");
     expect((await a.post("/api/budgets", { category: "custom_pet_care", limitSen: 10000 })).status).toBe(201);
     expect((await a.post("/api/budgets", { category: "nonsense", limitSen: 10000 })).status).toBe(400);
+    // budgets count ledger spending too
+    const cash = (await a.get("/api/accounts")).body.accounts[0];
+    const month = new Date().toISOString().slice(0, 7);
+    await a.post("/api/transactions", { type: "expense", date: `${month}-01`, amountSen: 9000, accountId: cash.id, categoryKey: "custom_pet_care" });
+    const budgets = (await a.get("/api/budgets")).body.budgets;
+    expect(budgets[0]).toMatchObject({ category: "custom_pet_care", usedSen: 9000, level: "amber" });
     expect((await a.del("/api/categories/food")).status).toBeGreaterThanOrEqual(400);
   });
 

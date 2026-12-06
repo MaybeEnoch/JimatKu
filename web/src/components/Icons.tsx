@@ -307,3 +307,159 @@ export function FamilyIcon({ className = "h-5 w-5" }: IconProps) {
     </svg>
   );
 }
+
+const svgProps = {
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.8,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  "aria-hidden": true,
+};
+
+export function SunIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...svgProps} className={`${base} ${className}`}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </svg>
+  );
+}
+
+export function MoonIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...svgProps} className={`${base} ${className}`}>
+      <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+    </svg>
+  );
+}
+
+export function SettingsIcon({ className = "h-6 w-6" }: IconProps) {
+  return (
+    <svg {...svgProps} className={`${base} ${className}`}>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+    </svg>
+  );
+}
+
+export function BankIcon({ className = "h-6 w-6" }: IconProps) {
+  return (
+    <svg {...svgProps} className={`${base} ${className}`}>
+      <path d="M3 10 12 4l9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" />
+    </svg>
+  );
+}
+
+export function PercentIcon({ className = "h-6 w-6" }: IconProps) {
+  return (
+    <svg {...svgProps} className={`${base} ${className}`}>
+      <path d="M19 5 5 19" />
+      <circle cx="7" cy="7" r="2.5" />
+      <circle cx="17" cy="17" r="2.5" />
+    </svg>
+  );
+}
+
+export function TransferIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...svgProps} className={`${base} ${className}`}>
+      <path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4" />
+    </svg>
+  );
+}
+
+export function ArrowDownIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...svgProps} className={`${base} ${className}`}>
+      <path d="M12 5v14M6 13l6 6 6-6" />
+    </svg>
+  );
+}
+
+export function ArrowUpIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...svgProps} className={`${base} ${className}`}>
+      <path d="M12 19V5M6 11l6-6 6 6" />
+    </svg>
+  );
+}
+
+export function TargetIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...svgProps} className={`${base} ${className}`}>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="12" cy="12" r="1" />
+    </svg>
+  );
+}
+
+export function TagIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...svgProps} className={`${base} ${className}`}>
+      <path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z" />
+      <circle cx="7.5" cy="7.5" r="1.2" />
+    </svg>
+  );
+}
+
+export function FolderIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...svgProps} className={`${base} ${className}`}>
+      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+    </svg>
+  );
+}
+
+export function CoinsIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...svgProps} className={`${base} ${className}`}>
+      <circle cx="9" cy="9" r="6" />
+      <path d="M15 10a6 6 0 1 1-5 9.7M7 9h4M9 7v4" />
+    </svg>
+  );
+}
+
+export function RepeatIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...svgProps} className={`${base} ${className}`}>
+      <path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3" />
+    </svg>
+  );
+}
+
+export function CalendarIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...svgProps} className={`${base} ${className}`}>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M3 10h18M8 3v4M16 3v4" />
+    </svg>
+  );
+}
+
+export function DownloadIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...svgProps} className={`${base} ${className}`}>
+      <path d="M12 3v12M7 10l5 5 5-5M4 21h16" />
+    </svg>
+  );
+}
+
+export function HelpIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...svgProps} className={`${base} ${className}`}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01" />
+    </svg>
+  );
+}
+
+export function UndoIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg {...svgProps} className={`${base} ${className}`}>
+      <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
+    </svg>
+  );
+}

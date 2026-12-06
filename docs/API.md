@@ -103,14 +103,40 @@ Receipt `reliefStatus` (Smart Ledger): `confirmed` (has a receipt file and relie
 | GET | `/api/tax-relief` | query `ya` | `[{ id, ya, poolCode, itemCode, memberId, amountSen, status, merchantName, receiptId }]` |
 | PATCH | `/api/tax-relief/:id` | `{ status }` | the record. Allowed: planned → kept or cancelled; kept → filed or cancelled; filed → cancelled. |
 
-## Expenses (expense tracker)
+## Money ledger (Home, Accounts, Dashboard and the money cards in Settings)
 
-Everyday spending, stored as manual receipts with a spending category and no file, so it also feeds the monthly statement and budgets. Receipts with files appear in the list but are read-only here.
+Everything is per profile. Money is integer sen; an account's amounts are in its own currency, and `base*` / `*Sen` totals across accounts are in the profile's base currency (MYR). A debt (credit card, outstanding balance) is a negative balance, so net assets is simply the sum.
 
-- `GET /api/expenses?month=YYYY-MM&category=&q=` -> `{ month, totalSen, prevTotalSen, count, byCategory: [{ category, sen, sharePercent, budgetLimitSen, level }], days: [{ date, totalSen, items: [{ id, date, description, category, amountSen, hasFile, status, editable }] }] }`. Totals and categories cover the whole month; `category` and `q` filter only `days`. Entries without a category are `uncategorised`.
-- `GET /api/expenses/suggest?text=` -> `{ category }`, guessed from the text.
-- `POST /api/expenses` `{ date, description, amountSen, category? }` -> 201 with the item. The category is guessed from the description when left out.
-- `PATCH /api/expenses/:id` (any of the same fields) and `DELETE /api/expenses/:id`: only hand-added entries that were never checked; anything else is `409 not_editable`.
+**Accounts** (`type`: `cash`, `bank`, `card` with `cardKind` `credit`/`debit`, `savings`, `outstanding`, `prepaid`, `investment`)
+- `GET /api/accounts?archived=1` -> `{ accounts: [{ id, name, type, cardKind, currency, openingSen, creditLimitSen, availableCreditSen, balanceSen, baseBalanceSen, isLiability, archived, color, note }], summary: { baseCurrency, assetsSen, liabilitiesSen, netSen } }`. Balance = opening + income - expenses - transfers out + transfers in.
+- `POST /api/accounts` `{ name, type, cardKind?, currency?, openingSen?, creditLimitSen?, note? }`, `PATCH /api/accounts/:id` (same fields plus `archived`), `DELETE /api/accounts/:id` (409 `account_in_use` when it has transactions, recurring rules or instalments: archive it). A currency other than the base needs an entry under Currencies first (409 `unknown_currency`).
+
+**Transactions** (`type`: `expense`, `income`, `transfer`)
+- `GET /api/transactions?from=&to=&types=expense,income&categories=food,salary&accounts=1,2&groupId=&q=` -> `{ baseCurrency, items, totals: { incomeSen, expenseSen, netSen, count } }`, newest first. An item is `{ id: "t:12" | "r:5", kind: "transaction" | "receipt", type, date, amountSen, toAmountSen, category, note, accountId, accountName, accountCurrency, toAccountId, toAccountName, groupId, groupName, receiptId, recurringId, instalmentId }`. Receipts that have no transaction yet appear as `kind: "receipt"` expenses without an account.
+- `POST /api/transactions` `{ type, date, amountSen, accountId, toAccountId?, toAmountSen?, categoryKey?, note?, groupId?, memberId? }` -> 201. A transfer needs `toAccountId`; between currencies the amount that arrives is `toAmountSen` or converted at the saved rates. The category is guessed from the note when left out; a category of the wrong kind is `400 category_kind`.
+- `POST /api/transactions/from-receipt` `{ receiptId, accountId }` pays a receipt from an account (409 `already_linked`).
+- `PATCH /api/transactions/:id` (`t:12` or `12`) and `DELETE /api/transactions/:id`.
+
+**Categories, groups, currencies**
+- `GET/POST /api/categories`, `PATCH/DELETE /api/categories/:id`: built-in ones can only be archived; one that is in use is 409 `category_in_use` (archive it). Custom keys look like `custom_pet_care`.
+- `GET/POST /api/groups`, `PATCH/DELETE /api/groups/:id`: a group totals its transactions (`expenseSen`, `incomeSen`, `count`); deleting keeps the transactions.
+- `GET /api/currencies`, `PUT /api/currencies/:code` `{ rateToBase }`, `DELETE /api/currencies/:code` (409 while an account uses it).
+
+**Goals and budgets**
+- `GET/POST /api/goals`, `PATCH/DELETE /api/goals/:id`: a goal may have an `accountId` (an account that holds money, not a debt) and returns `accountName`.
+- `POST /api/goals/:id/contribute` `{ amountSen }` puts money away (negative takes it back). 409 `not_enough_in_account` when the account's free money (balance minus what its goals already hold) is not enough, 409 `below_zero` when taking back more than is saved.
+- `GET/POST /api/budgets`, `DELETE /api/budgets/:category`: any of the profile's expense categories. `usedSen` is this month's spending in the base currency (ledger expenses plus unlinked receipts).
+
+**Review** (Dashboard)
+- `GET /api/review?from=&to=&categories=&accounts=&bucket=day|week|month` -> `{ baseCurrency, from, to, days, bucket, incomeSen, expenseSen, netSen, count, avgPerDaySen, previous: { from, to, incomeSen, expenseSen }, expenseByCategory, incomeByCategory, byAccount, series: [{ start, expenseSen, incomeSen }], largest }`. Transfers are not counted. `bucket` defaults to day (up to 31 days), week (up to 124) or month. `previous` is the period of the same length just before.
+
+**Recurring transactions and instalments**
+- `GET/POST /api/recurring`, `PATCH/DELETE /api/recurring/:id` `{ type, amountSen, accountId, toAccountId?, categoryKey?, note?, frequency: weekly|monthly|yearly, startDate, endDate? }`. Nothing runs in the background: reading the ledger turns every occurrence up to today into a transaction once (a start date in the past adds the missed ones). A monthly rule on the 31st lands on the last day of shorter months. Deleting a rule keeps its transactions.
+- `GET/POST /api/instalments`, `DELETE /api/instalments/:id` `{ name, totalSen, months (2-120), startDate, accountId, categoryKey? }`: one expense per month, the last one takes the rounding.
+
+**Data and import**
+- `GET /api/data/export` (JSON download), `GET /api/data/transactions.csv`, `POST /api/data/import` with an export (accounts and groups with the same name are reused; a transaction with the same date, type, amount, account and note is skipped).
+- `POST /api/import/csv` (preview) and `POST /api/import/csv/confirm` `{ fileName, accountId?, rows }`: with an `accountId` the rows become expenses on that account.
 
 ## Dashboard
 

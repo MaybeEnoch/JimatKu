@@ -12,7 +12,7 @@ import type { TFunction } from "i18next";
 
 const YEAR = 2026;
 
-export default function DashboardPage() {
+export default function TaxOverallPage() {
   return (
     <div className="space-y-5">
       <SummaryCards />
@@ -88,12 +88,6 @@ function SummaryCards() {
               {t("dash.needReview", { count: data.needsReviewCount })}
             </a>
           )}
-          <a href="#/expenses" className="ml-2 font-semibold text-brand-700">
-            {t("dash.expensesLink")}
-          </a>
-          <a href="#/statement" className="ml-2 font-semibold text-brand-700">
-            {t("dash.statementLink")}
-          </a>
         </p>
       </div>
     </section>
