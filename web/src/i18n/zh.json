@@ -290,5 +290,69 @@
       "submitted": "已提交",
       "paid": "已支付"
     }
+  },
+  "categories": {
+    "food": "餐饮",
+    "groceries": "日用品",
+    "transport": "交通",
+    "medical": "医疗",
+    "housing": "住房",
+    "utilities": "水电",
+    "telco_internet": "电话与网络",
+    "shopping": "购物",
+    "entertainment": "娱乐",
+    "education": "教育",
+    "family": "家庭",
+    "travel": "旅行",
+    "savings": "储蓄",
+    "other": "其他",
+    "uncategorised": "未分类"
+  },
+  "statement": {
+    "title": "月结单",
+    "income": "收入",
+    "spent": "支出",
+    "net": "结余",
+    "setAside": "每月留出 {{amount}} 作为税款",
+    "refundNote": "你的估算是退税——无需另外存钱。",
+    "findings": "本月检查",
+    "byCategory": "按类别的支出",
+    "noSpending": "本月没有记录支出。",
+    "lastMonth": "上月",
+    "claimed": "向公司申报",
+    "reimbursed": "已报销",
+    "insurance": "保险赔付",
+    "reliefUsed": "已用税务减免（本年）",
+    "missingReceipts": "仍缺收据",
+    "insights": "洞察",
+    "insightsNote": "由代码生成；AI 只改写文字，从不计算。",
+    "R7": "{{category}} 激增：{{thisMonth}}，而你的平均是 {{average}}",
+    "R8": "{{merchant}} 本月以相同金额扣款 {{count}} 次"
+  },
+  "insight": {
+    "topCategory": "{{category}} 占你支出的 {{share}}%。",
+    "monthOnChange": "支出较上月变化 {{change}}%。",
+    "firstMonth": "本月你记录了 {{total}} 的支出。",
+    "missingReceipts": "还有 {{count}} 条记录缺收据照片。",
+    "claimed": "本月你向公司申报了 {{amount}}。"
+  },
+  "import": {
+    "title": "银行 / 电子钱包导入",
+    "hint": "上传 CSV 导出文件，一次性映射列，确认行。无需登录银行。",
+    "date": "日期",
+    "description": "描述",
+    "amount": "金额",
+    "analyse": "分析",
+    "duplicate": "重复",
+    "skipped": "跳过",
+    "confirm": "导入 {{count}} 行",
+    "done": "已导入 {{count}} 条"
+  },
+  "budgets": {
+    "title": "每月预算"
+  },
+  "goals": {
+    "title": "储蓄目标",
+    "namePlaceholder": "目标名称"
   }
 }

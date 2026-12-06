@@ -207,6 +207,64 @@ export interface ClaimPack {
   receipts: ClaimPackReceipt[];
 }
 
+// ---------------------------------------------------------------------------
+// v3 money management
+// ---------------------------------------------------------------------------
+
+export interface ImportPreviewRow {
+  row: number;
+  date: string | null;
+  rawDate: string;
+  description: string;
+  amountSen: number | null;
+  category: string;
+  duplicate: boolean;
+  valid: boolean;
+}
+
+export interface ImportPreviewResponse {
+  fileName: string;
+  headers: string[];
+  totalRows: number;
+  preview: ImportPreviewRow[];
+}
+
+export interface MonthlyStatement {
+  month: string;
+  incomeSen: number;
+  totalSpentSen: number;
+  netSen: number;
+  spendingByCategory: { category: string; sen: number; prevSen: number; changePercent: number | null }[];
+  claimedSen: number;
+  reimbursedSen: number;
+  insuranceSen: number;
+  reliefUsedSen: number;
+  missingReceiptsCount: number;
+  receiptsCount: number;
+  auditFindings: { rule: "R7" | "R8"; severity: "medium" | "low"; category?: string; merchant?: string; values: Record<string, string | number> }[];
+  insights: { key: string; values: Record<string, string | number> }[];
+  setAsideSen: number | null;
+  estimateNote: "balance" | "refund" | null;
+  disclaimer: string;
+}
+
+export interface Budget {
+  category: string;
+  limitSen: number;
+  usedSen: number;
+  level: "ok" | "amber" | "red";
+}
+
+export interface Goal {
+  id: number;
+  name: string;
+  targetSen: number;
+  targetDate: string | null;
+  savedSen: number;
+  progressPercent: number;
+  createdAt: string;
+}
+
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
@@ -465,6 +523,21 @@ export const api = {
   createClaimPack: (body: { title: string; receiptIds: number[]; note?: string }) => post<{ pack: ClaimPack }>("/api/claim-packs", body),
   updateClaimPack: (id: number, status: "draft" | "submitted" | "paid") => patch<{ pack: ClaimPack }>(`/api/claim-packs/${id}`, { status }),
   deleteClaimPack: (id: number) => del<{ status: "ok" }>(`/api/claim-packs/${id}`),
+
+  // v3 money management
+  importCsvPreview: (body: { fileName: string; csv: string; map: { dateColumn: string; descriptionColumn: string; amountColumn: string } }) =>
+    post<ImportPreviewResponse>("/api/import/csv", body),
+  importCsvConfirm: (body: { fileName: string; rows: { date: string; description: string; amountSen: number; category: string }[] }) =>
+    post<{ batchId: number; imported: number }>("/api/import/csv/confirm", body),
+  monthlyStatement: (month: string) => get<MonthlyStatement>(`/api/statements/monthly?m=${month}`),
+  budgets: () => get<{ budgets: Budget[] }>("/api/budgets"),
+  setBudget: (body: { category: string; limitSen: number }) => post<Budget>("/api/budgets", body),
+  deleteBudget: (category: string) => del<{ status: "ok" }>(`/api/budgets/${category}`),
+  goals: () => get<{ goals: Goal[] }>("/api/goals"),
+  createGoal: (body: { name: string; targetSen: number; targetDate?: string }) => post<{ goal: Goal }>("/api/goals", body),
+  updateGoal: (id: number, body: Partial<{ name: string; targetSen: number; targetDate: string | null; savedSen: number }>) =>
+    patch<{ goal: Goal }>(`/api/goals/${id}`, body),
+  deleteGoal: (id: number) => del<{ status: "ok" }>(`/api/goals/${id}`),
 };
 
 export type { BatchUploadResponse };

@@ -290,5 +290,69 @@
       "submitted": "Dihantar",
       "paid": "Dibayar"
     }
+  },
+  "categories": {
+    "food": "Makanan",
+    "groceries": "Barang runcit",
+    "transport": "Pengangkutan",
+    "medical": "Perubatan",
+    "housing": "Perumahan",
+    "utilities": "Utiliti",
+    "telco_internet": "Telco & internet",
+    "shopping": "Membeli-belah",
+    "entertainment": "Hiburan",
+    "education": "Pendidikan",
+    "family": "Keluarga",
+    "travel": "Percutian",
+    "savings": "Simpanan",
+    "other": "Lain-lain",
+    "uncategorised": "Tanpa kategori"
+  },
+  "statement": {
+    "title": "Penyata bulanan",
+    "income": "Pendapatan",
+    "spent": "Perbelanjaan",
+    "net": "Bersih",
+    "setAside": "Simpan {{amount}} sebulan untuk cukai",
+    "refundNote": "Anggaran anda bayaran balik — tidak perlu simpan.",
+    "findings": "Semakan bulan ini",
+    "byCategory": "Perbelanjaan ikut kategori",
+    "noSpending": "Tiada perbelanjaan direkodkan bulan ini.",
+    "lastMonth": "Bulan lepas",
+    "claimed": "Dituntut daripada syarikat",
+    "reimbursed": "Dibayar balik",
+    "insurance": "Bayaran insurans",
+    "reliefUsed": "Pelepasan cukai digunakan (tahun ini)",
+    "missingReceipts": "Resit masih tiada",
+    "insights": "Wawasan",
+    "insightsNote": "Dijana oleh kod; AI hanya susun semula ayat, tidak mengira.",
+    "R7": "{{category}} meningkat: {{thisMonth}} berbanding purata {{average}} anda",
+    "R8": "{{merchant}} dikenakan {{count}} kali bulan ini dengan jumlah sama"
+  },
+  "insight": {
+    "topCategory": "{{category}} adalah {{share}}% daripada perbelanjaan anda.",
+    "monthOnChange": "Perbelanjaan berubah {{change}}% berbanding bulan lepas.",
+    "firstMonth": "Anda merekodkan {{total}} perbelanjaan bulan ini.",
+    "missingReceipts": "{{count}} entri masih perlukan foto resit.",
+    "claimed": "Anda menuntut {{amount}} daripada syarikat bulan ini."
+  },
+  "import": {
+    "title": "Import bank / e-dompet",
+    "hint": "Muat naik eksport CSV, susun lajur sekali, sahkan baris. Tiada log masuk bank.",
+    "date": "Tarikh",
+    "description": "Keterangan",
+    "amount": "Jumlah",
+    "analyse": "Analisis",
+    "duplicate": "Pendua",
+    "skipped": "Dilangkau",
+    "confirm": "Import {{count}} baris",
+    "done": "{{count}} entri diimport"
+  },
+  "budgets": {
+    "title": "Bajet bulanan"
+  },
+  "goals": {
+    "title": "Matlamat simpanan",
+    "namePlaceholder": "Nama matlamat"
   }
 }

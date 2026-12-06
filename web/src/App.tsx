@@ -14,6 +14,7 @@ import PolicyPage from "./pages/PolicyPage";
 import ProfilePage from "./pages/ProfilePage";
 import AccountPage from "./pages/AccountPage";
 import JourneyPage from "./pages/JourneyPage";
+import StatementPage from "./pages/StatementPage";
 import { LANGUAGES, storeLanguage, type Language } from "./i18n";
 import "./i18n";
 
@@ -32,6 +33,7 @@ function tabOf(route: Route): string {
     case "journey":
     case "journeyStep":
       return "journey";
+    case "statement":
     case "receipt":
       return "receipts";
     case "handbook":
@@ -111,6 +113,8 @@ function Page({ route }: { route: Route }) {
       return <JourneyPage />;
     case "journeyStep":
       return <JourneyPage step={route.step} />;
+    case "statement":
+      return <StatementPage />;
     case "receipts":
       return <ReceiptsPage />;
     case "receipt":

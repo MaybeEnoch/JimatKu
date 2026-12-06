@@ -311,6 +311,44 @@ const migration6 = (db: Database.Database): void => {
   `);
 };
 
+const migration7 = (db: Database.Database): void => {
+  // v3 Phase 4: money management — bank/e-wallet CSV import batches, category budgets,
+  // savings goals, and a spending category on receipts for statements and insights.
+  db.exec(`
+    CREATE TABLE import_batches (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      source_name TEXT NOT NULL,
+      rows_total INTEGER NOT NULL,
+      rows_imported INTEGER NOT NULL DEFAULT 0,
+      rows_skipped INTEGER NOT NULL DEFAULT 0,
+      column_map TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE budgets (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      category TEXT NOT NULL,
+      limit_sen INTEGER NOT NULL,
+      updated_at TEXT,
+      PRIMARY KEY (user_id, category)
+    );
+
+    CREATE TABLE goals (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      target_sen INTEGER NOT NULL,
+      target_date TEXT,
+      saved_sen INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    ALTER TABLE receipts ADD COLUMN spending_category TEXT;
+    CREATE INDEX receipts_user_category_date_idx ON receipts(user_id, spending_category, receipt_date);
+  `);
+};
+
 const migrations: Migration[] = [
   {
     version: 2,
@@ -336,6 +374,11 @@ const migrations: Migration[] = [
     version: 6,
     name: "v3 audit findings and claim packs",
     up: migration6,
+  },
+  {
+    version: 7,
+    name: "v3 money management: import batches, budgets, goals, spending category",
+    up: migration7,
   },
 ];
 

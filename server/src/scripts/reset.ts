@@ -5,6 +5,12 @@ import { openDatabase, closeDatabase, db } from "../db/index.js";
 import { seedIfEmptyDb } from "../db/seed.js";
 
 const TABLES = [
+  "goals",
+  "budgets",
+  "import_batches",
+  "claim_pack_items",
+  "claim_packs",
+  "audit_findings",
   "lesson_progress",
   "ea_records",
   "tax_relief_records",

@@ -85,6 +85,9 @@ function SummaryCards() {
               {data.needsReviewCount} need review
             </a>
           )}
+          <a href="#/statement" className="ml-2 font-semibold text-brand-700">
+            Monthly statement & budgets →
+          </a>
         </p>
       </div>
     </section>

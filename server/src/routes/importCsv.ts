@@ -1,0 +1,215 @@
+/**
+ * Bank / e-wallet CSV import (proposal 6.6): user uploads a file, maps columns
+ * once, confirms rows; duplicates are flagged. No bank login — the user brings
+ * the file. Imported rows become manual receipt entries with a spending category,
+ * so they flow into the existing statement/budget/insight machinery.
+ */
+import { Router } from "express";
+import { z } from "zod";
+import { db } from "../db/index.js";
+import { DEFAULT_USER_ID } from "../db/seed.js";
+import { isRealDate } from "../lib/dates.js";
+import { rmToSen } from "../lib/money.js";
+import { asyncHandler } from "../lib/asyncHandler.js";
+import { badRequest, unprocessable } from "../lib/errors.js";
+
+export const importRouter = Router();
+
+export const SPENDING_CATEGORIES = [
+  "food",
+  "groceries",
+  "transport",
+  "medical",
+  "housing",
+  "utilities",
+  "telco_internet",
+  "shopping",
+  "entertainment",
+  "education",
+  "family",
+  "travel",
+  "savings",
+  "other",
+] as const;
+export type SpendingCategory = (typeof SPENDING_CATEGORIES)[number];
+
+/** Suggest a category from the merchant/description text (code, not AI). */
+export function suggestCategory(text: string): SpendingCategory {
+  const t = text.toLowerCase();
+  const RULES: [RegExp, SpendingCategory][] = [
+    [/restaurant|kedai makan|mamak|cafe|coffee|starbucks|kfc|mcdonald|pizza|sushi|food/, "food"],
+    [/grocer|supermarket|giant|tesco|lotus|aeon|mydin|pasar|butcher|wet market/, "groceries"],
+    [/grab|taxi|petrol|shell|petronas|caltex|bhp|toll|lrt|mrt|kereta|fuel|parking/, "transport"],
+    [/clinic|hospital|pharmacy|farmasi|dental|pergigian|doktor|medical|panel|kesihatan/, "medical"],
+    [/sewa|rent|mortgage|rumah|housing|management fee/, "housing"],
+    [/tnb|eletrik|electric|water|air|utility|bill.?gas/, "utilities"],
+    [/maxis|celcom|digi|u mobile|unifi|time|internet|telco|mobile| broadband/, "telco_internet"],
+    [/shopee|lazada|zara|hnm|uniqlo|padini|boutique|shopping|mall|apple store|decolyn/, "shopping"],
+    [/cinema|netflix|spotify|spotify|game|steam|Disney|entertainment|gsc|tgv/, "entertainment"],
+    [/university|universiti|college|sekolah|school|tuisyen|tuition|course|ukm|um|utm|upm/, "education"],
+    [/tabungan|savings|asb|asn|epf|tabung haji|simpanan|sspn/, "savings"],
+    [/hotel|flight|airasia|malaysia airlines|airbnb|travel|cuti|trip|tour/, "travel"],
+  ];
+  for (const [re, cat] of RULES) {
+    if (re.test(t)) return cat;
+  }
+  return "other";
+}
+
+interface ParsedCsv {
+  headers: string[];
+  rows: string[][];
+}
+
+function parseCsv(text: string): ParsedCsv {
+  // Simple CSV parser handling quoted fields; enough for bank exports.
+  const lines: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else inQuotes = false;
+      } else field += ch;
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(field);
+      field = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      if (field !== "" || row.length > 0) {
+        row.push(field);
+        lines.push(row);
+        row = [];
+        field = "";
+      }
+    } else field += ch;
+  }
+  if (field !== "" || row.length > 0) {
+    row.push(field);
+    lines.push(row);
+  }
+  const headers = lines.shift() ?? [];
+  return { headers: headers.map((h) => h.trim()), rows: lines };
+}
+
+const mapSchema = z.object({
+  dateColumn: z.string().min(1),
+  descriptionColumn: z.string().min(1),
+  amountColumn: z.string().min(1),
+});
+
+// POST /api/import/csv — upload + column map → parsed preview rows (nothing stored yet).
+importRouter.post(
+  "/csv",
+  asyncHandler(async (req, res) => {
+    if (!req.body || typeof req.body.csv !== "string" || typeof req.body.fileName !== "string") {
+      throw badRequest("bad_request", "send { fileName, csv, map: { dateColumn, descriptionColumn, amountColumn } }");
+    }
+    const map = mapSchema.parse(req.body.map ?? {});
+    const { headers, rows } = parseCsv(req.body.csv);
+    for (const col of [map.dateColumn, map.descriptionColumn, map.amountColumn]) {
+      if (!headers.includes(col)) throw badRequest("column_not_found", `column '${col}' is not in the file (found: ${headers.join(", ")})`);
+    }
+    const idx = (name: string) => headers.indexOf(name);
+
+    // Existing manual entries, to flag duplicates (same date + amount + similar description).
+    const existing = db
+      .prepare(
+        `SELECT receipt_date, total_sen, merchant_name FROM receipts
+          WHERE user_id = ? AND extraction_source = 'manual' AND receipt_date IS NOT NULL`
+      )
+      .all(DEFAULT_USER_ID) as { receipt_date: string; total_sen: number; merchant_name: string | null }[];
+    const existingKeys = new Set(existing.map((e) => `${e.receipt_date}|${e.total_sen}|${(e.merchant_name ?? "").toLowerCase().trim()}`));
+
+    const preview = rows.slice(0, 500).map((cells, i) => {
+      const date = cells[idx(map.dateColumn)]?.trim() ?? "";
+      const desc = cells[idx(map.descriptionColumn)]?.trim() ?? "";
+      let amountSen: number | null = null;
+      const rawAmount = cells[idx(map.amountColumn)]?.trim() ?? "";
+      if (rawAmount) {
+        const negative = /^\(.*\)$/.test(rawAmount) || rawAmount.startsWith("-");
+        try {
+          amountSen = rmToSen(rawAmount.replace(/[()]/g, "").replace(/-/g, ""));
+          if (negative) amountSen = -amountSen;
+        } catch {
+          amountSen = null;
+        }
+      }
+      // Malaysian CSVs commonly use DD/MM/YYYY; normalise to YYYY-MM-DD.
+      let iso: string | null = null;
+      const dmy = date.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/);
+      const ymd = date.match(/^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})$/);
+      if (dmy) {
+        const d = dmy[1].padStart(2, "0");
+        const m = dmy[2].padStart(2, "0");
+        const y = dmy[3].length === 2 ? `20${dmy[3]}` : dmy[3];
+        iso = `${y}-${m}-${d}`;
+      } else if (ymd) {
+        iso = `${ymd[1]}-${ymd[2].padStart(2, "0")}-${ymd[3].padStart(2, "0")}`;
+      } else if (date) {
+        const parsed = new Date(date);
+        if (!Number.isNaN(parsed.getTime())) iso = parsed.toISOString().slice(0, 10);
+      }
+
+      const duplicate = iso != null && amountSen != null && existingKeys.has(`${iso}|${amountSen}|${desc.toLowerCase().trim()}`);
+      return {
+        row: i + 1,
+        date: iso && isRealDate(iso) ? iso : null,
+        rawDate: date,
+        description: desc,
+        amountSen,
+        category: suggestCategory(desc),
+        duplicate,
+        valid: iso != null && isRealDate(iso) && amountSen != null && amountSen > 0,
+      };
+    });
+
+    res.json({ fileName: req.body.fileName, headers, totalRows: rows.length, preview });
+  })
+);
+
+const confirmSchema = z.object({
+  fileName: z.string().min(1).max(200),
+  rows: z
+    .array(
+      z.object({
+        date: z.string().refine(isRealDate),
+        description: z.string().min(1).max(200),
+        amountSen: z.number().int().positive(),
+        category: z.enum(SPENDING_CATEGORIES),
+      })
+    )
+    .min(1)
+    .max(500),
+});
+
+// POST /api/import/csv/confirm — create manual receipts from the picked rows.
+importRouter.post(
+  "/csv/confirm",
+  asyncHandler(async (req, res) => {
+    const body = confirmSchema.parse(req.body ?? {});
+    const inserted = db.transaction(() => {
+      const batchInfo = db
+        .prepare("INSERT INTO import_batches (user_id, source_name, rows_total, rows_imported, column_map) VALUES (?, ?, ?, ?, '[]')")
+        .run(DEFAULT_USER_ID, body.fileName, body.rows.length, body.rows.length);
+      const insert = db.prepare(
+        `INSERT INTO receipts (user_id, status, extraction_source, merchant_name, receipt_date, total_sen, spending_category, stage, progress, overall_confidence)
+         VALUES (?, 'needs_review', 'manual', ?, ?, ?, ?, 'Ready for review', 100, 1)`
+      );
+      const ids: number[] = [];
+      for (const r of body.rows) {
+        const info = insert.run(DEFAULT_USER_ID, r.description, r.date, r.amountSen, r.category);
+        ids.push(Number(info.lastInsertRowid));
+      }
+      return { batchId: Number(batchInfo.lastInsertRowid), ids };
+    })();
+    res.status(201).json({ batchId: inserted.batchId, imported: body.rows.length });
+  })
+);
