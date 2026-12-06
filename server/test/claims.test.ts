@@ -89,8 +89,14 @@ describe("claim state machine", () => {
 describe("tax relief records", () => {
   it("planned -> kept -> filed, bad transitions 409", async () => {
     const user = db.prepare("SELECT id FROM users").get() as { id: number };
+    // A file-backed receipt: unsubstantiated relief can no longer be committed (see the
+    // next test), so this fixture needs a file to exercise the kept -> filed path.
+    db.prepare(
+      `INSERT OR IGNORE INTO files (id, user_id, original_name, mime, size_bytes, sha256, storage_name, purpose)
+       VALUES ('test-relief-file', ?, 'receipt.png', 'image/png', 1, 'test-relief', 'test-relief-file', 'receipt')`
+    ).run(user.id);
     const r = db
-      .prepare(`INSERT INTO receipts (user_id, status, total_sen) VALUES (?, 'checked', 10000)`)
+      .prepare(`INSERT INTO receipts (user_id, status, total_sen, file_id) VALUES (?, 'checked', 10000, 'test-relief-file')`)
       .run(user.id);
     const t = db
       .prepare(
@@ -111,5 +117,26 @@ describe("tax relief records", () => {
     expect(filed.status).toBe(200);
     const bad = await testRequest(app).patch(`/api/tax-relief/${id}`).send({ status: "planned" });
     expect(bad.status).toBe(409);
+  });
+
+  it("refuses to keep or file relief on an entry with no receipt file", async () => {
+    const user = db.prepare("SELECT id FROM users").get() as { id: number };
+    const r = db.prepare(`INSERT INTO receipts (user_id, status, total_sen) VALUES (?, 'checked', 10000)`).run(user.id);
+    const t = db
+      .prepare(
+        `INSERT INTO tax_relief_records (user_id, receipt_id, ya, pool_code, item_code, amount_sen, status)
+         VALUES (?, ?, 2026, 'MEDICAL', 'DENTAL', 10000, 'planned')`
+      )
+      .run(user.id, Number(r.lastInsertRowid));
+    const id = Number(t.lastInsertRowid);
+
+    // planned -> kept is a valid transition, but the missing receipt file blocks it.
+    const kept = await testRequest(app).patch(`/api/tax-relief/${id}`).send({ status: "kept" });
+    expect(kept.status).toBe(409);
+    expect(kept.body.error.code).toBe("receipt_required");
+    // The record itself is untouched and can still be cancelled.
+    expect((db.prepare("SELECT status FROM tax_relief_records WHERE id = ?").get(id) as { status: string }).status).toBe("planned");
+    const cancelled = await testRequest(app).patch(`/api/tax-relief/${id}`).send({ status: "cancelled" });
+    expect(cancelled.status).toBe(200);
   });
 });

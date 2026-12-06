@@ -190,6 +190,39 @@ describe("review finding 3: committed money is reserved", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Finding 4: unsubstantiated relief cannot be committed
+// ---------------------------------------------------------------------------
+
+describe("review finding 4: possible relief cannot be locked", () => {
+  it("kept possible relief cannot exceed the confirmed cap after attaching a file", async () => {
+    // 1. A book entry without a receipt for RM3,300: Flexi RM800, possible lifestyle relief RM2,500.
+    const bookId = await manualReceipt(app, { date: "2026-11-03", memberId: aid(), expenseType: "book", amountSen: 330000 });
+    const first = await confirm(app, bookId);
+    expect(first.companyPaysSen).toBe(80000); // Flexi lifestyle RM800
+    expect(first.reliefSen).toBe(250000); // possible lifestyle relief RM2,500
+
+    // 2. Marking that possible relief kept is refused: it has no receipt file.
+    const relief = (db.prepare("SELECT id FROM tax_relief_records WHERE receipt_id = ? AND status = 'planned'").all(bookId) as { id: number }[])[0];
+    const refused = await testRequest(app).patch(`/api/tax-relief/${relief.id}`).send({ status: "kept" });
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe("receipt_required");
+
+    // 3. Another file-backed book receipt for RM2,500 gets the full lifestyle relief.
+    const realId = await manualReceipt(app, { date: "2026-11-10", memberId: aid(), expenseType: "book", amountSen: 250000 });
+    const second = await confirm(app, realId);
+    expect(second.reliefSen).toBe(250000);
+
+    // 4. Attaching a file to the first entry: its relief is re-derived against the
+    //    confirmed usage, so the lifestyle cap (RM2,500) is respected.
+    const attached = await testRequest(app).post(`/api/receipts/${bookId}/attach`).attach("file", example("08-bookstore-family.png"));
+    expect(attached.status, JSON.stringify(attached.body)).toBe(200);
+    const balances = (await testRequest(app).get("/api/balances")).body.tax;
+    const lifestyle = balances.pools.find((p: { poolCode: string }) => p.poolCode === "LIFESTYLE");
+    expect(lifestyle.usedSen).toBeLessThanOrEqual(250000);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Finding 5: a reset invalidates in-flight extraction work
 // ---------------------------------------------------------------------------
 
