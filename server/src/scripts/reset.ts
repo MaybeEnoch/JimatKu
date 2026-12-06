@@ -6,6 +6,14 @@ import { seedIfEmptyDb } from "../db/seed.js";
 import { cancelQueuedExtractions } from "../ai/extractReceipt.js";
 
 const TABLES = [
+  "goals",
+  "budgets",
+  "import_batches",
+  "claim_pack_items",
+  "claim_packs",
+  "audit_findings",
+  "lesson_progress",
+  "ea_records",
   "tax_relief_records",
   "claims",
   "check_results",

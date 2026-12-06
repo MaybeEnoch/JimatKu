@@ -1,0 +1,67 @@
+/**
+ * Journey progress: which of the 8 steps (0-7) the user completed, plus the next
+ * uncompleted step so the shell can resume where they left off.
+ */
+import { Router } from "express";
+import { z } from "zod";
+import { db } from "../db/index.js";
+import { DEFAULT_USER_ID } from "../db/seed.js";
+import { today } from "../lib/dates.js";
+import { asyncHandler } from "../lib/asyncHandler.js";
+import { badRequest } from "../lib/errors.js";
+
+export const progressRouter = Router();
+
+export const JOURNEY_STEPS = 8;
+
+interface ProgressRow {
+  step: number;
+  completed_at: string;
+}
+
+export function listProgress(userId: number = DEFAULT_USER_ID): { steps: { step: number; completedAt: string }[]; nextStep: number } {
+  const rows = db
+    .prepare("SELECT step, completed_at FROM lesson_progress WHERE user_id = ? ORDER BY step")
+    .all(userId) as ProgressRow[];
+  const steps = rows.map((r) => ({ step: r.step, completedAt: r.completed_at }));
+  let nextStep = 0;
+  for (let s = 0; s < JOURNEY_STEPS; s++) {
+    if (!rows.some((r) => r.step === s)) {
+      nextStep = s;
+      break;
+    }
+    if (s === JOURNEY_STEPS - 1) nextStep = JOURNEY_STEPS; // all done
+  }
+  return { steps, nextStep };
+}
+
+const completeSchema = z.object({
+  step: z.number().int().min(0).max(JOURNEY_STEPS - 1),
+});
+
+progressRouter.get(
+  "/",
+  asyncHandler(async (_req, res) => {
+    res.json(listProgress());
+  })
+);
+
+// POST /api/progress — mark one step complete (idempotent).
+progressRouter.post(
+  "/",
+  asyncHandler(async (req, res) => {
+    const { step } = completeSchema.parse(req.body ?? {});
+    db.prepare(
+      "INSERT INTO lesson_progress (user_id, step, completed_at) VALUES (?, ?, ?) ON CONFLICT(user_id, step) DO NOTHING"
+    ).run(DEFAULT_USER_ID, step, today());
+    res.status(201).json(listProgress());
+  })
+);
+
+progressRouter.delete(
+  "/",
+  asyncHandler(async (_req, res) => {
+    db.prepare("DELETE FROM lesson_progress WHERE user_id = ?").run(DEFAULT_USER_ID);
+    res.json({ status: "ok" });
+  })
+);

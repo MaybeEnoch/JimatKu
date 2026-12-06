@@ -3,7 +3,10 @@ import { useEffect, useState } from "react";
 
 export type Route =
   | { name: "snap" }
+  | { name: "journey" }
+  | { name: "journeyStep"; step: number }
   | { name: "dashboard" }
+  | { name: "statement" }
   | { name: "account" }
   | { name: "receipts" }
   | { name: "receipt"; id: number }
@@ -18,7 +21,12 @@ export function parseRoute(hash: string): Route {
   if (path === "/" || path === "") return { name: "snap" };
   const parts = path.split("/").filter(Boolean);
   if (parts[0] === "snap" && parts.length === 1) return { name: "snap" };
+  if (parts[0] === "journey" && parts.length === 1) return { name: "journey" };
+  if (parts[0] === "journey" && parts.length === 2 && /^\d+$/.test(parts[1])) {
+    return { name: "journeyStep", step: Number(parts[1]) };
+  }
   if (parts[0] === "dashboard" && parts.length === 1) return { name: "dashboard" };
+  if (parts[0] === "statement" && parts.length === 1) return { name: "statement" };
   if (parts[0] === "account" && parts.length === 1) return { name: "account" };
   if (parts[0] === "receipts" && parts.length === 1) return { name: "receipts" };
   if (parts[0] === "receipts" && parts.length === 2 && /^\d+$/.test(parts[1])) return { name: "receipt", id: Number(parts[1]) };

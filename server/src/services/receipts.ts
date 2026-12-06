@@ -5,7 +5,7 @@ import { today } from "../lib/dates.js";
 import { formatRM } from "../lib/money.js";
 import { matchMember, normalizeName } from "../domain/matchMember.js";
 import { MEDICAL_EXPENSE_TYPES } from "../engine/types.js";
-import type { CompanyPolicy, ExpenseType, ExtractedReceipt, LineItemFlags, Relationship } from "../config/policyTypes.js";
+import type { CompanyPolicy, ExpenseType, ExtractedReceipt, InsurancePolicy, LineItemFlags, Relationship } from "../config/policyTypes.js";
 import { getActiveVersion } from "./policyStore.js";
 
 export const OFFLINE_DEMO_WARNING = "Offline demo result (ILMU AI not reachable)";
@@ -91,6 +91,12 @@ export function getMember(id: number | null): MemberRow | null {
   return (db.prepare("SELECT * FROM family_members WHERE id = ? AND user_id = ?").get(id, DEFAULT_USER_ID) as MemberRow | undefined) ?? null;
 }
 
+/** All family entries for one insured person, including archived entries with older claims. */
+export function insuranceMemberIds(policy: InsurancePolicy, insured: InsurancePolicy["insuredPersons"][number]): number[] {
+  const members = db.prepare("SELECT * FROM family_members WHERE user_id = ?").all(DEFAULT_USER_ID) as MemberRow[];
+  return members.filter((m) => policy.insuredPersons.find((p) => matchMember(p.name, [memberView(m)])) === insured).map((m) => m.id);
+}
+
 export function getReceiptRow(id: number): ReceiptRow | null {
   return (db.prepare("SELECT * FROM receipts WHERE id = ? AND user_id = ?").get(id, DEFAULT_USER_ID) as ReceiptRow | undefined) ?? null;
 }
@@ -117,11 +123,20 @@ export interface ReviewIssue {
   message: string;
 }
 
+export function receiptDateIssues(r: Pick<ReceiptRow, "receipt_date" | "discharge_date">): ReviewIssue[] {
+  const issues: ReviewIssue[] = [];
+  const now = today();
+  if (!r.receipt_date) issues.push({ path: "date", message: "The receipt date is missing." });
+  else if (r.receipt_date > now) issues.push({ path: "date", message: "The receipt date cannot be in the future." });
+  if (r.discharge_date && r.discharge_date > now) issues.push({ path: "dischargeDate", message: "The discharge date cannot be in the future." });
+  return issues;
+}
+
 export function reviewIssues(r: ReceiptRow, items: LineItemRow[], company: CompanyPolicy | null): ReviewIssue[] {
   const issues: ReviewIssue[] = [];
   const member = getMember(r.patient_member_id);
   if (!member || member.archived) issues.push({ path: "patientMemberId", message: "Who was this for?" });
-  if (!r.receipt_date) issues.push({ path: "date", message: "The receipt date is missing." });
+  issues.push(...receiptDateIssues(r));
   if (items.length === 0) issues.push({ path: "lineItems", message: "Add at least one item." });
   items.forEach((it, i) => {
     if ((it.confidence ?? 1) < 0.7) issues.push({ path: `lineItems.${i}`, message: `Please check "${it.description}".` });

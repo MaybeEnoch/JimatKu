@@ -356,6 +356,9 @@ export interface UserProfile {
   estAnnualChargeableIncomeSen: number;
   taxResident: boolean;
   marginalTaxRatePercent: number | null;
+  /** UI language, remembered per user (v3). */
+  language: "en" | "ms" | "zh";
+  taxYear: number;
 }
 
 export interface Member {

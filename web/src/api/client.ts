@@ -35,6 +35,236 @@ export class ApiError extends Error {
   }
 }
 
+// ---------------------------------------------------------------------------
+// v3 journey: progress, tax facts, estimate
+// ---------------------------------------------------------------------------
+
+export interface ProgressResponse {
+  steps: { step: number; completedAt: string }[];
+  nextStep: number;
+}
+
+export interface FactMeta {
+  label: string;
+  value: unknown;
+  source_url: string;
+  last_checked: string;
+  verified: boolean;
+  note?: string;
+  unit?: string;
+}
+
+export interface TaxFactsResponse {
+  facts: {
+    taxYear: number;
+    bands: { fromSen: number; toSen: number | null; ratePercent: number }[];
+    filingThresholdSen: number;
+    reliefSelfSen: number;
+    reliefEpfCapSen: number;
+    reliefLifeEpfCombinedCapSen: number;
+    reliefSocsoEisCapSen: number;
+    rebateSen: number;
+    rebateMaxChargeableSen: number;
+  };
+  file: { facts: Record<string, FactMeta> };
+}
+
+export interface TaxEstimateInput {
+  employmentIncomeSen: number;
+  epfSen?: number;
+  socsoEisSen?: number;
+  lifeInsuranceSen?: number;
+  receiptReliefSen?: number;
+  pcbPaidSen?: number;
+  zakatPaidSen?: number;
+}
+
+export interface TaxEstimateResponse {
+  result: {
+    reliefsSen: number;
+    chargeableIncomeSen: number;
+    bands: { fromSen: number; toSen: number | null; ratePercent: number; taxableSen: number; taxSen: number }[];
+    taxBeforeRebateSen: number;
+    rebateSen: number;
+    taxAfterRebateSen: number;
+    zakatCreditSen: number;
+    pcbPaidSen: number;
+    finalTaxSen: number;
+    outcome: "refund" | "balanced" | "pay";
+    amountSen: number;
+    marginalRatePercent: number;
+  };
+  disclaimer: string;
+}
+
+// ---------------------------------------------------------------------------
+// v3 EA decoder
+// ---------------------------------------------------------------------------
+
+export interface EaExtractionInput {
+  employerName: string;
+  grossSalarySen: number;
+  bonusSen?: number;
+  allowancesSen?: number;
+  otherIncomeSen?: number;
+  epfEmployeeSen?: number;
+  socsoSen?: number;
+  eisSen?: number;
+  pcbPaidSen?: number;
+  zakatPaidSen?: number;
+}
+
+export interface EaExtraction extends Required<EaExtractionInput> {
+  confidence: Record<string, number>;
+  warnings: string[];
+}
+
+export interface EaParseResponse {
+  extraction: EaExtraction;
+  source: "ai" | "sample";
+  model: string | null;
+  privacy: { imageStored: boolean; personalData: string };
+}
+
+export interface EaRecord {
+  id: number;
+  ya: number;
+  source: "sample" | "manual" | "ai";
+  employerName: string | null;
+  grossSalarySen: number;
+  bonusSen: number;
+  allowancesSen: number;
+  otherIncomeSen: number;
+  epfEmployeeSen: number;
+  socsoSen: number;
+  eisSen: number;
+  pcbPaidSen: number;
+  zakatPaidSen: number;
+  confirmedAt: string | null;
+  createdAt: string;
+}
+
+export interface EaResponse {
+  ea: EaRecord | null;
+}
+
+// ---------------------------------------------------------------------------
+// v3 cheat sheet
+// ---------------------------------------------------------------------------
+
+export interface CheatsheetResponse {
+  ya: number;
+  hasEa: boolean;
+  employerName: string | null;
+  items: { id: string; valueSen: number; formField: string | null }[];
+  outcome: "refund" | "balanced" | "pay";
+  amountSen: number;
+  estimate: TaxEstimateResponse["result"];
+  practiceMode: string;
+  disclaimer: string;
+}
+
+// ---------------------------------------------------------------------------
+// v3 pre-filing audit + claim packs
+// ---------------------------------------------------------------------------
+
+export interface PrefilingFinding {
+  findingId: string;
+  rule: string;
+  targetId: number;
+  lineId?: number;
+  severity: "high" | "medium" | "low";
+  values: Record<string, string | number>;
+}
+
+export interface PrefilingResponse {
+  ya: number;
+  checksPassed: boolean;
+  greenTick: boolean;
+  openFindings: PrefilingFinding[];
+  dismissedCount: number;
+}
+
+export interface ClaimPackReceipt {
+  id: number;
+  merchantName: string | null;
+  date: string | null;
+  totalSen: number;
+  documentType: string | null;
+  fileUrl: string | null;
+}
+
+export interface ClaimPack {
+  id: number;
+  title: string;
+  status: "draft" | "submitted" | "paid";
+  fromDate: string | null;
+  toDate: string | null;
+  note: string | null;
+  createdAt: string;
+  totalSen: number;
+  receiptsCount: number;
+  receipts: ClaimPackReceipt[];
+}
+
+// ---------------------------------------------------------------------------
+// v3 money management
+// ---------------------------------------------------------------------------
+
+export interface ImportPreviewRow {
+  row: number;
+  date: string | null;
+  rawDate: string;
+  description: string;
+  amountSen: number | null;
+  category: string;
+  duplicate: boolean;
+  valid: boolean;
+}
+
+export interface ImportPreviewResponse {
+  fileName: string;
+  headers: string[];
+  totalRows: number;
+  preview: ImportPreviewRow[];
+}
+
+export interface MonthlyStatement {
+  month: string;
+  incomeSen: number;
+  totalSpentSen: number;
+  netSen: number;
+  spendingByCategory: { category: string; sen: number; prevSen: number; changePercent: number | null }[];
+  claimedSen: number;
+  reimbursedSen: number;
+  insuranceSen: number;
+  reliefUsedSen: number;
+  missingReceiptsCount: number;
+  receiptsCount: number;
+  auditFindings: { rule: "R7" | "R8"; severity: "medium" | "low"; category?: string; merchant?: string; values: Record<string, string | number> }[];
+  insights: { key: string; values: Record<string, string | number> }[];
+  setAsideSen: number | null;
+  estimateNote: "balance" | "refund" | null;
+  disclaimer: string;
+}
+
+export interface Budget {
+  category: string;
+  limitSen: number;
+  usedSen: number;
+  level: "ok" | "amber" | "red";
+}
+
+export interface Goal {
+  id: number;
+  name: string;
+  targetSen: number;
+  targetDate: string | null;
+  savedSen: number;
+  progressPercent: number;
+  createdAt: string;
+}
+
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
@@ -266,6 +496,48 @@ export const api = {
   balances: () => get<Balances>("/api/balances"),
   reminders: () => get<{ reminders: Reminder[] }>("/api/reminders"),
   summary: (year: number) => get<Summary>(`/api/summary?year=${year}`),
+
+  // v3 journey
+  progress: () => get<ProgressResponse>("/api/progress"),
+  completeStep: (step: number) => post<ProgressResponse>("/api/progress", { step }),
+  taxFacts: () => get<TaxFactsResponse>("/api/tax/facts"),
+  taxEstimate: (body: TaxEstimateInput) => post<TaxEstimateResponse>("/api/tax/estimate", body),
+  cheatsheet: () => get<CheatsheetResponse>("/api/tax/cheatsheet"),
+
+  // v3 EA decoder
+  ea: () => get<EaResponse>("/api/ea"),
+  eaParse: (file: File) => {
+    const form = new FormData();
+    form.append("file", file, file.name);
+    return post<EaParseResponse>("/api/ea/parse", form);
+  },
+  eaConfirm: (ya: number, extraction: EaExtractionInput) => post<EaResponse>("/api/ea/confirm", { ya, extraction }),
+  eaManual: (ya: number, extraction: EaExtractionInput) => post<EaResponse>("/api/ea/manual", { ya, extraction }),
+  eaDelete: () => del<{ status: "ok" }>("/api/ea"),
+
+  // v3 audit + claim packs
+  prefiling: (ya?: number) => get<PrefilingResponse>(`/api/audit/prefiling${ya ? `?ya=${ya}` : ""}`),
+  dismissFinding: (findingId: string) => post<{ status: "ok" }>(`/api/audit/prefiling/${encodeURIComponent(findingId)}/dismiss`),
+  restoreFinding: (findingId: string) => post<{ status: "ok" }>(`/api/audit/prefiling/${encodeURIComponent(findingId)}/restore`),
+  claimPacks: () => get<{ packs: ClaimPack[] }>("/api/claim-packs"),
+  createClaimPack: (body: { title: string; receiptIds: number[]; note?: string }) => post<{ pack: ClaimPack }>("/api/claim-packs", body),
+  updateClaimPack: (id: number, status: "draft" | "submitted" | "paid") => patch<{ pack: ClaimPack }>(`/api/claim-packs/${id}`, { status }),
+  deleteClaimPack: (id: number) => del<{ status: "ok" }>(`/api/claim-packs/${id}`),
+
+  // v3 money management
+  importCsvPreview: (body: { fileName: string; csv: string; map: { dateColumn: string; descriptionColumn: string; amountColumn: string } }) =>
+    post<ImportPreviewResponse>("/api/import/csv", body),
+  importCsvConfirm: (body: { fileName: string; rows: { date: string; description: string; amountSen: number; category: string }[] }) =>
+    post<{ batchId: number; imported: number }>("/api/import/csv/confirm", body),
+  monthlyStatement: (month: string) => get<MonthlyStatement>(`/api/statements/monthly?m=${month}`),
+  budgets: () => get<{ budgets: Budget[] }>("/api/budgets"),
+  setBudget: (body: { category: string; limitSen: number }) => post<Budget>("/api/budgets", body),
+  deleteBudget: (category: string) => del<{ status: "ok" }>(`/api/budgets/${category}`),
+  goals: () => get<{ goals: Goal[] }>("/api/goals"),
+  createGoal: (body: { name: string; targetSen: number; targetDate?: string }) => post<{ goal: Goal }>("/api/goals", body),
+  updateGoal: (id: number, body: Partial<{ name: string; targetSen: number; targetDate: string | null; savedSen: number }>) =>
+    patch<{ goal: Goal }>(`/api/goals/${id}`, body),
+  deleteGoal: (id: number) => del<{ status: "ok" }>(`/api/goals/${id}`),
 };
 
 export type { BatchUploadResponse };
