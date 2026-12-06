@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import type { ComponentType } from "react";
+import { useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "./api/client";
 import { CameraIcon, ChartIcon, ListIcon, MapIcon, RefreshIcon, UserIcon } from "./components/Icons";
@@ -223,23 +223,51 @@ function Header() {
   );
 }
 
-/** Always-visible language switch (proposal section 7): EN / BM / 中文. */
+/** Always-visible language switch (proposal section 7): EN / BM / 中文, as a dropdown. */
 function LanguageSwitcher({ current, onChange }: { current: Language; onChange: (lang: Language) => void }) {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  // EN / BM labels per the request; 中文 has no short code.
+  const SHORT: Record<Language, string> = { en: "ENG", ms: "BM", zh: "中文" };
   return (
-    <div className="flex rounded-xl border border-stone-200 bg-white p-0.5" role="group" aria-label={t("header.language")}>
-      {LANGUAGES.map((lang) => (
-        <button
-          key={lang}
-          onClick={() => onChange(lang)}
-          aria-pressed={lang === current}
-          className={`rounded-lg px-2 py-1 text-xs font-bold transition-colors ${
-            lang === current ? "bg-brand-600 text-white" : "text-ink-soft hover:bg-brand-50 hover:text-brand-700"
-          }`}
-        >
-          {t(`lang.${lang}`)}
-        </button>
-      ))}
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={t("header.language")}
+        className="flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-bold text-ink-soft transition-colors hover:bg-brand-50 hover:text-brand-700"
+      >
+        {SHORT[current]}
+        <svg viewBox="0 0 12 12" className={`h-3 w-3 transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M2.5 4.5 6 8l3.5-3.5" />
+        </svg>
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div role="listbox" className="absolute right-0 z-50 mt-1.5 w-36 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-pop">
+            {LANGUAGES.map((lang) => (
+              <button
+                key={lang}
+                role="option"
+                aria-selected={lang === current}
+                onClick={() => {
+                  setOpen(false);
+                  onChange(lang);
+                }}
+                className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-sm font-semibold transition-colors ${
+                  lang === current ? "bg-brand-50 text-brand-700" : "text-ink hover:bg-stone-50"
+                }`}
+              >
+                {t(`lang.${lang}`)}
+                {lang === current && <span className="text-brand-600">✓</span>}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
