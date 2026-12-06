@@ -89,9 +89,10 @@ claimsRouter.get(
     })[];
 
     const benefitNames = new Map<string, string>();
+    const benefitKey = (c: ClaimRow) => `${c.policy_version_id}:${c.benefit_id}`;
     const memberNames = new Map<number, string>();
     for (const row of rows) {
-      if (row.benefit_id && !benefitNames.has(row.benefit_id)) {
+      if (row.benefit_id && !benefitNames.has(benefitKey(row))) {
         const pv = row.policy_version_id
           ? (db.prepare("SELECT config_json FROM policy_versions WHERE id = ?").get(row.policy_version_id) as
               | { config_json: string }
@@ -101,7 +102,7 @@ claimsRouter.get(
           try {
             const config = JSON.parse(pv.config_json) as { benefits?: { id: string; name: string }[] };
             const benefit = config.benefits?.find((b) => b.id === row.benefit_id);
-            if (benefit) benefitNames.set(row.benefit_id, benefit.name);
+            if (benefit) benefitNames.set(benefitKey(row), benefit.name);
           } catch {
             // ignore malformed config
           }
@@ -117,7 +118,7 @@ claimsRouter.get(
 
     res.json(
       rows.map((c) =>
-        rowApi(c, c.merchant_name, c.receipt_date, benefitNames.get(c.benefit_id ?? "") ?? null, memberNames.get(c.member_id ?? -1) ?? null)
+        rowApi(c, c.merchant_name, c.receipt_date, benefitNames.get(benefitKey(c)) ?? null, memberNames.get(c.member_id ?? -1) ?? null)
       )
     );
   })

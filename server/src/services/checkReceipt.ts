@@ -2,11 +2,15 @@ import { db } from "../db/index.js";
 import { DEFAULT_USER_ID } from "../db/seed.js";
 import { today } from "../lib/dates.js";
 import { AppError } from "../lib/errors.js";
+import { matchMember } from "../domain/matchMember.js";
 import { getReliefTable, marginalTaxRatePercent } from "../config/reliefs.js";
 import type { CompanyPolicy, InsurancePolicy } from "../config/policyTypes.js";
 import {
   companyPeriodKey,
+  allocate,
   emptyUsage,
+  insuranceBenefitFor,
+  insuranceClaimKey,
   insurancePeriod,
   runCheck,
   type CheckResult,
@@ -20,6 +24,9 @@ import {
   getLineItems,
   getMember,
   getReceiptRow,
+  insuranceMemberIds,
+  memberView,
+  receiptDateIssues,
   reviewIssues,
   type LineItemRow,
   type ReceiptRow,
@@ -29,6 +36,54 @@ interface UserRow {
   employment_type: string;
   employment_start_date: string | null;
   est_annual_chargeable_income_sen: number;
+}
+
+const engineLineItems = (items: LineItemRow[]): EngineInput["receipt"]["lineItems"] => items.map((li) => ({
+  id: li.id,
+  description: li.description,
+  quantity: li.quantity,
+  unitPriceSen: li.unit_price_sen,
+  amountSen: li.amount_sen,
+  expenseType: li.expense_type,
+  flags: JSON.parse(li.flags_json),
+}));
+
+/** Recover a claim's original payments using the policy and check saved on that claim. */
+function insuranceAllocations(claim: {
+  receipt_id: number; check_id: number | null; policy_version_id: number | null; benefit_id: string | null;
+}): LockedClaim["allocations"] {
+  const check = db.prepare("SELECT result_json FROM check_results WHERE id = ?").get(claim.check_id) as { result_json: string } | undefined;
+  const version = db.prepare("SELECT config_json FROM policy_versions WHERE id = ?").get(claim.policy_version_id) as { config_json: string } | undefined;
+  if (!check || !version) return undefined;
+  const config = JSON.parse(version.config_json) as InsurancePolicy;
+  const r = getReceiptRow(claim.receipt_id)!;
+  const receipt = {
+    documentType: r.document_type as EngineInput["receipt"]["documentType"],
+    lineItems: engineLineItems(getLineItems(claim.receipt_id)),
+  };
+  return (JSON.parse(check.result_json) as CheckResult).lineItems.flatMap((li) => {
+    const item = receipt.lineItems.find((it) => it.id === li.lineItemId);
+    const benefit = li.insuranceBenefitId
+      ? config.benefits.find((b) => b.id === li.insuranceBenefitId)
+      : item && insuranceBenefitFor(config, receipt, item);
+    return benefit && insuranceClaimKey(benefit) === claim.benefit_id && li.insuranceSen > 0
+      ? [{ lineItemId: li.lineItemId, benefitId: benefit.id, amountSen: li.insuranceSen }]
+      : [];
+  });
+}
+
+function companyAllocations(claim: {
+  check_id: number | null; policy_version_id: number | null; benefit_id: string | null; amount_sen: number;
+}): LockedClaim["allocations"] {
+  const check = db.prepare("SELECT result_json FROM check_results WHERE id = ?").get(claim.check_id) as { result_json: string } | undefined;
+  const version = db.prepare("SELECT config_json FROM policy_versions WHERE id = ?").get(claim.policy_version_id) as { config_json: string } | undefined;
+  if (!check || !version) return undefined;
+  const benefit = (JSON.parse(version.config_json) as CompanyPolicy).benefits.find((b) => b.id === claim.benefit_id);
+  const lines = (JSON.parse(check.result_json) as CheckResult).lineItems.filter((li) => li.companySen > 0 && (
+    li.companyBenefitId ? li.companyBenefitId === claim.benefit_id : benefit?.coveredExpenseTypes.includes(li.expenseType as LineItemRow["expense_type"])
+  ));
+  const parts = allocate(claim.amount_sen, lines.map((li) => li.companySen));
+  return lines.map((li, i) => ({ lineItemId: li.lineItemId, benefitId: claim.benefit_id!, amountSen: parts[i] }));
 }
 
 /** Usage by other receipts in the periods this receipt falls in. */
@@ -82,16 +137,34 @@ export function buildUsage(
   }
 
   if (insurance) {
+    const member = getMember(memberId);
+    const insured = member && insurance.insuredPersons.find((p) => matchMember(p.name, [memberView(member)]));
+    const sharedMembers = new Set(insured ? insuranceMemberIds(insurance, insured) : [memberId]);
     const period = insurancePeriod(insurance, date).key;
     const rows = db
       .prepare(
-        `SELECT pool_key, benefit_id, member_id, amount_sen, insured_share_sen FROM claims
+        `SELECT receipt_id, check_id, policy_version_id, pool_key, benefit_id, member_id, amount_sen, insured_share_sen FROM claims
           WHERE user_id = ? AND channel = 'insurance' AND period_key = ? AND status IN ${ACTIVE} AND receipt_id <> ?`
       )
-      .all(uid, period, receiptId) as { pool_key: string; benefit_id: string | null; member_id: number | null; amount_sen: number; insured_share_sen: number }[];
+      .all(uid, period, receiptId) as { receipt_id: number; check_id: number | null; policy_version_id: number | null; pool_key: string; benefit_id: string | null; member_id: number | null; amount_sen: number; insured_share_sen: number }[];
     for (const r of rows) {
-      u.insurance[r.pool_key] = (u.insurance[r.pool_key] ?? 0) + r.amount_sen;
-      if (r.member_id === memberId) {
+      const usageMemberId = r.member_id != null && sharedMembers.has(r.member_id) ? memberId : r.member_id;
+      const claimPool = r.pool_key.replace(/:member:\d+$/, `:member:${usageMemberId}`);
+      u.insurance[claimPool] = (u.insurance[claimPool] ?? 0) + r.amount_sen;
+      // A claim can consume both an individual benefit limit and a shared limit.
+      // Hospital claims combine benefits, so recover each benefit's actual payment.
+      const allocations = r.benefit_id === "hospitalisation"
+        ? insuranceAllocations(r) ?? []
+        : r.benefit_id ? [{ benefitId: r.benefit_id, amountSen: r.amount_sen }] : [];
+      for (const a of allocations) {
+        const benefit = insurance.benefits.find((b) => b.id === a.benefitId);
+        for (const id of new Set([a.benefitId, benefit?.limitGroupId])) {
+          if (!id) continue;
+          const pool = `insurance:${id}:member:${usageMemberId}`;
+          if (pool !== claimPool) u.insurance[pool] = (u.insurance[pool] ?? 0) + a.amountSen;
+        }
+      }
+      if (r.member_id != null && sharedMembers.has(r.member_id)) {
         u.insuranceOverallUsed += r.amount_sen;
         if (r.benefit_id === "hospitalisation") u.coInsuranceUsed += r.insured_share_sen;
       }
@@ -130,8 +203,8 @@ export function buildEngineInput(r: ReceiptRow, items: LineItemRow[]): EngineInp
   const table = getReliefTable(ya);
   const rateTable = table ?? getReliefTable(2026);
   const locked = db
-    .prepare("SELECT channel, benefit_id, amount_sen, insured_share_sen, status, submitted_at, pool_key FROM claims WHERE receipt_id = ? AND status IN ('submitted','paid')")
-    .all(r.id) as { channel: "company" | "insurance"; benefit_id: string | null; amount_sen: number; insured_share_sen: number; status: "submitted" | "paid"; submitted_at: string | null; pool_key: string }[];
+    .prepare("SELECT receipt_id, check_id, policy_version_id, channel, benefit_id, amount_sen, insured_share_sen, status, submitted_at, pool_key FROM claims WHERE receipt_id = ? AND status IN ('submitted','paid')")
+    .all(r.id) as { receipt_id: number; check_id: number; policy_version_id: number; channel: "company" | "insurance"; benefit_id: string | null; amount_sen: number; insured_share_sen: number; status: "submitted" | "paid"; submitted_at: string | null; pool_key: string }[];
   const lockedReliefs = db
     .prepare("SELECT pool_code, item_code, amount_sen, status FROM tax_relief_records WHERE receipt_id = ? AND status IN ('kept','filed')")
     .all(r.id) as { pool_code: string; item_code: string; amount_sen: number; status: "kept" | "filed" }[];
@@ -145,15 +218,7 @@ export function buildEngineInput(r: ReceiptRow, items: LineItemRow[]): EngineInp
       diagnosis: r.diagnosis,
       totalSen: r.total_sen,
       preApprovalConfirmed: r.pre_approval_confirmed === 1,
-      lineItems: items.map((li) => ({
-        id: li.id,
-        description: li.description,
-        quantity: li.quantity,
-        unitPriceSen: li.unit_price_sen,
-        amountSen: li.amount_sen,
-        expenseType: li.expense_type,
-        flags: JSON.parse(li.flags_json),
-      })),
+      lineItems: engineLineItems(items),
     },
     member: {
       id: member.id,
@@ -181,6 +246,7 @@ export function buildEngineInput(r: ReceiptRow, items: LineItemRow[]): EngineInp
       status: c.status,
       submittedAt: c.submitted_at,
       poolKey: c.pool_key,
+      allocations: c.channel === "insurance" ? insuranceAllocations(c) : companyAllocations(c),
     })),
     lockedReliefs: lockedReliefs.map<LockedRelief>((l) => ({ poolCode: l.pool_code, itemCode: l.item_code, amountSen: l.amount_sen, status: l.status })),
   };
@@ -200,6 +266,8 @@ export function checkReceipt(receiptId: number): CheckResult {
       throw new AppError(422, "receipt_incomplete", "review the receipt before checking it", reviewIssues(r, items, company ?? null));
     }
     const items = getLineItems(receiptId);
+    const dateIssues = receiptDateIssues(r);
+    if (dateIssues.length > 0) throw new AppError(422, "receipt_incomplete", "review the receipt dates before checking it", dateIssues);
     const input = buildEngineInput(r, items);
     const { result, claims, reliefs } = runCheck(input);
 
@@ -215,7 +283,15 @@ export function checkReceipt(receiptId: number): CheckResult {
     if (plannedSum("insurance") !== result.insurancePaysSen || plannedSum("company") !== result.companyPaysSen) {
       throw new AppError(500, "check_invariant", "planned and locked claims must match the channel totals");
     }
-    if (result.reliefSen > result.outOfPocketSen) {
+    if (result.reliefSen > result.outOfPocketSen || result.channels.tax.lockedReliefConflicts?.length) {
+      if (input.lockedReliefs.length > 0) {
+        throw new AppError(
+          409,
+          "locked_relief_conflict",
+          "The recalculated reimbursements conflict with kept or filed tax relief. Cancel the affected relief records, then re-check the receipt.",
+          { receiptId, reliefSen: result.reliefSen, outOfPocketSen: result.outOfPocketSen, conflicts: result.channels.tax.lockedReliefConflicts }
+        );
+      }
       throw new AppError(500, "check_invariant", "tax relief cannot exceed the out-of-pocket amount");
     }
 

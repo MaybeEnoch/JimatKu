@@ -29,6 +29,7 @@ const FLAGS = [
   ["accidentRelated", "Accident"],
   ["cosmetic", "Cosmetic"],
   ["seriousDisease", "Serious disease"],
+  ["cancerTreatment", "Cancer treatment"],
   ["panelProvider", "Panel clinic"],
   ["registeredProvider", "Registered provider"],
 ] as const;

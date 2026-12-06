@@ -360,6 +360,33 @@ const migration7 = (db: Database.Database): void => {
   `);
 };
 
+const migration8 = (db: Database.Database): void => {
+  const rows = db.prepare("SELECT * FROM policy_versions WHERE kind = 'insurance' AND status IN ('active','draft')").all() as {
+    id: number; user_id: number; status: string; config_json: string; source: string; document_ids: string;
+  }[];
+  for (const row of rows) {
+    const config = JSON.parse(row.config_json);
+    let changed = false;
+    for (const b of Array.isArray(config.benefits) ? config.benefits : []) {
+      if (b?.id === 'outpatient_cancer' && b.name === 'Outpatient Cancer Treatment' && b.requires?.seriousDisease === true && b.requires.cancerTreatment == null) {
+        delete b.requires.seriousDisease;
+        b.requires.cancerTreatment = true;
+        changed = true;
+      }
+    }
+    if (!changed) continue;
+    if (row.status === 'draft') {
+      db.prepare("UPDATE policy_versions SET config_json = ? WHERE id = ?").run(JSON.stringify(config), row.id);
+    } else {
+      // Preserve the version used by existing submitted claims; correct future checks.
+      const next = (db.prepare("SELECT MAX(version) + 1 AS v FROM policy_versions WHERE user_id = ? AND kind = 'insurance'").get(row.user_id) as { v: number }).v;
+      db.prepare("UPDATE policy_versions SET status = 'archived' WHERE id = ?").run(row.id);
+      db.prepare(`INSERT INTO policy_versions (user_id, kind, version, status, config_json, source, document_ids, activated_at)
+        VALUES (?, 'insurance', ?, 'active', ?, ?, ?, datetime('now'))`).run(row.user_id, next, JSON.stringify(config), row.source, row.document_ids);
+    }
+  }
+};
+
 const migrations: Migration[] = [
   {
     version: 2,
@@ -391,6 +418,7 @@ const migrations: Migration[] = [
     name: "v3 money management: import batches, budgets, goals, spending category",
     up: migration7,
   },
+  { version: 8, name: "separate cancer coverage from general serious illnesses", up: migration8 },
 ];
 
 function tableExists(db: Database.Database, name: string): boolean {
@@ -400,6 +428,12 @@ function tableExists(db: Database.Database, name: string): boolean {
 export function runMigrations(db: Database.Database): void {
   db.exec("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime('now')))");
   const current = (db.prepare("SELECT COALESCE(MAX(version), 0) AS v FROM schema_version").get() as { v: number }).v;
+  // LYF previously used version 5 for the cancer correction, while main used it
+  // for the journey tables. Those databases still need main's version 5 schema.
+  const userColumns = db.prepare("PRAGMA table_info(users)").all() as { name: string }[];
+  if (current === 5 && !userColumns.some((c) => c.name === "language")) {
+    db.transaction(() => migration5(db))();
+  }
   for (const m of migrations) {
     if (m.version <= current) continue;
     try {

@@ -88,6 +88,7 @@ export interface LineItemFlags {
   accidentRelated?: boolean; // treatment of an accidental injury
   cosmetic?: boolean;
   seriousDisease?: boolean; // diagnosis is on the LHDN serious-disease list
+  cancerTreatment?: boolean; // document explicitly identifies treatment for cancer
   learningDisability?: boolean;
   panelProvider?: boolean; // treated at a panel clinic/hospital (cashless)
   registeredProvider?: boolean; // provider registration number visible on the document
