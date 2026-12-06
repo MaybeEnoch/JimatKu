@@ -89,7 +89,8 @@
       "7": "Selepas anda hantar"
     },
     "learnMoreTitle": "Cukai pendapatan",
-    "learnMoreButton": "belajar lagi"
+    "learnMoreButton": "belajar lagi",
+    "keepReceiptReminder": "{{amount}} pelepasan mungkin tiada foto resit lagi. Resit diperlukan untuk pelepasan cukai — jika anda ada kertasnya, tangkap sebelum fail, dan simpan sehingga 7 tahun."
   },
   "actions": {
     "copy": "Salin",
@@ -161,7 +162,10 @@
     "whatChangedExample": "+RM150 pelepasan pergigian → cukai turun RM9",
     "whatChanged": "Menambah {{relief}} pelepasan menurunkan pendapatan bercukai sebanyak jumlah itu. Pada kadar marginal anda, cukai turun kira-kira {{saved}}.",
     "needEa": "Tambah nombor borang EA anda di Langkah 4 untuk anggaran sebenar.",
-    "noData": "Belum ada anggaran"
+    "noData": "Belum ada anggaran",
+    "provenOnly": "Bayaran balik dengan bukti sahaja:",
+    "withUnproven": "Dengan tuntutan yang belum dibuktikan:",
+    "unprovenNote": "{{amount}} pelepasan tiada imej resit lagi. Tuntutan itu hanya dikira jika anda boleh membuktikannya."
   },
   "cheatsheet": {
     "title": "Helaian panduan hari fail",
@@ -267,7 +271,13 @@
     },
     "R6": {
       "message": "Item ini ({{item}}) adalah kosmetik dan tidak layak untuk pelepasan."
-    }
+    },
+    "r1Group": {
+      "title": "R1 · {{count}} pelepasan tanpa resit",
+      "message": "{{count}} pelepasan dituntut (jumlahnya {{amount}}) tiada resit dilampirkan. Simpan resit kertas — LHDN boleh minta bukti sehingga 7 tahun."
+    },
+    "later": "Saya ada resit kertas, saya muat naik kemudian",
+    "pendingCount": "Menunggu — menunggu resit kertas"
   },
   "packs": {
     "title": "Pek tuntutan (报账)",

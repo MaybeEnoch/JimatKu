@@ -27,6 +27,21 @@ interface EaRow {
   zakat_paid_sen: number;
 }
 
+/** Receipt-based relief total for the YA, from the waterfall's tax_relief_records.
+ * proven: only entries whose receipt has an image attached; unproven: hand-added
+ * entries still waiting for their receipt (no file). */
+function receiptReliefSplit(ya: number): { provenSen: number; unprovenSen: number } {
+  const row = db
+    .prepare(
+      `SELECT COALESCE(SUM(tr.amount_sen), 0) AS total,
+              COALESCE(SUM(CASE WHEN r.file_id IS NOT NULL THEN tr.amount_sen ELSE 0 END), 0) AS proven
+         FROM tax_relief_records tr JOIN receipts r ON r.id = tr.receipt_id
+        WHERE tr.user_id = ? AND tr.ya = ? AND tr.status IN ('planned','kept','filed')`
+    )
+    .get(DEFAULT_USER_ID, ya) as { total: number; proven: number };
+  return { provenSen: row.proven, unprovenSen: row.total - row.proven };
+}
+
 /** Receipt-based relief total for the YA, from the waterfall's tax_relief_records. */
 function receiptReliefSen(ya: number): number {
   const row = db
@@ -55,12 +70,23 @@ cheatsheetRouter.get(
       ? ea.gross_salary_sen + ea.bonus_sen + ea.allowances_sen + ea.other_income_sen
       : 0;
     const receiptRelief = receiptReliefSen(ya);
+    const split = receiptReliefSplit(ya);
     const result = estimateTax(facts, {
       employmentIncomeSen,
       epfSen: ea?.epf_employee_sen ?? 0,
       socsoEisSen: ea ? ea.socso_sen + ea.eis_sen : 0,
       lifeInsuranceSen: 0,
       receiptReliefSen: receiptRelief,
+      pcbPaidSen: ea?.pcb_paid_sen ?? 0,
+      zakatPaidSen: ea?.zakat_paid_sen ?? 0,
+    });
+    // Safe estimate: only relief the user can actually prove with a receipt image.
+    const safeResult = estimateTax(facts, {
+      employmentIncomeSen,
+      epfSen: ea?.epf_employee_sen ?? 0,
+      socsoEisSen: ea ? ea.socso_sen + ea.eis_sen : 0,
+      lifeInsuranceSen: 0,
+      receiptReliefSen: split.provenSen,
       pcbPaidSen: ea?.pcb_paid_sen ?? 0,
       zakatPaidSen: ea?.zakat_paid_sen ?? 0,
     });
@@ -91,6 +117,14 @@ cheatsheetRouter.get(
       outcome: result.outcome,
       amountSen: result.amountSen,
       estimate: result,
+      safeEstimate: {
+        outcome: safeResult.outcome,
+        amountSen: safeResult.amountSen,
+        provenReliefSen: split.provenSen,
+        unprovenReliefSen: split.unprovenSen,
+        fullOutcome: result.outcome,
+        fullAmountSen: result.amountSen,
+      },
       practiceMode: "Practice list, not MyTax.",
       disclaimer: "Estimate only, not tax advice. Check with LHDN.",
     });

@@ -27,7 +27,9 @@ it("upgrades existing active policies without changing archived claim snapshots"
   const config = old.config;
   config.benefits.find(b => b.id === "outpatient_cancer")!.requires = { seriousDisease: true };
   db.prepare("UPDATE policy_versions SET config_json = ? WHERE id = ?").run(JSON.stringify(config), old.id);
-  db.prepare("DELETE FROM schema_version WHERE version = 8").run();
+  // Force-re-run of migration 8: deleting only its row is not enough once later
+  // migrations exist (the runner uses MAX(version)); remove 8 and everything after.
+  db.prepare("DELETE FROM schema_version WHERE version >= 8").run();
   runMigrations(db);
   const corrected = getActiveVersion("insurance")!;
   expect(corrected.id).not.toBe(old.id);

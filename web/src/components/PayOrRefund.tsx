@@ -76,6 +76,21 @@ export default function PayOrRefund({ refreshKey }: { refreshKey: number }) {
                   : t("estimate.balancedTitle")}
             </p>
             <p className="mt-1 text-xs text-ink-faint">{t("journey.estimateOnly")}</p>
+            {data.safeEstimate && data.safeEstimate.unprovenReliefSen > 0 && (
+              <div className="mt-3 space-y-1.5 rounded-xl bg-stone-50 p-3 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-ink-soft">{t("estimate.provenOnly")}</span>
+                  <span className="font-extrabold text-emerald-600 tabular-nums">{formatRM(data.safeEstimate.amountSen)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-ink-soft">{t("estimate.withUnproven")}</span>
+                  <span className="font-bold text-ink tabular-nums">{formatRM(data.safeEstimate.fullAmountSen)}</span>
+                </div>
+                <p className="text-[11px] text-ink-faint">
+                  {t("estimate.unprovenNote", { amount: formatRM(data.safeEstimate.unprovenReliefSen) })}
+                </p>
+              </div>
+            )}
           </>
         )}
 

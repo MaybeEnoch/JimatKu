@@ -89,7 +89,8 @@
       "7": "After you submit"
     },
     "learnMoreTitle": "Income tax",
-    "learnMoreButton": "learn more"
+    "learnMoreButton": "learn more",
+    "keepReceiptReminder": "{{amount}} of possible relief has no receipt photo yet. A receipt is required for tax relief — if you have the paper, snap it before filing, and keep it for up to 7 years."
   },
   "actions": {
     "copy": "Copy",
@@ -161,7 +162,10 @@
     "whatChangedExample": "+RM150 dental relief → tax down RM9",
     "whatChanged": "Adding {{relief}} of relief moves your chargeable income down by the same amount. At your marginal rate, tax falls by about {{saved}}.",
     "needEa": "Add your EA form numbers in Step 4 to see your real estimate.",
-    "noData": "No estimate yet"
+    "noData": "No estimate yet",
+    "provenOnly": "Refund with proof only:",
+    "withUnproven": "With the unproven claims:",
+    "unprovenNote": "{{amount}} of relief has no receipt image yet. Those claims only count if you can prove them."
   },
   "cheatsheet": {
     "title": "Filing-day cheat sheet",
@@ -267,7 +271,13 @@
     },
     "R6": {
       "message": "This item ({{item}}) is cosmetic and not eligible for relief."
-    }
+    },
+    "r1Group": {
+      "title": "R1 · {{count}} reliefs without a receipt",
+      "message": "{{count}} claimed reliefs ({{amount}} total) have no receipt attached. Keep the paper receipts — LHDN can ask for proof for up to 7 years."
+    },
+    "later": "I have the paper receipt, I'll upload it later",
+    "pendingCount": "Pending — waiting for paper receipts"
   },
   "packs": {
     "title": "Claim packs (报账)",

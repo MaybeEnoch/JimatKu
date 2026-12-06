@@ -89,7 +89,8 @@
       "7": "提交之后"
     },
     "learnMoreTitle": "所得税",
-    "learnMoreButton": "了解更多"
+    "learnMoreButton": "了解更多",
+    "keepReceiptReminder": "{{amount}} 的潜在减免还没有收据照片。税务减免需要收据——如果你有纸质收据，请在报税前拍照，并保存至少 7 年。"
   },
   "actions": {
     "copy": "复制",
@@ -161,7 +162,10 @@
     "whatChangedExample": "+RM150 牙科减免 → 税额下降 RM9",
     "whatChanged": "新增 {{relief}} 的减免会让应课税收入减少同样的金额。按你的边际税率，税额大约下降 {{saved}}。",
     "needEa": "先在第 4 步填入 EA 表格数字，才能看到你的实际估算。",
-    "noData": "暂无估算"
+    "noData": "暂无估算",
+    "provenOnly": "仅有凭证的退税：",
+    "withUnproven": "含未证实申索：",
+    "unprovenNote": "{{amount}} 的减免还没有收据图片。这些申索只有在能出示凭证时才计入。"
   },
   "cheatsheet": {
     "title": "报税日速查表",
@@ -267,7 +271,13 @@
     },
     "R6": {
       "message": "此项目（{{item}}）属于美容性质，不符合减免条件。"
-    }
+    },
+    "r1Group": {
+      "title": "R1 · {{count}} 项减免缺收据",
+      "message": "{{count}} 项已申报的减免（共 {{amount}}）未附收据。请保存纸质收据——LHDN 可能在长达 7 年内要求出示凭证。"
+    },
+    "later": "我有纸质收据，稍后上传",
+    "pendingCount": "待处理——等待纸质收据"
   },
   "packs": {
     "title": "报销包（报账）",

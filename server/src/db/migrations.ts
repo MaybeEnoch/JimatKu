@@ -360,6 +360,15 @@ const migration7 = (db: Database.Database): void => {
   `);
 };
 
+const migration9 = (db: Database.Database): void => {
+  // v3 audit: 'later' = "I have the paper receipt, I'll upload it later" (pending, not high).
+  // Idempotent: re-running after a branch-merge must not fail on the existing column.
+  const cols = db.prepare("PRAGMA table_info(audit_findings)").all() as { name: string }[];
+  if (!cols.some((c) => c.name === "later")) {
+    db.exec(`ALTER TABLE audit_findings ADD COLUMN later INTEGER NOT NULL DEFAULT 0`);
+  }
+};
+
 const migration8 = (db: Database.Database): void => {
   const rows = db.prepare("SELECT * FROM policy_versions WHERE kind = 'insurance' AND status IN ('active','draft')").all() as {
     id: number; user_id: number; status: string; config_json: string; source: string; document_ids: string;
@@ -419,6 +428,11 @@ const migrations: Migration[] = [
     up: migration7,
   },
   { version: 8, name: "separate cancer coverage from general serious illnesses", up: migration8 },
+  {
+    version: 9,
+    name: "v3 audit: paper-receipt 'later' state for R1 findings",
+    up: migration9,
+  },
 ];
 
 function tableExists(db: Database.Database, name: string): boolean {
