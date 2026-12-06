@@ -9,12 +9,14 @@ import { api } from "../api/client";
 import type { ClaimPack } from "../api/client";
 import type { ReceiptListItem } from "../api/types";
 import { Button, ErrorBanner, Pill, useToast } from "../components/ui";
+import { InfoButton } from "../components/InfoButton";
 import { formatRM } from "../lib/format";
 
 type Screen = "list" | "build";
 
 export default function ClaimPacks() {
   const { t } = useTranslation();
+  const explainParas = [t("packs.explainP1"), t("packs.explainP2"), t("packs.explainP3")];
   const toast = useToast();
   const [screen, setScreen] = useState<Screen>("list");
   const [packs, setPacks] = useState<ClaimPack[] | null>(null);
@@ -49,7 +51,10 @@ export default function ClaimPacks() {
   return (
     <div className="card p-5">
       <div className="flex items-center justify-between">
-        <h3 className="text-base font-extrabold text-ink">{t("packs.title")}</h3>
+        <h3 className="flex items-center gap-1.5 text-base font-extrabold text-ink">
+          {t("packs.title")}
+          <InfoButton paragraphs={explainParas} />
+        </h3>
         <Button size="sm" onClick={() => setScreen("build")}>
           + {t("packs.new")}
         </Button>
@@ -147,6 +152,7 @@ function PackStatusPill({ status }: { status: ClaimPack["status"] }) {
 /** Builder: tick receipts (checked ones with a date), name the pack, create it. */
 function Builder({ pick, toggle, onBack, onCreated }: { pick: Set<number>; toggle: (id: number) => void; onBack: () => void; onCreated: () => void }) {
   const { t } = useTranslation();
+  const explainParas = [t("packs.explainP1"), t("packs.explainP2"), t("packs.explainP3")];
   const toast = useToast();
   const [receipts, setReceipts] = useState<ReceiptListItem[] | null>(null);
   const [title, setTitle] = useState("");
@@ -179,7 +185,10 @@ function Builder({ pick, toggle, onBack, onCreated }: { pick: Set<number>; toggl
   return (
     <div className="card p-5">
       <div className="flex items-center justify-between">
-        <h3 className="text-base font-extrabold text-ink">{t("packs.buildTitle")}</h3>
+        <h3 className="flex items-center gap-1.5 text-base font-extrabold text-ink">
+          {t("packs.buildTitle")}
+          <InfoButton paragraphs={explainParas} />
+        </h3>
         <Button size="sm" variant="ghost" onClick={onBack}>
           ← {t("journey.back")}
         </Button>

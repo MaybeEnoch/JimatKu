@@ -132,8 +132,27 @@ describe("GET /api/audit/prefiling", () => {
     await request(app).post(`/api/audit/prefiling/${encodeURIComponent(finding.findingId)}/dismiss`).expect(200);
     const after = await request(app).get("/api/audit/prefiling?ya=2026").expect(200);
     expect(after.body.openFindings).toEqual([]);
+    expect(after.body.pendingFindings).toEqual([]);
     expect(after.body.dismissedCount).toBe(1);
     expect(after.body.greenTick).toBe(true);
+    await request(app).post(`/api/audit/prefiling/${encodeURIComponent(finding.findingId)}/restore`).expect(200);
+    const restored = await request(app).get("/api/audit/prefiling?ya=2026").expect(200);
+    expect(restored.body.greenTick).toBe(false);
+  });
+
+  it("'I have the paper receipt' counts as pending, not high — green tick stays", async () => {
+    const id = addReceipt({ fileId: null });
+    addRelief(id);
+    const first = await request(app).get("/api/audit/prefiling?ya=2026").expect(200);
+    expect(first.body.greenTick).toBe(false); // R1 is high
+    const finding = first.body.openFindings.find((f: { rule: string }) => f.rule === "R1");
+    await request(app).post(`/api/audit/prefiling/${encodeURIComponent(finding.findingId)}/later`).expect(200);
+    const after = await request(app).get("/api/audit/prefiling?ya=2026").expect(200);
+    expect(after.body.openFindings).toEqual([]); // no longer blocking
+    expect(after.body.pendingFindings).toHaveLength(1);
+    expect(after.body.pendingCount).toBe(1);
+    expect(after.body.greenTick).toBe(true); // pending never blocks
+    // restore clears the later state too
     await request(app).post(`/api/audit/prefiling/${encodeURIComponent(finding.findingId)}/restore`).expect(200);
     const restored = await request(app).get("/api/audit/prefiling?ya=2026").expect(200);
     expect(restored.body.greenTick).toBe(false);

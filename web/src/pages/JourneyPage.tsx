@@ -428,6 +428,11 @@ function ReliefHistory({ onActed }: { onActed: () => void }) {
               )}
             </p>
           )}
+          {summary && summary.possibleReliefSen > 0 && (
+            <p className="mt-2 rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">
+              📎 {t("journey.keepReceiptReminder", { amount: formatRM(summary.possibleReliefSen) })}
+            </p>
+          )}
           <ul className="mt-3 divide-y divide-stone-100">
             {records.map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-2 py-2.5">
