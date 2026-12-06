@@ -171,6 +171,7 @@ export interface TaxItem {
 }
 
 export interface TaxOutcome {
+  lockedReliefConflicts?: { poolCode: string; itemCode: string; reliefSen: number; availableSen: number }[];
   status: TaxStatus;
   reliefSen: number;
   estTaxSavedSen: number;
