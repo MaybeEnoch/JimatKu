@@ -200,7 +200,8 @@
     "goHome": "Pergi ke Tangkap",
     "serverDown": "Pelayan JimatKu tidak dapat dihubungi ({{error}}).",
     "serverDownHint": "Adakah API berjalan? Mulakan dengan",
-    "inFolder": "di"
+    "inFolder": "di",
+    "info": "Maklumat lanjut"
   },
   "glossary": {
     "income_tax": "Cukai pendapatan",
@@ -289,7 +290,8 @@
       "draft": "Draf",
       "submitted": "Dihantar",
       "paid": "Dibayar"
-    }
+    },
+    "explain": "Tandakan resit yang anda bayar sendiri, beri nama pek, dan ciptakannya. Cetak pek (jadual ringkasan + imej resit) atau muat turun sebagai CSV, kemudian hantar kepada syarikat untuk bayaran balik. Jejak Draf → Dihantar → Dibayar. Apabila pek ditanda Dibayar, aplikasi tahu syarikat telah bayar balik jumlah itu — ia tidak lagi boleh dituntut sebagai pelepasan cukai (peraturan R3)."
   },
   "categories": {
     "food": "Makanan",

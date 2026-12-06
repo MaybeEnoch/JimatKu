@@ -9,6 +9,7 @@ import { api } from "../api/client";
 import type { ClaimPack } from "../api/client";
 import type { ReceiptListItem } from "../api/types";
 import { Button, ErrorBanner, Pill, useToast } from "../components/ui";
+import { InfoButton } from "../components/InfoButton";
 import { formatRM } from "../lib/format";
 
 type Screen = "list" | "build";
@@ -49,7 +50,10 @@ export default function ClaimPacks() {
   return (
     <div className="card p-5">
       <div className="flex items-center justify-between">
-        <h3 className="text-base font-extrabold text-ink">{t("packs.title")}</h3>
+        <h3 className="flex items-center gap-1.5 text-base font-extrabold text-ink">
+          {t("packs.title")}
+          <InfoButton text={t("packs.explain")} />
+        </h3>
         <Button size="sm" onClick={() => setScreen("build")}>
           + {t("packs.new")}
         </Button>
@@ -179,7 +183,10 @@ function Builder({ pick, toggle, onBack, onCreated }: { pick: Set<number>; toggl
   return (
     <div className="card p-5">
       <div className="flex items-center justify-between">
-        <h3 className="text-base font-extrabold text-ink">{t("packs.buildTitle")}</h3>
+        <h3 className="flex items-center gap-1.5 text-base font-extrabold text-ink">
+          {t("packs.buildTitle")}
+          <InfoButton text={t("packs.explain")} />
+        </h3>
         <Button size="sm" variant="ghost" onClick={onBack}>
           ← {t("journey.back")}
         </Button>
