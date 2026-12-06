@@ -10,8 +10,11 @@
  * It fills the Demo profile: it creates the Demo profile if needed, resets it to its
  * starting state and fills it. Other profiles are never touched.
  *
- * Usage: node scripts/seed-demo-data.mjs [base]   (default http://localhost:4000)
+ * Usage: node scripts/seed-demo-data.mjs [base] [profileId]   (default http://localhost:4000)
+ * With a profileId it fills that freshly created Demo profile as it is (the server does this
+ * itself when a Demo profile is created or reset); without one it resets the Demo first.
  */
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
@@ -23,7 +26,8 @@ const asProfile = () => ({ "X-Profile-Id": String(PROFILE_ID) });
 // main() maps them to the Demo profile's real member ids.
 let MEMBER = {};
 const root = fileURLToPath(new URL("..", import.meta.url));
-const exampleDir = join(root, "web", "public", "examples", "receipts");
+// Source checkout: web/public; the Docker image only has the built web/dist.
+const exampleDir = [join(root, "web", "public", "examples", "receipts"), join(root, "web", "dist", "examples", "receipts")].find((d) => existsSync(d)) ?? join(root, "web", "public", "examples", "receipts");
 const file = (name) => join(exampleDir, name);
 
 // (memberId, date, merchant, expenseType, RM, note)
@@ -145,9 +149,13 @@ async function uploadExamples() {
 }
 
 async function main() {
-  const demo = await j("POST", "/api/profiles/demo");
-  const reset = await j("POST", `/api/profiles/${demo.profile.id}/reset`);
-  PROFILE_ID = reset.profile.id;
+  if (process.argv[3]) {
+    PROFILE_ID = Number(process.argv[3]);
+  } else {
+    const demo = await j("POST", "/api/profiles/demo");
+    const reset = await j("POST", `/api/profiles/${demo.profile.id}/reset?fill=0`);
+    PROFILE_ID = reset.profile.id;
+  }
   const { members } = await j("GET", "/api/profile");
   const byName = (name) => members.find((m) => m.name.startsWith(name))?.id;
   MEMBER = { 1: byName("Aina"), 2: byName("Hakim"), 3: byName("Danish"), 4: byName("Farah"), 5: byName("Rohani") };

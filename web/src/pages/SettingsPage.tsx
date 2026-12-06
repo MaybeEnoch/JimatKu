@@ -14,12 +14,10 @@ import {
   FamilyIcon,
   FolderIcon,
   HelpIcon,
-  MoonIcon,
   ReceiptIcon,
   RepeatIcon,
   ShieldIcon,
   SparkleIcon,
-  SunIcon,
   TagIcon,
   UndoIcon,
   UploadIcon,
@@ -30,7 +28,6 @@ import { PageHeader, SkeletonCard } from "../components/ui";
 import { useAppState, useLoad } from "../lib/appState";
 import { formatDate, formatRM } from "../lib/format";
 import type { SettingsSection } from "../lib/router";
-import { useTheme } from "../lib/theme";
 import ProfilePage from "./ProfilePage";
 import { AccountsList } from "./AccountsPage";
 import BudgetSection from "./settings/BudgetSection";
@@ -84,7 +81,6 @@ function SettingsHome() {
   const { profile } = useAppState();
   const company = useLoad(() => policyApi("company").active(), []);
   const insurance = useLoad(() => policyApi("insurance").active(), []);
-  const { theme, setTheme } = useTheme();
   if (!profile) return <SkeletonCard />;
 
   const { user } = profile;
@@ -148,29 +144,6 @@ function SettingsHome() {
 
       <CardGrid title={t("settings.groups.manage")} cards={MANAGE} />
       <CardGrid title={t("settings.groups.data")} cards={DATA} />
-
-      <section>
-        <h3 className="mb-2 px-1 text-xs font-bold uppercase tracking-widest text-ink-faint">{t("theme.title")}</h3>
-        <div className="card flex gap-1 p-1.5" role="radiogroup" aria-label={t("theme.title")}>
-          {(["light", "dark"] as const).map((mode) => {
-            const on = theme === mode;
-            const Icon = mode === "light" ? SunIcon : MoonIcon;
-            return (
-              <button
-                key={mode}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => setTheme(mode)}
-                className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${on ? "bg-brand-600 text-white shadow-pop" : "text-ink-soft hover:bg-brand-50 hover:text-brand-700"}`}
-              >
-                <Icon className="h-5 w-5" />
-                {t(`theme.${mode}`)}
-              </button>
-            );
-          })}
-        </div>
-      </section>
 
       <CardGrid title={t("settings.groups.help")} cards={HELP} />
     </div>
