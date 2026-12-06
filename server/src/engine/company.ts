@@ -18,7 +18,8 @@ export function companyPoolKey(b: CompanyBenefit, memberId: number): string {
 export function proratedLimit(limitSen: number | null, policy: CompanyPolicy, employmentStart: string | null): number | null {
   if (limitSen == null || policy.eligibility.proration !== "full_months_remaining_div_12" || !employmentStart) return limitSen;
   const { start, end } = policy.benefitYear;
-  if (employmentStart <= start || employmentStart > end) return limitSen;
+  if (employmentStart > end) return 0;
+  if (employmentStart <= start) return limitSen;
   const [sy, sm, sd] = employmentStart.split("-").map(Number);
   const [ey, em] = end.split("-").map(Number);
   // full months: the start month counts only when employment starts on its 1st
@@ -42,6 +43,7 @@ export function runCompany(input: EngineInput, ledger: Ledger): { outcome: Chann
   const rel = member.relationship;
 
   const outOfPeriod = receipt.date < policy.benefitYear.start || receipt.date > policy.benefitYear.end;
+  const beforeEmployment = profile.employmentStartDate != null && receipt.date < profile.employmentStartDate;
   const periodKey = companyPeriodKey(policy);
   const monthKey = receipt.date.slice(0, 7);
   const deadline = minDate(addDays(receipt.date, policy.claimRules.submissionWindowDays), policy.claimRules.yearEndCutoff ?? "9999-12-31");
@@ -105,11 +107,12 @@ export function runCompany(input: EngineInput, ledger: Ledger): { outcome: Chann
   }
 
   // A newer handbook cannot remove commitments already made under an older year.
-  // Only new claims are subject to the active benefit period.
-  if (outOfPeriod) {
+  // Only new claims are subject to the active benefit period and employment dates.
+  if (outOfPeriod || beforeEmployment) {
     if (lockedTotal > 0) {
       return none("locked", `Submitted or paid company claims: ${formatRM(lockedTotal)}`, { amountSen: lockedTotal, perBenefit });
     }
+    if (beforeEmployment) return none("not_covered", `This expense predates your employment start date (${profile.employmentStartDate})`);
     return none(
       "out_of_period",
       `This receipt is from ${receipt.date.slice(0, 4)}; JimatKu only has the ${policy.benefitYear.start}..${policy.benefitYear.end} benefit year`
