@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import { createTestApp, setupTestEnv } from "./helpers.js";
+import { db } from "../src/db/index.js";
 
 // setup-env.ts already removes ILMU_API_KEY and points ILMU_BASE_URL at an unreachable
 // host with DEMO_FALLBACK=1, so /api/ea/parse exercises the offline sample fallback.
@@ -150,5 +151,39 @@ describe("GET /api/tax/cheatsheet", () => {
     expect(res.body.hasEa).toBe(false);
     const self = res.body.items.find((i: { id: string }) => i.id === "self_relief");
     expect(self.valueSen).toBe(900000);
+  });
+
+  it("safeEstimate splits proven vs unproven relief: proof-only refund vs full", async () => {
+    // EA with Aina's numbers.
+    await request(app)
+      .post("/api/ea/confirm")
+      .send({ ya: 2026, extraction: { employerName: "Acme Sdn Bhd", grossSalarySen: 5_400_000, epfEmployeeSen: 594_000, pcbPaidSen: 120_000 } })
+      .expect(201);
+    // One relief record WITH a receipt file (proven), one hand-added WITHOUT (unproven).
+    db.prepare("DELETE FROM receipts").run();
+    db.prepare(
+      `INSERT INTO files (id, user_id, original_name, mime, size_bytes, sha256, storage_name, purpose) VALUES ('sf1', 1, 'a.png', 'image/png', 10, 'sha1', 'st1', 'receipt')`
+    ).run();
+    const infoA = db
+      .prepare("INSERT INTO receipts (user_id, status, merchant_name, receipt_date, total_sen, file_id) VALUES (1, 'checked', 'With File', '2026-05-01', 10000, 'sf1')")
+      .run();
+    const infoB = db
+      .prepare("INSERT INTO receipts (user_id, status, merchant_name, receipt_date, total_sen, file_id) VALUES (1, 'checked', 'No File', '2026-05-02', 5000, NULL)")
+      .run();
+    const noFile = { id: Number(infoB.lastInsertRowid) };
+    const withFileId = Number(infoA.lastInsertRowid);
+    db.prepare("DELETE FROM tax_relief_records").run();
+    db.prepare("INSERT INTO tax_relief_records (user_id, receipt_id, ya, pool_code, item_code, amount_sen, status) VALUES (?,?,2026,'LIFESTYLE','LIFESTYLE',100000,'kept')").run(1, withFileId);
+    if (noFile) db.prepare("INSERT INTO tax_relief_records (user_id, receipt_id, ya, pool_code, item_code, amount_sen, status) VALUES (?,?,2026,'LIFESTYLE','LIFESTYLE',50000,'planned')").run(1, noFile.id);
+
+    const res = await request(app).get("/api/tax/cheatsheet").expect(200);
+    const safe = res.body.safeEstimate;
+    expect(safe).toBeTruthy();
+    expect(safe.provenReliefSen).toBe(100000);
+    expect(safe.unprovenReliefSen).toBe(50000);
+    // Full amount counts both; proof-only counts only the proven RM1,000.
+    expect(safe.fullAmountSen).toBeGreaterThan(safe.amountSen);
+    const receipt = res.body.items.find((i: { id: string }) => i.id === "receipt_relief");
+    expect(receipt.valueSen).toBe(150000);
   });
 });

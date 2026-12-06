@@ -1,0 +1,14 @@
+.git
+.claude
+.codex
+.agents
+.aws
+.ilmu
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/*.log
+**/*.tsbuildinfo
+server/data
+dev.sh

@@ -30,11 +30,12 @@ it.each(["fresh", "main", "LYF"])("keeps both branches' changes when upgrading a
     }
     runMigrations(db);
     runMigrations(db);
-    expect(db.prepare("SELECT MAX(version) AS v FROM schema_version").get()).toEqual({ v: 9 });
+    expect(db.prepare("SELECT MAX(version) AS v FROM schema_version").get()).toEqual({ v: 10 });
     for (const table of ["ea_records", "lesson_progress", "audit_findings", "claim_packs", "claim_pack_items", "import_batches", "budgets", "goals"]) {
       expect(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)).toBeTruthy();
     }
     expect(db.prepare("SELECT language, tax_year FROM users WHERE id = 1").get()).toEqual({ language: "en", tax_year: 2026 });
+    expect(db.prepare("SELECT later FROM audit_findings LIMIT 1").get()).toBeUndefined(); // table exists, empty
     expect(db.prepare("SELECT spending_category, total_sen FROM receipts WHERE id = ?").get(receiptId)).toEqual({ spending_category: null, total_sen: 1234 });
     expect(db.prepare("SELECT amount_sen, status FROM claims WHERE receipt_id = ?").get(receiptId)).toEqual({ amount_sen: 1234, status: "pending" });
     const active = db.prepare("SELECT config_json FROM policy_versions WHERE kind = 'insurance' AND status = 'active'").get() as { config_json: string };

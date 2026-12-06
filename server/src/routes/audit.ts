@@ -147,21 +147,27 @@ auditRouter.get(
     const input = gatherInput(year);
     if (!input) throw badRequest("facts_unavailable", "config/tax_facts.json failed to load");
     const findings = runPrefilingChecks(input);
-    const dismissed = new Set(
-      (
-        db
-          .prepare(`SELECT finding_id FROM audit_findings WHERE user_id = ? AND ya = ? AND dismissed = 1`)
-          .all(DEFAULT_USER_ID, year) as { finding_id: string }[]
-      ).map((r) => r.finding_id)
-    );
-    const open = findings.filter((f) => !dismissed.has(f.findingId));
+    // Two user states per finding: dismissed (resolved/ignored) and later
+    // ("I have the paper receipt, I'll upload it later" — pending, not high).
+    const stateRows = db
+      .prepare(`SELECT finding_id, dismissed, later FROM audit_findings WHERE user_id = ? AND ya = ?`)
+      .all(DEFAULT_USER_ID, year) as { finding_id: string; dismissed: number; later: number }[];
+    const dismissed = new Set(stateRows.filter((r) => r.dismissed === 1).map((r) => r.finding_id));
+    const later = new Set(stateRows.filter((r) => r.later === 1 && r.dismissed === 0).map((r) => r.finding_id));
+
+    const dismissedFindings = findings.filter((f) => dismissed.has(f.findingId));
+    const pendingFindings = findings.filter((f) => later.has(f.findingId) && !dismissed.has(f.findingId));
+    const open = findings.filter((f) => !dismissed.has(f.findingId) && !later.has(f.findingId));
     const highOpen = open.some((f) => f.severity === "high");
+    // "later" R1s stay visible as pending but never block the green tick.
     res.json({
       ya: year,
-      checksPassed: open.length === 0,
+      checksPassed: open.length === 0 && pendingFindings.length === 0,
       greenTick: !highOpen,
       openFindings: open,
-      dismissedCount: findings.length - open.length,
+      pendingFindings,
+      pendingCount: pendingFindings.length,
+      dismissedCount: dismissedFindings.length,
     });
   })
 );
@@ -172,8 +178,21 @@ auditRouter.post(
   asyncHandler(async (req, res) => {
     const findingId = z.string().min(1).max(120).parse(req.params.findingId);
     db.prepare(
-      `INSERT INTO audit_findings (user_id, ya, finding_id, dismissed) VALUES (?, ?, ?, 1)
-       ON CONFLICT(user_id, ya, finding_id) DO UPDATE SET dismissed = 1`
+      `INSERT INTO audit_findings (user_id, ya, finding_id, dismissed, later) VALUES (?, ?, ?, 1, 0)
+       ON CONFLICT(user_id, ya, finding_id) DO UPDATE SET dismissed = 1, later = 0`
+    ).run(DEFAULT_USER_ID, getTaxFacts()?.taxYear ?? 2026, findingId);
+    res.json({ status: "ok" });
+  })
+);
+
+// POST /api/audit/prefiling/:findingId/later — "I have the paper receipt, I'll upload it later."
+auditRouter.post(
+  "/prefiling/:findingId/later",
+  asyncHandler(async (req, res) => {
+    const findingId = z.string().min(1).max(120).parse(req.params.findingId);
+    db.prepare(
+      `INSERT INTO audit_findings (user_id, ya, finding_id, dismissed, later) VALUES (?, ?, ?, 0, 1)
+       ON CONFLICT(user_id, ya, finding_id) DO UPDATE SET later = 1, dismissed = 0`
     ).run(DEFAULT_USER_ID, getTaxFacts()?.taxYear ?? 2026, findingId);
     res.json({ status: "ok" });
   })
@@ -185,8 +204,8 @@ auditRouter.post(
   asyncHandler(async (req, res) => {
     const findingId = z.string().min(1).max(120).parse(req.params.findingId);
     db.prepare(
-      `INSERT INTO audit_findings (user_id, ya, finding_id, dismissed) VALUES (?, ?, ?, 0)
-       ON CONFLICT(user_id, ya, finding_id) DO UPDATE SET dismissed = 0`
+      `INSERT INTO audit_findings (user_id, ya, finding_id, dismissed, later) VALUES (?, ?, ?, 0, 0)
+       ON CONFLICT(user_id, ya, finding_id) DO UPDATE SET dismissed = 0, later = 0`
     ).run(DEFAULT_USER_ID, getTaxFacts()?.taxYear ?? 2026, findingId);
     res.json({ status: "ok" });
   })

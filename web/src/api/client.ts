@@ -160,6 +160,14 @@ export interface CheatsheetResponse {
   outcome: "refund" | "balanced" | "pay";
   amountSen: number;
   estimate: TaxEstimateResponse["result"];
+  safeEstimate: {
+    outcome: "refund" | "balanced" | "pay";
+    amountSen: number;
+    provenReliefSen: number;
+    unprovenReliefSen: number;
+    fullOutcome: "refund" | "balanced" | "pay";
+    fullAmountSen: number;
+  } | null;
   practiceMode: string;
   disclaimer: string;
 }
@@ -182,6 +190,8 @@ export interface PrefilingResponse {
   checksPassed: boolean;
   greenTick: boolean;
   openFindings: PrefilingFinding[];
+  pendingFindings: PrefilingFinding[];
+  pendingCount: number;
   dismissedCount: number;
 }
 
@@ -521,6 +531,7 @@ export const api = {
   // v3 audit + claim packs
   prefiling: (ya?: number) => get<PrefilingResponse>(`/api/audit/prefiling${ya ? `?ya=${ya}` : ""}`),
   dismissFinding: (findingId: string) => post<{ status: "ok" }>(`/api/audit/prefiling/${encodeURIComponent(findingId)}/dismiss`),
+  laterFinding: (findingId: string) => post<{ status: "ok" }>(`/api/audit/prefiling/${encodeURIComponent(findingId)}/later`),
   restoreFinding: (findingId: string) => post<{ status: "ok" }>(`/api/audit/prefiling/${encodeURIComponent(findingId)}/restore`),
   claimPacks: () => get<{ packs: ClaimPack[] }>("/api/claim-packs"),
   createClaimPack: (body: { title: string; receiptIds: number[]; note?: string }) => post<{ pack: ClaimPack }>("/api/claim-packs", body),

@@ -1,4 +1,5 @@
 import express, { type NextFunction, type Request, type Response } from "express";
+import path from "node:path";
 import { ZodError } from "zod";
 import { MulterError } from "multer";
 import { AppError } from "./lib/errors.js";
@@ -22,7 +23,7 @@ import { claimPacksRouter } from "./routes/claimPacks.js";
 import { importRouter } from "./routes/importCsv.js";
 import { statementsRouter } from "./routes/statements.js";
 import { budgetsRouter, goalsRouter } from "./routes/money.js";
-import { env } from "./config/env.js";
+import { env, REPO_ROOT } from "./config/env.js";
 
 export function createApp(): express.Express {
   const app = express();
@@ -62,6 +63,10 @@ export function createApp(): express.Express {
   app.use("/api", (req, res) => {
     res.status(404).json({ error: { code: "not_found", message: `no route for ${req.method} ${req.originalUrl}` } });
   });
+
+  if (env.NODE_ENV === "production") {
+    app.use(express.static(path.join(REPO_ROOT, "web", "dist")));
+  }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
