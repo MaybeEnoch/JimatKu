@@ -90,6 +90,11 @@ describe("review finding 1: total mismatch", () => {
     expect(res.body.error.code).toBe("receipt_incomplete");
   });
 });
+
+// ---------------------------------------------------------------------------
+// Finding 2: re-opening a rejected claim after an edit
+// ---------------------------------------------------------------------------
+
 describe("review finding 2: re-opening a rejected claim", () => {
   it("refuses when the receipt was edited since the rejection, and re-checking restores a fresh amount", async () => {
     // 1. Confirm the RM480 dental receipt: company claim RM300.
@@ -141,6 +146,11 @@ describe("review finding 2: re-opening a rejected claim", () => {
     expect(reopened[0]).toMatchObject({ id: claim.id, status: "pending", amount_sen: 30000 });
   });
 });
+
+// ---------------------------------------------------------------------------
+// Finding 3: a policy change after submission cannot consume committed money
+// ---------------------------------------------------------------------------
+
 describe("review finding 3: committed money is reserved", () => {
   it("an increased insurance cap cannot consume the money the company claim already took", async () => {
     // 1. A GP receipt for RM160: insurance RM80 (per-visit cap RM100 less the 20% non-panel
@@ -223,6 +233,31 @@ describe("review finding 4: possible relief cannot be locked", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Finding 8 (fast here, uses the same fixtures): summary relief follows the records
+// ---------------------------------------------------------------------------
+
+describe("review finding 8: summary relief follows the current records", () => {
+  it("cancelling a relief record updates the summary and the balances the same way", async () => {
+    const id = await uploadOne(app, example("01-dental-aina-rm480.png"));
+    const result = await confirm(app, id);
+    expect(result.reliefSen).toBeGreaterThan(0);
+
+    const summaryBefore = (await testRequest(app).get("/api/summary")).body;
+    expect(summaryBefore.reliefSen).toBe(result.reliefSen);
+
+    const relief = (db.prepare("SELECT id FROM tax_relief_records WHERE receipt_id = ? AND status = 'planned'").all(id) as { id: number }[])[0];
+    await testRequest(app).patch(`/api/tax-relief/${relief.id}`).send({ status: "cancelled" });
+
+    const summary = (await testRequest(app).get("/api/summary")).body;
+    const balances = (await testRequest(app).get("/api/balances")).body.tax;
+    expect(summary.reliefSen).toBe(0);
+    expect(summary.estTaxSavedSen).toBe(0);
+    expect(summary.reliefSen).toBe(balances.reliefSen);
+    expect(summary.estTaxSavedSen).toBe(balances.estTaxSavedSen);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Finding 5: a reset invalidates in-flight extraction work
 // ---------------------------------------------------------------------------
 
@@ -269,6 +304,7 @@ describe("review finding 5: reset versus in-flight extraction", () => {
     expect(row).toMatchObject({ merchant_name: "New Bookshop", total_sen: 5000, status: "ready" });
   });
 });
+
 // ---------------------------------------------------------------------------
 // Finding 6: a legacy v1 database is refused, not silently wiped
 // ---------------------------------------------------------------------------
