@@ -3,17 +3,13 @@ import { policyApi } from "../api/client";
 import { BookIcon, BriefcaseIcon, ChevronRightIcon, ShieldIcon, UserIcon } from "../components/Icons";
 import { SkeletonCard } from "../components/ui";
 import { useAppState, useLoad } from "../lib/appState";
-import { formatRM, humanize } from "../lib/format";
-
-const EMPLOYMENT: Record<string, string> = {
-  permanent_confirmed: "Permanent",
-  probation: "On probation",
-  contract_12m_plus: "Contract (12 months or more)",
-  intern_or_short_contract: "Intern or short contract",
-};
+import { formatRM } from "../lib/format";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 
 /** Account tab: who you are, your family, and the two sets of rules JimatKu checks against. */
 export default function AccountPage() {
+  const { t } = useTranslation();
   const { profile } = useAppState();
   const company = useLoad(() => policyApi("company").active(), []);
   const insurance = useLoad(() => policyApi("insurance").active(), []);
@@ -33,48 +29,48 @@ export default function AccountPage() {
           <div className="min-w-0">
             <h2 className="text-xl font-extrabold tracking-tight">{user.name}</h2>
             <p className="text-sm text-white/80">
-              {EMPLOYMENT[user.employmentType] ?? "Employee"}
+              {t(`account.employment.${user.employmentType}`) === `account.employment.${user.employmentType}` ? t("account.employee") : t(`account.employment.${user.employmentType}`)}
               {user.employerName ? ` · ${user.employerName}` : ""}
             </p>
           </div>
         </div>
         <div className="grid gap-4 p-5 sm:grid-cols-2">
-          <InfoRow Icon={BriefcaseIcon} tone="bg-emerald-100 text-emerald-700" label="Employer" value={user.employerName ?? "Not set"} />
-          <InfoRow Icon={ShieldIcon} tone="bg-sky-100 text-sky-700" label="Insurance plan" value={planName ?? "Not set"} />
+          <InfoRow Icon={BriefcaseIcon} tone="bg-emerald-100 text-emerald-700" label={t("account.employer")} value={user.employerName ?? t("account.notSet")} />
+          <InfoRow Icon={ShieldIcon} tone="bg-sky-100 text-sky-700" label={t("account.insurancePlan")} value={planName ?? t("account.notSet")} />
           <InfoRow
             Icon={UserIcon}
             tone="bg-violet-100 text-violet-700"
-            label="Chargeable income (est.)"
-            value={`${formatRM(user.estAnnualChargeableIncomeSen)} a year`}
+            label={t("account.chargeableIncome")}
+            value={t("account.perYear", { amount: formatRM(user.estAnnualChargeableIncomeSen) })}
           />
           <InfoRow
             Icon={UserIcon}
             tone="bg-violet-100 text-violet-700"
-            label="Tax bracket"
-            value={user.marginalTaxRatePercent != null ? `${user.marginalTaxRatePercent}%` : "Worked out from income"}
+            label={t("account.taxBracket")}
+            value={user.marginalTaxRatePercent != null ? `${user.marginalTaxRatePercent}%` : t("account.fromIncome")}
           />
         </div>
       </section>
 
       {/* Rules JimatKu checks against */}
       <section className="card p-5">
-        <h3 className="text-xs font-bold uppercase tracking-widest text-ink-faint">Your benefit rules</h3>
-        <p className="mt-1 text-xs text-ink-faint">Upload your handbook and policy. ILMU AI reads them into rules you can check and edit.</p>
+        <h3 className="text-xs font-bold uppercase tracking-widest text-ink-faint">{t("account.benefitRules")}</h3>
+        <p className="mt-1 text-xs text-ink-faint">{t("account.benefitRulesHint")}</p>
         <ul className="mt-3 divide-y divide-stone-100">
           <LinkRow
             href="#/handbook"
             Icon={BookIcon}
             tone="bg-emerald-600 text-white"
-            title="Company handbook"
-            detail={company.data ? (company.data.summary ?? "Not set up yet") : "Loading…"}
+            title={t("account.companyHandbook")}
+            detail={company.data ? (company.data.summary ?? t("account.notSetUpYet")) : t("account.loading")}
             meta={company.data?.version ? `Version ${company.data.version}` : null}
           />
           <LinkRow
             href="#/insurance"
             Icon={ShieldIcon}
             tone="bg-sky-600 text-white"
-            title="Insurance policy"
-            detail={insurance.data ? (insurance.data.summary ?? "Not set up yet") : "Loading…"}
+            title={t("account.insurancePolicy")}
+            detail={insurance.data ? (insurance.data.summary ?? t("account.notSetUpYet")) : t("account.loading")}
             meta={insurance.data?.version ? `Version ${insurance.data.version}` : null}
           />
         </ul>
@@ -87,13 +83,13 @@ export default function AccountPage() {
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-100 text-violet-700">
               <UserIcon className="h-4 w-4" />
             </span>
-            <h3 className="text-sm font-bold text-ink">Family on this account</h3>
+            <h3 className="text-sm font-bold text-ink">{t("account.family")}</h3>
           </div>
           <a href="#/profile" className="text-sm font-semibold text-brand-700 hover:underline">
-            Edit profile
+            {t("account.editProfile")}
           </a>
         </div>
-        <p className="mt-1 text-xs text-ink-faint">Receipts are matched to the right person by name, so each person's limits are tracked.</p>
+        <p className="mt-1 text-xs text-ink-faint">{t("account.familyHint")}</p>
         <ul className="mt-4 divide-y divide-stone-100">
           {members.map((m) => {
             const isSelf = m.relationship === "self";
@@ -103,12 +99,12 @@ export default function AccountPage() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-ink">{m.name}</p>
                   <p className="text-xs text-ink-faint">
-                    {isSelf ? "You (primary)" : humanize(m.relationship)} · {m.age} years
-                    {m.isDisabled ? " · OKU" : ""}
-                    {m.isStudying ? " · studying" : ""}
+                    {isSelf ? t("account.youPrimary") : t(`account.relationship.${m.relationship}`)} · {t("account.years", { age: m.age })}
+                    {m.isDisabled ? " · " + t("account.oku") : ""}
+                    {m.isStudying ? " · " + t("account.studying") : ""}
                   </p>
                 </div>
-                {isSelf && <span className="chip bg-brand-50 text-brand-700">Primary</span>}
+                {isSelf && <span className="chip bg-brand-50 text-brand-700">{t("account.primary")}</span>}
               </li>
             );
           })}
