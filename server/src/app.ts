@@ -13,6 +13,8 @@ import { balancesRouter } from "./routes/balances.js";
 import { remindersRouter } from "./routes/reminders.js";
 import { summaryRouter } from "./routes/summary.js";
 import { devRouter } from "./routes/dev.js";
+import { progressRouter } from "./routes/progress.js";
+import { taxRouter } from "./routes/tax.js";
 import { env } from "./config/env.js";
 
 export function createApp(): express.Express {
@@ -35,6 +37,8 @@ export function createApp(): express.Express {
   app.use("/api/balances", balancesRouter);
   app.use("/api/reminders", remindersRouter);
   app.use("/api/summary", summaryRouter);
+  app.use("/api/progress", progressRouter);
+  app.use("/api/tax", taxRouter);
   if (env.NODE_ENV !== "production") {
     app.use("/api/dev", devRouter);
   }

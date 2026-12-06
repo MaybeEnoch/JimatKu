@@ -39,6 +39,8 @@ const userApi = (u: {
   employment_start_date: string | null;
   est_annual_chargeable_income_sen: number;
   tax_resident: number;
+  language: string;
+  tax_year: number;
 }) => {
   const table = getReliefTable(2026);
   return {
@@ -48,6 +50,8 @@ const userApi = (u: {
     employmentStartDate: u.employment_start_date,
     estAnnualChargeableIncomeSen: u.est_annual_chargeable_income_sen,
     taxResident: u.tax_resident === 1,
+    language: u.language as "en" | "ms" | "zh",
+    taxYear: u.tax_year,
     marginalTaxRatePercent: table ? marginalTaxRatePercent(table, u.est_annual_chargeable_income_sen) : null,
   };
 };
@@ -78,6 +82,8 @@ const userPatchSchema = z
     employmentStartDate: z.string().refine(isRealDate, "not a real calendar date"),
     estAnnualChargeableIncomeSen: z.number().int().min(0),
     taxResident: z.boolean(),
+    language: z.enum(["en", "ms", "zh"]),
+    taxYear: z.number().int().min(2024).max(2030),
   })
   .partial();
 
@@ -88,6 +94,8 @@ const COLUMN_BY_FIELD: Record<string, string> = {
   employmentStartDate: "employment_start_date",
   estAnnualChargeableIncomeSen: "est_annual_chargeable_income_sen",
   taxResident: "tax_resident",
+  language: "language",
+  taxYear: "tax_year",
 };
 
 // PATCH /api/profile — update only provided fields; omitted fields stay unchanged.

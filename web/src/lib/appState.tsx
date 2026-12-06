@@ -5,6 +5,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { api } from "../api/client";
 import type { AiStatus, ProfileResponse } from "../api/types";
+import i18n, { isLanguage } from "../i18n";
 
 interface AppState {
   profile: ProfileResponse | null;
@@ -36,6 +37,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       .then((p) => {
         setProfile(p);
         setProfileError(null);
+        // The server remembers the language per user; apply it unless overridden this visit.
+        if (isLanguage(p.user.language) && i18n.language !== p.user.language && !localStorage.getItem("jimatku.language")) {
+          void i18n.changeLanguage(p.user.language);
+          document.documentElement.lang = p.user.language;
+        }
       })
       .catch((e: Error) => setProfileError(e.message));
     api.aiStatus().then(setAi).catch(() => setAi(null));

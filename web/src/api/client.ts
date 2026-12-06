@@ -35,6 +35,68 @@ export class ApiError extends Error {
   }
 }
 
+// ---------------------------------------------------------------------------
+// v3 journey: progress, tax facts, estimate
+// ---------------------------------------------------------------------------
+
+export interface ProgressResponse {
+  steps: { step: number; completedAt: string }[];
+  nextStep: number;
+}
+
+export interface FactMeta {
+  label: string;
+  value: unknown;
+  source_url: string;
+  last_checked: string;
+  verified: boolean;
+  note?: string;
+  unit?: string;
+}
+
+export interface TaxFactsResponse {
+  facts: {
+    taxYear: number;
+    bands: { fromSen: number; toSen: number | null; ratePercent: number }[];
+    filingThresholdSen: number;
+    reliefSelfSen: number;
+    reliefEpfCapSen: number;
+    reliefLifeEpfCombinedCapSen: number;
+    reliefSocsoEisCapSen: number;
+    rebateSen: number;
+    rebateMaxChargeableSen: number;
+  };
+  file: { facts: Record<string, FactMeta> };
+}
+
+export interface TaxEstimateInput {
+  employmentIncomeSen: number;
+  epfSen?: number;
+  socsoEisSen?: number;
+  lifeInsuranceSen?: number;
+  receiptReliefSen?: number;
+  pcbPaidSen?: number;
+  zakatPaidSen?: number;
+}
+
+export interface TaxEstimateResponse {
+  result: {
+    reliefsSen: number;
+    chargeableIncomeSen: number;
+    bands: { fromSen: number; toSen: number | null; ratePercent: number; taxableSen: number; taxSen: number }[];
+    taxBeforeRebateSen: number;
+    rebateSen: number;
+    taxAfterRebateSen: number;
+    zakatCreditSen: number;
+    pcbPaidSen: number;
+    finalTaxSen: number;
+    outcome: "refund" | "balanced" | "pay";
+    amountSen: number;
+    marginalRatePercent: number;
+  };
+  disclaimer: string;
+}
+
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
@@ -266,6 +328,12 @@ export const api = {
   balances: () => get<Balances>("/api/balances"),
   reminders: () => get<{ reminders: Reminder[] }>("/api/reminders"),
   summary: (year: number) => get<Summary>(`/api/summary?year=${year}`),
+
+  // v3 journey
+  progress: () => get<ProgressResponse>("/api/progress"),
+  completeStep: (step: number) => post<ProgressResponse>("/api/progress", { step }),
+  taxFacts: () => get<TaxFactsResponse>("/api/tax/facts"),
+  taxEstimate: (body: TaxEstimateInput) => post<TaxEstimateResponse>("/api/tax/estimate", body),
 };
 
 export type { BatchUploadResponse };

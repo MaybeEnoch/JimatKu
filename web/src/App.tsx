@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from "framer-motion";
 import type { ComponentType } from "react";
+import { useTranslation } from "react-i18next";
 import { api } from "./api/client";
-import { CameraIcon, ChartIcon, ListIcon, RefreshIcon, UserIcon } from "./components/Icons";
+import { CameraIcon, ChartIcon, ListIcon, MapIcon, RefreshIcon, UserIcon } from "./components/Icons";
 import { Button, ErrorBanner, ToastProvider, useConfirm, useToast } from "./components/ui";
 import { AppStateProvider, useAppState } from "./lib/appState";
 import { navigate, useRoute, type Route } from "./lib/router";
@@ -12,18 +13,25 @@ import ReceiptPage from "./pages/ReceiptPage";
 import PolicyPage from "./pages/PolicyPage";
 import ProfilePage from "./pages/ProfilePage";
 import AccountPage from "./pages/AccountPage";
+import JourneyPage from "./pages/JourneyPage";
+import { LANGUAGES, storeLanguage, type Language } from "./i18n";
+import "./i18n";
 
-/** The team's bottom-pill navigation: Snap first, then the dashboard, receipts and account. */
-const NAV: { route: "snap" | "dashboard" | "receipts" | "account"; href: string; label: string; Icon: ComponentType<{ className?: string }> }[] = [
-  { route: "snap", href: "/snap", label: "Snap", Icon: CameraIcon },
-  { route: "dashboard", href: "/dashboard", label: "Dashboard", Icon: ChartIcon },
-  { route: "receipts", href: "/receipts", label: "Receipts", Icon: ListIcon },
-  { route: "account", href: "/account", label: "Account", Icon: UserIcon },
+/** The team's bottom-pill navigation: Snap first, then the journey, dashboard, receipts and account. */
+const NAV: { route: "snap" | "journey" | "dashboard" | "receipts" | "account"; href: string; labelKey: string; Icon: ComponentType<{ className?: string }> }[] = [
+  { route: "snap", href: "/snap", labelKey: "nav.snap", Icon: CameraIcon },
+  { route: "journey", href: "/journey", labelKey: "nav.journey", Icon: MapIcon },
+  { route: "dashboard", href: "/dashboard", labelKey: "nav.dashboard", Icon: ChartIcon },
+  { route: "receipts", href: "/receipts", labelKey: "nav.receipts", Icon: ListIcon },
+  { route: "account", href: "/account", labelKey: "nav.account", Icon: UserIcon },
 ];
 
 /** Which bottom tab a page belongs to. */
 function tabOf(route: Route): string {
   switch (route.name) {
+    case "journey":
+    case "journeyStep":
+      return "journey";
     case "receipt":
       return "receipts";
     case "handbook":
@@ -49,6 +57,7 @@ function Shell() {
   const route = useRoute();
   const { profile, profileError, reload } = useAppState();
   const active = tabOf(route);
+  const { t } = useTranslation();
 
   return (
     <div className="min-h-screen bg-mist">
@@ -56,20 +65,20 @@ function Shell() {
       <main className="mx-auto w-full max-w-3xl px-4 pb-32 pt-5 sm:px-6 md:pb-28 lg:max-w-[60vw]">
         {profileError && !profile ? (
           <div className="space-y-4">
-            <ErrorBanner message={`Can't reach the JimatKu server (${profileError}).`} onRetry={reload} />
+            <ErrorBanner message={t("common.serverDown", { error: profileError })} onRetry={reload} />
             <div className="card flex flex-col items-center gap-3 p-8 text-center">
               <p className="text-sm text-ink-soft">
-                Is the API running? Start it with <code className="rounded bg-stone-100 px-1.5 py-0.5 text-xs">npm run dev</code> in{" "}
+                {t("common.serverDownHint")} <code className="rounded bg-stone-100 px-1.5 py-0.5 text-xs">npm run dev</code>{" "}
                 <code className="rounded bg-stone-100 px-1.5 py-0.5 text-xs">server/</code>.
               </p>
               <Button variant="secondary" onClick={reload}>
-                <RefreshIcon className="h-4 w-4" /> Retry
+                <RefreshIcon className="h-4 w-4" /> {t("actions.retry")}
               </Button>
             </div>
           </div>
         ) : (
           <AnimatePresence mode="wait">
-            <motion.div key={route.name === "receipt" ? `receipt-${route.id}` : route.name} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
+            <motion.div key={route.name === "receipt" ? `receipt-${route.id}` : route.name === "journeyStep" ? `journey-${route.step}` : route.name} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
               {route.name === "snap" && profile && <Greeting name={profile.user.name} />}
               <Page route={route} />
             </motion.div>
@@ -98,6 +107,10 @@ function Page({ route }: { route: Route }) {
       return <DashboardPage />;
     case "snap":
       return <SnapPage />;
+    case "journey":
+      return <JourneyPage />;
+    case "journeyStep":
+      return <JourneyPage step={route.step} />;
     case "receipts":
       return <ReceiptsPage />;
     case "receipt":
@@ -131,32 +144,43 @@ function Logo() {
 }
 
 function Header() {
-  const { ai, reload } = useAppState();
+  const { ai, profile, reload, setProfile } = useAppState();
   const toast = useToast();
   const { confirm, dialog } = useConfirm();
+  const { t, i18n } = useTranslation();
   const pill = !ai
     ? null
     : ai.configured && ai.reachable
-      ? { text: "ILMU AI connected", dot: "bg-emerald-500", tip: `Receipts: ${ai.receiptModel} · Documents: ${ai.docModel}` }
+      ? { text: t("header.aiConnected"), dot: "bg-emerald-500", tip: `Receipts: ${ai.receiptModel} · Documents: ${ai.docModel}` }
       : ai.configured
-        ? { text: "ILMU AI unreachable", dot: "bg-amber-500", tip: "Example files use saved results" }
-        : { text: "Offline demo mode", dot: "bg-amber-500", tip: "Example files use saved results" };
+        ? { text: t("header.aiUnreachable"), dot: "bg-amber-500", tip: t("header.offlineMode") }
+        : { text: t("header.offlineMode"), dot: "bg-amber-500", tip: t("header.offlineMode") };
 
   const reset = async () => {
     const ok = await confirm({
-      title: "Reset demo data?",
-      body: "This deletes every receipt, claim and uploaded file and restores the demo profile, handbook and insurance settings.",
-      confirmLabel: "Reset demo",
+      title: t("header.resetDemo") + "?",
+      body: t("resetBody"),
+      confirmLabel: t("header.resetDemo"),
       danger: true,
     });
     if (!ok) return;
     try {
       await api.reset();
-      toast.success("Demo data restored");
+      toast.success(t("resetDone"));
       reload();
       navigate("/");
     } catch (e) {
       toast.error((e as Error).message);
+    }
+  };
+
+  // Language is remembered per user: localStorage immediately, profile when the API is up.
+  const changeLanguage = (lang: Language) => {
+    i18n.changeLanguage(lang);
+    storeLanguage(lang);
+    document.documentElement.lang = lang;
+    if (profile) {
+      api.updateProfile({ language: lang }).then(setProfile).catch(() => {});
     }
   };
 
@@ -167,26 +191,27 @@ function Header() {
           <Logo />
           <div>
             <h1 className="text-lg font-extrabold tracking-tight text-ink sm:text-xl">JimatKu</h1>
-            <p className="-mt-0.5 hidden text-[11px] font-medium text-ink-faint sm:block">One receipt, three claims</p>
+            <p className="-mt-0.5 hidden text-[11px] font-medium text-ink-faint sm:block">{t("header.tagline")}</p>
           </div>
         </a>
         <div className="flex items-center gap-1.5">
+          <LanguageSwitcher current={i18n.language as Language} onChange={changeLanguage} />
           {pill && (
             <span className="chip border border-stone-200 bg-white py-1 text-ink-soft" title={pill.tip}>
               <span className={`h-2 w-2 rounded-full ${pill.dot}`} />
               <span className="hidden sm:inline">{pill.text}</span>
-              <span className="sm:hidden">{pill.text.startsWith("ILMU AI connected") ? "AI" : "Offline"}</span>
+              <span className="sm:hidden">{pill.text === t("header.aiConnected") ? "AI" : t("header.offline")}</span>
             </span>
           )}
           {import.meta.env.DEV && (
-            <Button size="sm" variant="ghost" onClick={reset} title="Reset demo data">
-              <span className="hidden sm:inline">Reset demo</span>
-              <span className="sm:hidden">Reset</span>
+            <Button size="sm" variant="ghost" onClick={reset} title={t("header.resetDemo")}>
+              <span className="hidden sm:inline">{t("header.resetDemo")}</span>
+              <span className="sm:hidden">{t("header.resetDemo")}</span>
             </Button>
           )}
           <button
             onClick={reload}
-            title="Refresh data"
+            title={t("header.refresh")}
             className="rounded-xl p-2 text-ink-faint transition-colors hover:bg-brand-50 hover:text-brand-700"
           >
             <RefreshIcon className="h-5 w-5" />
@@ -198,26 +223,48 @@ function Header() {
   );
 }
 
+/** Always-visible language switch (proposal section 7): EN / BM / 中文. */
+function LanguageSwitcher({ current, onChange }: { current: Language; onChange: (lang: Language) => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex rounded-xl border border-stone-200 bg-white p-0.5" role="group" aria-label={t("header.language")}>
+      {LANGUAGES.map((lang) => (
+        <button
+          key={lang}
+          onClick={() => onChange(lang)}
+          aria-pressed={lang === current}
+          className={`rounded-lg px-2 py-1 text-xs font-bold transition-colors ${
+            lang === current ? "bg-brand-600 text-white" : "text-ink-soft hover:bg-brand-50 hover:text-brand-700"
+          }`}
+        >
+          {t(`lang.${lang}`)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function BottomNav({ active }: { active: string }) {
+  const { t } = useTranslation();
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 pb-[env(safe-area-inset-bottom)]">
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-full bg-gradient-to-t from-mist via-mist/70 to-transparent" />
       <div className="relative mx-auto w-full max-w-3xl px-4 pb-3 sm:px-6 sm:pb-4 lg:max-w-[60vw]">
         <div className="flex justify-around gap-1 rounded-2xl border border-stone-200 bg-white/95 p-1.5 shadow-card backdrop-blur sm:p-2">
-          {NAV.map(({ route, href, label, Icon }) => {
+          {NAV.map(({ route, href, labelKey, Icon }) => {
             const on = active === route;
             return (
               <a
                 key={route}
                 href={`#${href}`}
                 aria-current={on ? "page" : undefined}
-                className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-xl px-2 py-2 transition-colors sm:flex-row sm:justify-center sm:gap-2 sm:py-2.5 ${
+                className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-xl px-1 py-2 transition-colors sm:flex-row sm:justify-center sm:gap-1 sm:px-2 sm:py-2.5 ${
                   on ? "text-white" : "text-ink-faint hover:bg-brand-50 hover:text-brand-700"
                 }`}
               >
                 {on && <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-xl bg-brand-600 shadow-pop" transition={{ type: "spring", stiffness: 400, damping: 32 }} />}
                 <Icon className="relative h-5 w-5 sm:h-6 sm:w-6" />
-                <span className="relative text-[11px] font-semibold sm:text-sm">{label}</span>
+                <span className="relative text-[10px] font-semibold sm:text-xs">{t(labelKey)}</span>
               </a>
             );
           })}
