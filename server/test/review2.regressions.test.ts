@@ -90,6 +90,57 @@ describe("review finding 1: total mismatch", () => {
     expect(res.body.error.code).toBe("receipt_incomplete");
   });
 });
+describe("review finding 2: re-opening a rejected claim", () => {
+  it("refuses when the receipt was edited since the rejection, and re-checking restores a fresh amount", async () => {
+    // 1. Confirm the RM480 dental receipt: company claim RM300.
+    const id = await uploadOne(app, example("01-dental-aina-rm480.png"));
+    await confirm(app, id);
+    const claim = activeClaims(id, "company")[0];
+    expect(claim.amount_sen).toBe(30000);
+
+    // 2. Submit, then reject.
+    expect((await testRequest(app).patch(`/api/claims/${claim.id}`).send({ status: "submitted" })).status).toBe(200);
+    expect((await testRequest(app).patch(`/api/claims/${claim.id}`).send({ status: "rejected", rejectedReason: "wrong form" })).status).toBe(200);
+
+    // 3. Correct the receipt to RM50; it goes back to ready with its claims cancelled.
+    await testRequest(app).patch(`/api/receipts/${id}`).send({
+      totalSen: 5000,
+      lineItems: [{ description: "Scaling", quantity: 1, unitPriceSen: 5000, amountSen: 5000, expenseType: "dental_routine", flags: {} }],
+    });
+
+    // 4. Re-opening the old rejected claim is refused: the receipt needs a re-check first.
+    const res = await testRequest(app).patch(`/api/claims/${claim.id}`).send({ status: "pending" });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("receipt_recheck_required");
+    expect(activeClaims(id)).toHaveLength(0);
+
+    // 5. After confirming the corrected receipt, a fresh RM50 claim exists (the old row
+    //    stays rejected with its obsolete RM300).
+    const result = await confirm(app, id);
+    expect(result.companyPaysSen).toBe(5000);
+    const fresh = activeClaims(id, "company");
+    expect(fresh).toHaveLength(1);
+    expect(fresh[0].amount_sen).toBe(5000);
+    expect(fresh[0].id).not.toBe(claim.id);
+    const old = db.prepare("SELECT status, amount_sen FROM claims WHERE id = ?").get(claim.id) as { status: string; amount_sen: number };
+    expect(old).toMatchObject({ status: "rejected", amount_sen: 30000 });
+  });
+
+  it("a rejected claim on an unedited receipt re-opens atomically and is recomputed", async () => {
+    const id = await uploadOne(app, example("01-dental-aina-rm480.png"));
+    await confirm(app, id);
+    const claim = activeClaims(id, "company")[0];
+    await testRequest(app).patch(`/api/claims/${claim.id}`).send({ status: "submitted" });
+    await testRequest(app).patch(`/api/claims/${claim.id}`).send({ status: "rejected", rejectedReason: "x" });
+
+    const res = await testRequest(app).patch(`/api/claims/${claim.id}`).send({ status: "pending" });
+    expect(res.status).toBe(200);
+    // The re-open happens inside the re-check transaction: the amount was recomputed.
+    const reopened = activeClaims(id, "company");
+    expect(reopened).toHaveLength(1);
+    expect(reopened[0]).toMatchObject({ id: claim.id, status: "pending", amount_sen: 30000 });
+  });
+});
 describe("review finding 3: committed money is reserved", () => {
   it("an increased insurance cap cannot consume the money the company claim already took", async () => {
     // 1. A GP receipt for RM160: insurance RM80 (per-visit cap RM100 less the 20% non-panel

@@ -166,7 +166,16 @@ claimsRouter.patch(
       } else if (body.status === "cancelled") {
         db.prepare("UPDATE claims SET status = 'cancelled', updated_at = ? WHERE id = ?").run(now, id);
       } else if (body.status === "pending") {
-        // rejected -> pending (re-open); the receipt is re-checked below so the amount fits the pool room left.
+        // rejected -> pending (re-open). The receipt must still be current: if it was edited
+        // after rejection it went back to ready/needs_review with its claims cancelled, and
+        // re-checking is the only path that can restore an amount for this receipt.
+        const receipt = db.prepare("SELECT status FROM receipts WHERE id = ?").get(claim.receipt_id) as { status: string } | undefined;
+        if (receipt && receipt.status !== "checked") {
+          throw conflict(
+            "receipt_recheck_required",
+            `the receipt was edited since this claim was rejected; re-check receipt ${claim.receipt_id} first`
+          );
+        }
         const active = db
           .prepare(
             `SELECT id FROM claims WHERE receipt_id = ? AND channel = ? AND COALESCE(benefit_id,'') = COALESCE(?,'')
@@ -174,14 +183,13 @@ claimsRouter.patch(
           )
           .get(claim.receipt_id, claim.channel, claim.benefit_id, id) as { id: number } | undefined;
         if (active) throw conflict("claim_exists", `claim ${active.id} already covers this benefit for the receipt`);
+        // Flip to pending first, then re-check inside the same transition: the recompute
+        // updates this row's amount in place, and a failed check rolls the transition back.
         db.prepare("UPDATE claims SET status = 'pending', rejected_reason = NULL, updated_at = ? WHERE id = ?").run(now, id);
+        checkReceipt(claim.receipt_id);
       }
     });
     tx();
-    if (body.status === "pending") {
-      const receipt = db.prepare("SELECT status FROM receipts WHERE id = ?").get(claim.receipt_id) as { status: string } | undefined;
-      if (receipt?.status === "checked") checkReceipt(claim.receipt_id);
-    }
 
     const updated = db.prepare("SELECT * FROM claims WHERE id = ?").get(id) as ClaimRow;
     const receipt = db
