@@ -51,8 +51,6 @@
     "reliefPossible": "possible",
     "reliefEmpty": "No reliefs yet. Snap a receipt to find them.",
     "viewReceipts": "View receipts",
-    "learnMore": "What is income tax? Learn more",
-    "open": "Open",
     "openMytax": "Open MyTax (official site)",
     "getTinLink": "Click to get your TIN",
     "tinHint": "Find your tax number (TIN) once, save it here, and copy it whenever you need it.",
@@ -89,7 +87,9 @@
       "5": "Find your reliefs",
       "6": "Estimate and prepare",
       "7": "After you submit"
-    }
+    },
+    "learnMoreTitle": "Income tax",
+    "learnMoreButton": "learn more"
   },
   "actions": {
     "copy": "Copy",

@@ -51,8 +51,6 @@
     "reliefPossible": "mungkin",
     "reliefEmpty": "Tiada pelepasan lagi. Tangkap resit untuk mencarinya.",
     "viewReceipts": "Lihat resit",
-    "learnMore": "Apa itu cukai pendapatan? Belajar lagi",
-    "open": "Buka",
     "openMytax": "Buka MyTax (laman rasmi)",
     "getTinLink": "Klik untuk dapatkan TIN anda",
     "tinHint": "Cari nombor cukai anda (TIN) sekali, simpan di sini, dan salin bila-bila masa diperlukan.",
@@ -89,7 +87,9 @@
       "5": "Cari pelepasan cukai anda",
       "6": "Anggar dan bersedia",
       "7": "Selepas anda hantar"
-    }
+    },
+    "learnMoreTitle": "Cukai pendapatan",
+    "learnMoreButton": "belajar lagi"
   },
   "actions": {
     "copy": "Salin",

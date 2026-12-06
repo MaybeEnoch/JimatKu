@@ -51,8 +51,6 @@
     "reliefPossible": "待确认",
     "reliefEmpty": "还没有减免。拍一张收据来寻找。",
     "viewReceipts": "查看收据",
-    "learnMore": "什么是所得税？了解更多",
-    "open": "打开",
     "openMytax": "打开 MyTax（官方网站）",
     "getTinLink": "点击获取你的税号 (TIN)",
     "tinHint": "只需找到一次你的税号 (TIN)，保存在这里，随时复制使用。",
@@ -89,7 +87,9 @@
       "5": "找出你的税务减免",
       "6": "估算并准备",
       "7": "提交之后"
-    }
+    },
+    "learnMoreTitle": "所得税",
+    "learnMoreButton": "了解更多"
   },
   "actions": {
     "copy": "复制",

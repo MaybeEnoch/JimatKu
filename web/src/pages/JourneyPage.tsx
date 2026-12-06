@@ -21,6 +21,7 @@ import { lessonsFor, type Lesson } from "../content/lessons";
 import { useAppState } from "../lib/appState";
 import { navigate } from "../lib/router";
 import { formatRM } from "../lib/format";
+import lhdnLogo from "../assets/lhdn-logo.png";
 
 interface FactsResponse {
   facts: { filingThresholdSen: number; taxYear: number };
@@ -183,22 +184,12 @@ function GuideOverview({ t, lessonFile, progress, completedSteps, facts, learnOp
 }) {
   const nextGuide = GUIDE_STEPS.find((s) => !completedSteps.includes(s)) ?? GUIDE_STEPS[GUIDE_STEPS.length - 1];
   const doneCount = GUIDE_STEPS.filter((s) => completedSteps.includes(s)).length;
-  const bg = lessonFile.steps[0]; // the "What is income tax?" background content
+  // All background explanations live here: step 0 (what is income tax) plus every
+  // guide's learn paragraphs, moved out of the tip cards into Learn more.
+  const background = [lessonFile.steps[0], ...GUIDE_STEPS.map((s) => lessonFile.steps[s])].filter(Boolean);
 
   return (
     <div className="space-y-4">
-      <button
-        type="button"
-        onClick={() => setLearnOpen(true)}
-        className="flex w-full items-center justify-between rounded-xl border border-stone-200 bg-white px-4 py-3 text-left shadow-card transition-colors hover:bg-brand-50"
-      >
-        <span className="flex items-center gap-2 text-sm font-semibold text-ink">
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-stone-100 text-xs font-bold text-ink-soft">i</span>
-          {t("journey.learnMore")}
-        </span>
-        <span className="text-xs font-bold text-brand-700">{t("journey.open")}</span>
-      </button>
-
       <div>
         <div className="flex justify-between text-xs font-semibold text-ink-soft">
           <span>{t("journey.completedSteps", { count: doneCount, total: GUIDE_STEPS.length })}</span>
@@ -238,15 +229,36 @@ function GuideOverview({ t, lessonFile, progress, completedSteps, facts, learnOp
         })}
       </div>
 
-      {learnOpen && bg && (
+      {/* Optional reading, at the bottom: smaller, with the LHDN mark. */}
+      <button
+        type="button"
+        onClick={() => setLearnOpen(true)}
+        className="flex w-full items-center justify-between rounded-xl border border-stone-200 bg-white/70 px-3 py-2 text-left transition-colors hover:bg-brand-50"
+      >
+        <span className="flex items-center gap-2 text-xs font-semibold text-ink-soft">
+          <img src={lhdnLogo} alt="" className="h-5 w-5 shrink-0 rounded-sm object-contain" />
+          {t("journey.learnMoreTitle")}
+        </span>
+        <span className="text-[11px] font-bold text-brand-700">{t("journey.learnMoreButton")}</span>
+      </button>
+
+      {learnOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/30 p-4 backdrop-blur-sm sm:items-center" onClick={() => setLearnOpen(false)}>
           <div className="card max-h-[80vh] w-full max-w-md overflow-y-auto p-6" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-lg font-extrabold text-ink">{bg.title}</h3>
-            <div className="mt-3 space-y-2.5 text-base leading-relaxed text-ink-soft">
-              {bg.learn.map((para, i) => (
-                <RichText key={i} text={para} />
-              ))}
+            <div className="flex items-center gap-2.5">
+              <img src={lhdnLogo} alt="" className="h-7 w-7 shrink-0 object-contain" />
+              <h3 className="text-lg font-extrabold text-ink">{t("journey.learnMoreTitle")}</h3>
             </div>
+            {background.map((lesson) => (
+              <div key={lesson.step} className="mt-4 first:mt-3">
+                {lesson.step !== 0 && <h4 className="label-base">{lesson.title}</h4>}
+                <div className="space-y-2.5 text-base leading-relaxed text-ink-soft">
+                  {lesson.learn.map((para, i) => (
+                    <RichText key={i} text={para} />
+                  ))}
+                </div>
+              </div>
+            ))}
             <Button className="mt-4 w-full" onClick={() => setLearnOpen(false)}>
               {t("journey.done")}
             </Button>
