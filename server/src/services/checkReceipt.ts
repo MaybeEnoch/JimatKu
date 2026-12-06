@@ -6,6 +6,7 @@ import { getReliefTable, marginalTaxRatePercent } from "../config/reliefs.js";
 import type { CompanyPolicy, InsurancePolicy } from "../config/policyTypes.js";
 import {
   companyPeriodKey,
+  allocate,
   emptyUsage,
   insuranceBenefitFor,
   insuranceClaimKey,
@@ -66,6 +67,20 @@ function insuranceAllocations(claim: {
       ? [{ lineItemId: li.lineItemId, benefitId: benefit.id, amountSen: li.insuranceSen }]
       : [];
   });
+}
+
+function companyAllocations(claim: {
+  check_id: number | null; policy_version_id: number | null; benefit_id: string | null; amount_sen: number;
+}): LockedClaim["allocations"] {
+  const check = db.prepare("SELECT result_json FROM check_results WHERE id = ?").get(claim.check_id) as { result_json: string } | undefined;
+  const version = db.prepare("SELECT config_json FROM policy_versions WHERE id = ?").get(claim.policy_version_id) as { config_json: string } | undefined;
+  if (!check || !version) return undefined;
+  const benefit = (JSON.parse(version.config_json) as CompanyPolicy).benefits.find((b) => b.id === claim.benefit_id);
+  const lines = (JSON.parse(check.result_json) as CheckResult).lineItems.filter((li) => li.companySen > 0 && (
+    li.companyBenefitId ? li.companyBenefitId === claim.benefit_id : benefit?.coveredExpenseTypes.includes(li.expenseType as LineItemRow["expense_type"])
+  ));
+  const parts = allocate(claim.amount_sen, lines.map((li) => li.companySen));
+  return lines.map((li, i) => ({ lineItemId: li.lineItemId, benefitId: claim.benefit_id!, amountSen: parts[i] }));
 }
 
 /** Usage by other receipts in the periods this receipt falls in. */
@@ -223,7 +238,7 @@ export function buildEngineInput(r: ReceiptRow, items: LineItemRow[]): EngineInp
       status: c.status,
       submittedAt: c.submitted_at,
       poolKey: c.pool_key,
-      ...(c.channel === "insurance" ? { allocations: insuranceAllocations(c) } : {}),
+      allocations: c.channel === "insurance" ? insuranceAllocations(c) : companyAllocations(c),
     })),
     lockedReliefs: lockedReliefs.map<LockedRelief>((l) => ({ poolCode: l.pool_code, itemCode: l.item_code, amountSen: l.amount_sen, status: l.status })),
   };

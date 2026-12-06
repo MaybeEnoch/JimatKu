@@ -84,12 +84,20 @@ export function runCompany(input: EngineInput, ledger: Ledger): { outcome: Chann
   const lockedTotal = input.lockedClaims
     .filter((x) => x.channel === "company")
     .reduce((s, x) => s + x.amountSen, 0);
-  if (lockedTotal > 0) ledger.release(lockedTotal);
   for (const c of input.lockedClaims.filter((x) => x.channel === "company")) {
+    ledger.release(c.amountSen, c.allocations);
     const b = policy.benefits.find((x) => x.id === c.benefitId);
     const covered = receipt.lineItems.filter((it) => ledger.left(it.id) > 0 && (!b || b.coveredExpenseTypes.includes(it.expenseType)));
     const ids = (covered.length ? covered : receipt.lineItems.filter((it) => ledger.left(it.id) > 0)).map((it) => it.id);
-    ledger.pay("company", ids, c.amountSen);
+    if (c.allocations) {
+      for (const a of c.allocations) {
+        ledger.pay("company", [a.lineItemId], a.amountSen);
+        ledger.companyBenefitIds.set(a.lineItemId, a.benefitId);
+      }
+    } else {
+      ledger.pay("company", ids, c.amountSen);
+      for (const id of ids) ledger.companyBenefitIds.set(id, c.benefitId ?? "unknown");
+    }
     if (b) {
       lockedIds.add(b.id);
       add(companyPoolKey(b, member.id), c.amountSen);
@@ -227,7 +235,13 @@ export function runCompany(input: EngineInput, ledger: Ledger): { outcome: Chann
     add(pool, cap);
     add(`${pool}|${monthKey}`, cap);
     if (cap <= 0) continue;
-    if (!passed) cap = ledger.pay("company", items.map((it) => it.id), cap).reduce((s, n) => s + n, 0);
+    if (!passed) {
+      const parts = ledger.pay("company", items.map((it) => it.id), cap);
+      cap = parts.reduce((s, n) => s + n, 0);
+      items.forEach((it, i) => {
+        if (parts[i] > 0) ledger.companyBenefitIds.set(it.id, b.id);
+      });
+    }
     if (cap < sum) items.forEach((it) => ledger.note(it.id, `Company: ${b.name} pays up to its limit`));
     amountSen += cap;
     const limit = limitOf(b);

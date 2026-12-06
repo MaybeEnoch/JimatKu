@@ -78,6 +78,7 @@ export function runCheck(input: EngineInput): EngineOutput {
         insuranceSen: ledger.insurance.get(it.id) ?? 0,
         insuranceBenefitId: ledger.insuranceBenefitIds.get(it.id),
         companySen: ledger.company.get(it.id) ?? 0,
+        companyBenefitId: ledger.companyBenefitIds.get(it.id),
         netSen: ledger.left(it.id),
         reliefSen: ledger.relief.get(it.id) ?? 0,
         notes: ledger.notes.get(it.id) ?? [],

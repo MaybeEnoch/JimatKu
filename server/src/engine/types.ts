@@ -94,7 +94,7 @@ export interface LockedClaim {
   status: "submitted" | "paid";
   submittedAt: string | null;
   poolKey: string;
-  /** Original insurance payments, retained when another benefit is re-checked. */
+  /** Original payments, retained when another benefit is re-checked. */
   allocations?: { lineItemId: number; benefitId: string; amountSen: number }[];
 }
 
@@ -189,6 +189,7 @@ export interface CheckLineItem {
   insuranceSen: number;
   insuranceBenefitId?: string;
   companySen: number;
+  companyBenefitId?: string;
   netSen: number;
   reliefSen: number;
   notes: string[];

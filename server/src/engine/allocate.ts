@@ -38,6 +38,7 @@ export class Ledger {
   readonly insurance = new Map<number, number>();
   readonly insuranceBenefitIds = new Map<number, string>();
   readonly company = new Map<number, number>();
+  readonly companyBenefitIds = new Map<number, string>();
   readonly relief = new Map<number, number>();
   readonly notes = new Map<number, string[]>();
   private budgetSen: number;
