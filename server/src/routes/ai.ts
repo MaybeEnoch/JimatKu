@@ -18,14 +18,13 @@ async function checkReachable(): Promise<Reachability> {
   let reachable = false;
   let availableModels: string[] = [];
   if (aiConfigured) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 5000);
       const res = await fetch(`${env.ILMU_BASE_URL}/models`, {
         headers: { Authorization: `Bearer ${env.ILMU_API_KEY}` },
         signal: controller.signal,
       });
-      clearTimeout(timer);
       if (res.ok) {
         const json = (await res.json()) as { data?: { id?: string }[] };
         availableModels = (json.data ?? []).map((m) => m.id).filter((id): id is string => Boolean(id));
@@ -33,6 +32,8 @@ async function checkReachable(): Promise<Reachability> {
       }
     } catch {
       // unreachable; fall through with reachable:false
+    } finally {
+      clearTimeout(timer);
     }
   }
   cache = { reachable, availableModels, checkedAt: Date.now() };
