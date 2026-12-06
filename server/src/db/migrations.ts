@@ -2,16 +2,27 @@ import type Database from "better-sqlite3";
 
 type Migration = { version: number; name: string; up: (db: Database.Database) => void };
 
+/** Tables of the legacy v1 schema (pre-versioned, from the first prototype). */
+const LEGACY_V1_TABLES = ["claims", "receipts", "relief_rules", "insurance", "benefits", "users"];
+
+/** The v1 schema cannot be migrated into the current one, so opening a v1 database must
+ *  fail loudly instead of dropping the user's data. */
+class LegacySchemaError extends Error {
+  constructor(path: string) {
+    super(
+      `database ${path} uses the old v1 prototype schema, which cannot be upgraded automatically. ` +
+        `Back it up and delete it (or move it away) to start fresh with the demo data. ` +
+        `No data has been changed.`
+    );
+    this.name = "LegacySchemaError";
+  }
+}
+
 const migration2 = (db: Database.Database): void => {
-  // Drop the legacy v1 tables if they exist.
-  db.exec(`
-    DROP TABLE IF EXISTS claims;
-    DROP TABLE IF EXISTS receipts;
-    DROP TABLE IF EXISTS relief_rules;
-    DROP TABLE IF EXISTS insurance;
-    DROP TABLE IF EXISTS benefits;
-    DROP TABLE IF EXISTS users;
-  `);
+  // Any legacy v1 table present means this file holds data from the first prototype;
+  // refuse rather than drop it silently (see LegacySchemaError).
+  const present = LEGACY_V1_TABLES.filter((t) => tableExists(db, t));
+  if (present.length > 0) throw new LegacySchemaError(db.name);
 
   db.exec(`
     CREATE TABLE users (
@@ -261,14 +272,26 @@ const migrations: Migration[] = [
   },
 ];
 
+function tableExists(db: Database.Database, name: string): boolean {
+  return (db.prepare("SELECT 1 AS one FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) ?? false) !== false;
+}
+
 export function runMigrations(db: Database.Database): void {
   db.exec("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime('now')))");
   const current = (db.prepare("SELECT COALESCE(MAX(version), 0) AS v FROM schema_version").get() as { v: number }).v;
   for (const m of migrations) {
     if (m.version <= current) continue;
-    db.transaction(() => {
-      m.up(db);
-      db.prepare("INSERT INTO schema_version (version) VALUES (?)").run(m.version);
-    })();
+    try {
+      db.transaction(() => {
+        m.up(db);
+        db.prepare("INSERT INTO schema_version (version) VALUES (?)").run(m.version);
+      })();
+    } catch (err) {
+      if (err instanceof LegacySchemaError) {
+        // Surface it as a clear startup failure, never a silent data drop.
+        console.error(`[db] ${err.message}`);
+      }
+      throw err;
+    }
   }
 }

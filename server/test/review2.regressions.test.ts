@@ -138,3 +138,48 @@ describe("review finding 5: reset versus in-flight extraction", () => {
     expect(row).toMatchObject({ merchant_name: "New Bookshop", total_sen: 5000, status: "ready" });
   });
 });
+// ---------------------------------------------------------------------------
+// Finding 6: a legacy v1 database is refused, not silently wiped
+// ---------------------------------------------------------------------------
+
+describe("review finding 6: legacy schema", () => {
+  it("opening a v1 database fails loudly and keeps its data", async () => {
+    const { mkdtempSync, rmSync } = await import("node:fs");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    const Database = (await import("better-sqlite3")).default;
+    const { openDatabase, closeDatabase } = await import("../src/db/index.js");
+
+    const dir = mkdtempSync(path.join(os.tmpdir(), "jimatku-legacy-"));
+    const dbPath = path.join(dir, "legacy.sqlite");
+    const legacy = new Database(dbPath);
+    // The v1 schema (commit 062f1c2) with one receipt in it.
+    legacy.exec(`
+      CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, employer TEXT NOT NULL, insurance_plan TEXT NOT NULL, family_members TEXT NOT NULL DEFAULT '[]');
+      CREATE TABLE receipts (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id), merchant TEXT NOT NULL, amount_sen INTEGER NOT NULL, receipt_date TEXT NOT NULL, category TEXT NOT NULL, patient TEXT NOT NULL);
+      INSERT INTO users (name, employer, insurance_plan) VALUES ('Aina', 'Acme', 'MyHealth');
+      INSERT INTO receipts (user_id, merchant, amount_sen, receipt_date, category, patient) VALUES (1, 'Klinik', 10000, '2026-06-01', 'dental', 'Aina');
+    `);
+    legacy.close();
+
+    // Close the test singleton first: openDatabase must actually open the legacy file.
+    closeDatabase();
+    let error: unknown;
+    try {
+      openDatabase(dbPath);
+    } catch (err) {
+      error = err;
+    }
+    expect(error).toBeTruthy();
+    expect((error as Error).message).toMatch(/old v1 prototype schema/i);
+
+    // ...and the data is still there, untouched.
+    const check = new Database(dbPath);
+    expect((check.prepare("SELECT COUNT(*) AS n FROM receipts").get() as { n: number }).n).toBe(1);
+    check.close();
+
+    rmSync(dir, { recursive: true, force: true });
+    // Drop the singleton the failed open never set, so the next test re-opens the test DB.
+    closeDatabase();
+  });
+});
