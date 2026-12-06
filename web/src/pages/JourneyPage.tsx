@@ -9,14 +9,16 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { api } from "../api/client";
 import type { EaRecord } from "../api/client";
+import type { ReliefRecord } from "../api/types";
 import { Button, ErrorBanner, Pill } from "../components/ui";
 import { Term } from "../components/Term";
 import EaDecoder from "../components/EaDecoder";
 import PayOrRefund from "../components/PayOrRefund";
 import CheatSheet from "../components/CheatSheet";
-import { lessonsFor, JOURNEY_TOTAL, type Lesson } from "../content/lessons";
+import { lessonsFor, type Lesson } from "../content/lessons";
 import { useAppState } from "../lib/appState";
 import { navigate } from "../lib/router";
+import { formatRM } from "../lib/format";
 
 interface FactsResponse {
   facts: { filingThresholdSen: number; taxYear: number };
@@ -111,7 +113,7 @@ export default function JourneyPage({ step: stepParam }: { step?: number }) {
         <Button size="sm" variant="ghost" onClick={() => navigate("/journey")}>
           ← {t("journey.back")}
         </Button>
-        <span className="chip bg-brand-50 text-brand-700">{t("journey.stepOf", { step: lesson.step, total: JOURNEY_TOTAL })}</span>
+        <span className="chip bg-brand-50 text-brand-700">{t("journey.stepOf", { step: GUIDE_STEPS.indexOf(lesson.step) + 1, total: GUIDE_STEPS.length })}</span>
       </div>
 
       <div className="card border-2 border-brand-200 p-4">
@@ -120,14 +122,12 @@ export default function JourneyPage({ step: stepParam }: { step?: number }) {
             {GUIDE_STEPS.indexOf(lesson.step) + 1}
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-extrabold leading-tight text-ink">{lesson.title}</h2>
-            <div className="mt-1.5 space-y-2 text-sm leading-relaxed text-ink-soft">
-              {/* Guide tips show only the action-relevant lines, not the whole lecture. */}
-              {lesson.learn.slice(0, 2).map((para, i) => (
-                <RichText key={i} text={para} />
-              ))}
+            <div className="flex items-center flex-wrap gap-2">
+              <h2 className="text-lg font-extrabold leading-tight text-ink">{lesson.title}</h2>
+              {stepDone && <Pill tone="success">{t("journey.completed")}</Pill>}
             </div>
-            {stepDone && <Pill tone="success">{t("journey.completed")}</Pill>}
+            {/* Guidance only: the short what-to-do line, no explanations. */}
+            <p className="mt-1 text-sm leading-relaxed text-ink-soft">{t(`journey.guide.${lesson.step}`)}</p>
           </div>
         </div>
       </div>
@@ -316,17 +316,9 @@ function GuideDo({ lesson, t, ea, eaVersion, onEaSaved, onActed }: {
     );
   }
 
-  // Step 5: snap receipts — the existing waterfall lives on the Snap tab.
+  // Step 5: reliefs pulled from the user's receipt history, plus the snap entry point.
   if (lesson.action.kind === "waterfall") {
-    return (
-      <div className="card p-5">
-        <h3 className="label-base">DO</h3>
-        <p className="text-sm text-ink-soft">{tt("journey.waterfallHint")}</p>
-        <Button className="mt-3 w-full" onClick={() => { onActed(); navigate("/snap"); }}>
-          📷 {tt("journey.goSnap")}
-        </Button>
-      </div>
-    );
+    return <ReliefHistory onActed={onActed} />;
   }
 
   // Step 6: the "Pay or refund?" estimate + cheat sheet.
@@ -366,6 +358,107 @@ function ConfirmDo({ onActed }: { onActed: () => void }) {
       {t("journey.markComplete")}
     </Button>
   );
+}
+
+// ---------------------------------------------------------------------------
+// Step 5: reliefs found in the user's receipt history.
+// ---------------------------------------------------------------------------
+
+function ReliefHistory({ onActed }: { onActed: () => void }) {
+  const { t } = useTranslation();
+  const { version } = useAppState();
+  const [records, setRecords] = useState<ReliefRecord[] | null>(null);
+  const [summary, setSummary] = useState<{ reliefSen: number; possibleReliefSen: number; receiptsCount: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [acted, setActed] = useState(false);
+
+  useEffect(() => {
+    api.reliefs(2026).then(setRecords).catch((e: Error) => setError(e.message));
+    api.summary(2026).then(setSummary).catch(() => setSummary(null));
+  }, [version]);
+
+  const done = acted;
+  const confirm = () => {
+    setActed(true);
+    onActed();
+  };
+
+  return (
+    <div className="space-y-4">
+      {error && <ErrorBanner message={error} onRetry={() => setError(null)} />}
+      {!records ? (
+        <div className="card p-8 text-center">
+          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-brand-200 border-t-brand-600" />
+        </div>
+      ) : records.length === 0 ? (
+        <div className="card p-5">
+          <p className="text-sm text-ink-soft">{t("journey.reliefEmpty")}</p>
+          <Button className="mt-3 w-full" onClick={() => { confirm(); navigate("/snap"); }}>
+            📷 {t("journey.goSnap")}
+          </Button>
+        </div>
+      ) : (
+        <div className="card p-5">
+          <h3 className="label-base">{t("journey.reliefFoundTitle")}</h3>
+          {summary && (
+            <p className="text-sm font-bold text-violet-700">
+              {formatRM(summary.reliefSen)} {t("journey.reliefConfirmed")}
+              {summary.possibleReliefSen > 0 && (
+                <span className="font-semibold text-violet-400"> · +{formatRM(summary.possibleReliefSen)} {t("journey.reliefPossible")}</span>
+              )}
+            </p>
+          )}
+          <ul className="mt-3 divide-y divide-stone-100">
+            {records.map((r) => (
+              <li key={r.id} className="flex items-center justify-between gap-2 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-ink">{r.merchantName ?? t(`cheatsheet.labels.receipt_relief`)}</p>
+                  <p className="text-[11px] text-ink-faint">
+                    {poolLabel(r.poolCode, r.itemCode)} · {reliefStatus(r.status)}
+                  </p>
+                </div>
+                <span className="shrink-0 text-sm font-bold tabular-nums text-ink">{formatRM(r.amountSen)}</span>
+              </li>
+            ))}
+          </ul>
+          <Button variant="ghost" className="mt-3 w-full" onClick={() => navigate("/receipts")}>
+            {t("journey.viewReceipts")}
+          </Button>
+          <Button className="mt-2 w-full" variant={done ? "secondary" : "primary"} onClick={confirm}>
+            {done ? `✓ ${t("journey.completed")}` : t("journey.markComplete")}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Human label for a relief pool (config names are English; that's the taxonomy). */
+function poolLabel(poolCode: string, itemCode: string): string {
+  const POOLS: Record<string, string> = {
+    MEDICAL_SELF_FAMILY: "Medical",
+    PARENT_CARE: "Parent care",
+    LIFESTYLE: "Lifestyle",
+    SPORTS: "Sports",
+    EDUCATION_SELF: "Education",
+    CHILDCARE: "Childcare",
+    GREEN: "Green",
+    TOURISM: "Tourism",
+    DISABILITY_EQUIPMENT: "Equipment",
+    BREASTFEEDING: "Breastfeeding",
+  };
+  void itemCode;
+  return POOLS[poolCode] ?? poolCode;
+}
+
+function reliefStatus(status: string): string {
+  const KEY: Record<string, string> = {
+    planned: "possible",
+    kept: "confirmed",
+    filed: "filed",
+    cancelled: "cancelled",
+  };
+  return KEY[status] ?? status;
 }
 
 // ---------------------------------------------------------------------------
