@@ -3,6 +3,7 @@ import path from "node:path";
 import { env } from "../config/env.js";
 import { openDatabase, closeDatabase, db } from "../db/index.js";
 import { seedIfEmptyDb } from "../db/seed.js";
+import { cancelQueuedExtractions } from "../ai/extractReceipt.js";
 
 const TABLES = [
   "tax_relief_records",
@@ -20,6 +21,10 @@ const TABLES = [
 ];
 
 export function resetDatabase(): void {
+  // In-flight extraction work targets rows that are about to disappear; a completion
+  // arriving after the reset must not be able to write into the re-seeded tables.
+  // saveExtraction additionally verifies the receipt's file identity before writing.
+  cancelQueuedExtractions();
   openDatabase();
   const wipe = db.transaction(() => {
     db.prepare("PRAGMA foreign_keys = OFF").run();

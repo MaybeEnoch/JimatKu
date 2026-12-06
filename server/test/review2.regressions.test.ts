@@ -90,3 +90,51 @@ describe("review finding 1: total mismatch", () => {
     expect(res.body.error.code).toBe("receipt_incomplete");
   });
 });
+
+// ---------------------------------------------------------------------------
+// Finding 5: a reset invalidates in-flight extraction work
+// ---------------------------------------------------------------------------
+
+describe("review finding 5: reset versus in-flight extraction", () => {
+  it("a completion arriving after a reset cannot overwrite the new entry at the same id", async () => {
+    // A receipt id that an old, still-running extraction would save into.
+    const { saveExtraction } = await import("../src/services/receipts.js");
+    const { db } = await import("../src/db/index.js");
+
+    // 1. The "old" extraction was started for receipt 1 (uploaded, extracting).
+    const user = (db.prepare("SELECT id FROM users").get() as { id: number }).id;
+    db.prepare(`INSERT INTO receipts (id, user_id, status, total_sen) VALUES (1, ?, 'extracting', 0)`).run(user);
+
+    // 2. The database is reset while the AI response is pending.
+    resetDatabase();
+
+    // 3. A new manual entry gets id 1 (integer primary keys are reused).
+    const created = await testRequest(app).post("/api/receipts/manual").send({
+      documentType: "receipt",
+      merchantName: "New Bookshop",
+      date: "2026-11-20",
+      patientMemberId: aid(),
+      totalSen: 5000,
+      lineItems: [{ description: "Book", quantity: 1, unitPriceSen: 5000, amountSen: 5000, expenseType: "book", flags: {} }],
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.id).toBe(1);
+
+    // 4. The old AI response completes with the dental example data.
+    const { exampleReceipts } = await import("../src/ai/extractReceipt.js");
+    const dental = structuredClone(exampleReceipts().find((e) => e.fileName.includes("01-dental"))!.extraction);
+    let rejected = false;
+    try {
+      saveExtraction(1, dental, "ai", "test-model");
+    } catch {
+      rejected = true; // the entry is not in 'extracting': the stale job is discarded
+    }
+    expect(rejected).toBe(true);
+
+    // The new entry is untouched.
+    const row = db.prepare("SELECT merchant_name, total_sen, status FROM receipts WHERE id = 1").get() as
+      | { merchant_name: string | null; total_sen: number; status: string }
+      | undefined;
+    expect(row).toMatchObject({ merchant_name: "New Bookshop", total_sen: 5000, status: "ready" });
+  });
+});

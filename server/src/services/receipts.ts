@@ -202,6 +202,12 @@ export function saveExtraction(
 ): ReceiptStatus {
   const members = activeMembers();
   const tx = db.transaction((): ReceiptStatus => {
+    // The extraction must still belong to this entry: after a reset (or any replacement),
+    // the same id can hold a different receipt, and a stale job must not overwrite it.
+    const current = getReceiptRow(receiptId);
+    if (!current || current.status !== "extracting") {
+      throw new Error(`receipt ${receiptId} is no longer being read; discarding the extraction`);
+    }
     const warnings = [...e.warnings];
     if (source === "fallback" && !warnings.includes(OFFLINE_DEMO_WARNING)) warnings.push(OFFLINE_DEMO_WARNING);
     const now = today();

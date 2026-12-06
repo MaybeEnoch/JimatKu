@@ -95,9 +95,35 @@ function fallbackFor(sha256: string | null): ExtractedReceipt | null {
 // One receipt
 // ---------------------------------------------------------------------------
 
+/** Identity of the entry an extraction was started for, so a stale completion cannot
+ *  overwrite a different entry that reuses the id after a reset. */
+interface JobOrigin {
+  fileId: string | null;
+  sha256: string | null;
+}
+
+function extractionStillCurrent(receiptId: number, origin: JobOrigin): boolean {
+  const row = getReceiptRow(receiptId);
+  return (
+    row !== null &&
+    row.file_id === origin.fileId &&
+    row.sha256 === origin.sha256 &&
+    (row.status === "uploaded" || row.status === "extracting")
+  );
+}
+
 export async function extractReceipt(receiptId: number): Promise<void> {
   const r = getReceiptRow(receiptId);
   if (!r) return;
+  const origin: JobOrigin = { fileId: r.file_id, sha256: r.sha256 };
+  // A reset (or any replacement of the entry) invalidates this job: drop it instead of
+  // overwriting whatever now lives at this receipt id.
+  const guard = (): boolean => {
+    if (extractionStillCurrent(receiptId, origin)) return true;
+    console.log(`[receipt] extraction for receipt ${receiptId} discarded: the entry was replaced or reset`);
+    return false;
+  };
+  if (!guard()) return;
   setStage(receiptId, "extracting", "Reading receipt", 40);
   try {
     const file = r.file_id
@@ -136,18 +162,19 @@ export async function extractReceipt(receiptId: number): Promise<void> {
       if (!(err instanceof IlmuError)) console.error("[receipt] extraction failed", err);
       const fb = code === "file_missing" ? null : fallbackFor(r.sha256);
       if (!fb) {
-        failReceipt(receiptId, code, HUMAN[code] ?? HUMAN.internal_error);
+        if (guard()) failReceipt(receiptId, code, HUMAN[code] ?? HUMAN.internal_error);
         return;
       }
       extraction = fb;
       source = "fallback";
     }
+    if (!guard()) return;
     setStage(receiptId, "extracting", "Categorising items", 70);
     setStage(receiptId, "extracting", "Checking details", 90);
     saveExtraction(receiptId, extraction, source, model);
   } catch (err) {
     console.error("[receipt] could not save extraction", err);
-    failReceipt(receiptId, "internal_error", HUMAN.internal_error);
+    if (guard()) failReceipt(receiptId, "internal_error", HUMAN.internal_error);
   }
 }
 
@@ -163,6 +190,11 @@ const idleWaiters: (() => void)[] = [];
 export function enqueueExtraction(receiptIds: number[]): void {
   queue.push(...receiptIds);
   setImmediate(pump);
+}
+
+/** Drop everything still waiting for a worker: a reset invalidated those receipts. */
+export function cancelQueuedExtractions(): void {
+  queue.length = 0;
 }
 
 function pump(): void {
