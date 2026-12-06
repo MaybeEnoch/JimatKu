@@ -7,6 +7,8 @@ import type { CompanyPolicy, InsurancePolicy } from "../config/policyTypes.js";
 import {
   companyPeriodKey,
   emptyUsage,
+  insuranceBenefitFor,
+  insuranceClaimKey,
   insurancePeriod,
   runCheck,
   type CheckResult,
@@ -29,6 +31,40 @@ interface UserRow {
   employment_type: string;
   employment_start_date: string | null;
   est_annual_chargeable_income_sen: number;
+}
+
+const engineLineItems = (items: LineItemRow[]): EngineInput["receipt"]["lineItems"] => items.map((li) => ({
+  id: li.id,
+  description: li.description,
+  quantity: li.quantity,
+  unitPriceSen: li.unit_price_sen,
+  amountSen: li.amount_sen,
+  expenseType: li.expense_type,
+  flags: JSON.parse(li.flags_json),
+}));
+
+/** Recover a claim's original payments using the policy and check saved on that claim. */
+function insuranceAllocations(claim: {
+  receipt_id: number; check_id: number | null; policy_version_id: number | null; benefit_id: string | null;
+}): LockedClaim["allocations"] {
+  const check = db.prepare("SELECT result_json FROM check_results WHERE id = ?").get(claim.check_id) as { result_json: string } | undefined;
+  const version = db.prepare("SELECT config_json FROM policy_versions WHERE id = ?").get(claim.policy_version_id) as { config_json: string } | undefined;
+  if (!check || !version) return undefined;
+  const config = JSON.parse(version.config_json) as InsurancePolicy;
+  const r = getReceiptRow(claim.receipt_id)!;
+  const receipt = {
+    documentType: r.document_type as EngineInput["receipt"]["documentType"],
+    lineItems: engineLineItems(getLineItems(claim.receipt_id)),
+  };
+  return (JSON.parse(check.result_json) as CheckResult).lineItems.flatMap((li) => {
+    const item = receipt.lineItems.find((it) => it.id === li.lineItemId);
+    const benefit = li.insuranceBenefitId
+      ? config.benefits.find((b) => b.id === li.insuranceBenefitId)
+      : item && insuranceBenefitFor(config, receipt, item);
+    return benefit && insuranceClaimKey(benefit) === claim.benefit_id && li.insuranceSen > 0
+      ? [{ lineItemId: li.lineItemId, benefitId: benefit.id, amountSen: li.insuranceSen }]
+      : [];
+  });
 }
 
 /** Usage by other receipts in the periods this receipt falls in. */
@@ -130,8 +166,8 @@ export function buildEngineInput(r: ReceiptRow, items: LineItemRow[]): EngineInp
   const table = getReliefTable(ya);
   const rateTable = table ?? getReliefTable(2026);
   const locked = db
-    .prepare("SELECT channel, benefit_id, amount_sen, insured_share_sen, status, submitted_at, pool_key FROM claims WHERE receipt_id = ? AND status IN ('submitted','paid')")
-    .all(r.id) as { channel: "company" | "insurance"; benefit_id: string | null; amount_sen: number; insured_share_sen: number; status: "submitted" | "paid"; submitted_at: string | null; pool_key: string }[];
+    .prepare("SELECT receipt_id, check_id, policy_version_id, channel, benefit_id, amount_sen, insured_share_sen, status, submitted_at, pool_key FROM claims WHERE receipt_id = ? AND status IN ('submitted','paid')")
+    .all(r.id) as { receipt_id: number; check_id: number; policy_version_id: number; channel: "company" | "insurance"; benefit_id: string | null; amount_sen: number; insured_share_sen: number; status: "submitted" | "paid"; submitted_at: string | null; pool_key: string }[];
   const lockedReliefs = db
     .prepare("SELECT pool_code, item_code, amount_sen, status FROM tax_relief_records WHERE receipt_id = ? AND status IN ('kept','filed')")
     .all(r.id) as { pool_code: string; item_code: string; amount_sen: number; status: "kept" | "filed" }[];
@@ -145,15 +181,7 @@ export function buildEngineInput(r: ReceiptRow, items: LineItemRow[]): EngineInp
       diagnosis: r.diagnosis,
       totalSen: r.total_sen,
       preApprovalConfirmed: r.pre_approval_confirmed === 1,
-      lineItems: items.map((li) => ({
-        id: li.id,
-        description: li.description,
-        quantity: li.quantity,
-        unitPriceSen: li.unit_price_sen,
-        amountSen: li.amount_sen,
-        expenseType: li.expense_type,
-        flags: JSON.parse(li.flags_json),
-      })),
+      lineItems: engineLineItems(items),
     },
     member: {
       id: member.id,
@@ -181,6 +209,7 @@ export function buildEngineInput(r: ReceiptRow, items: LineItemRow[]): EngineInp
       status: c.status,
       submittedAt: c.submitted_at,
       poolKey: c.pool_key,
+      ...(c.channel === "insurance" ? { allocations: insuranceAllocations(c) } : {}),
     })),
     lockedReliefs: lockedReliefs.map<LockedRelief>((l) => ({ poolCode: l.pool_code, itemCode: l.item_code, amountSen: l.amount_sen, status: l.status })),
   };

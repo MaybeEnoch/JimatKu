@@ -8,6 +8,7 @@ import {
   type ChannelOutcome,
   type EngineInput,
   type EngineLineItem,
+  type EngineReceipt,
   type PerBenefit,
   type PlannedClaim,
 } from "./types.js";
@@ -49,6 +50,29 @@ export function exclusionHits(rule: ExclusionRule, item: EngineLineItem): boolea
 
 const HOSPITAL_CLAIM = "hospitalisation";
 
+export const insuranceClaimKey = (b: InsuranceBenefitItem) => b.group === "hospitalisation" ? HOSPITAL_CLAIM : b.id;
+
+/** Use the same benefit mapping for new payments and saved claim allocations. */
+export function insuranceBenefitFor(
+  policy: InsurancePolicy,
+  receipt: Pick<EngineReceipt, "documentType" | "lineItems">,
+  item: EngineLineItem
+): InsuranceBenefitItem | undefined {
+  const candidates = policy.benefits.filter(
+    (b) => b.enabled && b.expenseTypes.includes(item.expenseType) && flagsSatisfied(b.requires, item.flags)
+  );
+  if (receipt.documentType === "hospital_bill") {
+    const hosp = candidates.filter((b) => b.group === "hospitalisation");
+    return hosp.find((b) => !b.timeWindow) ?? hosp[0] ?? candidates[0];
+  }
+  const outpatient = candidates.filter((b) => b.group !== "hospitalisation");
+  const specific = outpatient.find((b) => b.requires && Object.keys(b.requires).length > 0);
+  const rider = outpatient.filter((b) => b.group === "outpatient_rider");
+  const anySpecialist = receipt.lineItems.some((it) => it.expenseType === "specialist_consultation");
+  const preferred = rider.find((b) => b.id === (anySpecialist ? "opd_specialist" : "opd_gp"));
+  return specific ?? preferred ?? rider[0] ?? outpatient[0];
+}
+
 interface ClaimGroup {
   key: string; // claim benefit id
   name: string;
@@ -62,30 +86,62 @@ export function runInsurance(
   input: EngineInput,
   ledger: Ledger
 ): { outcome: ChannelOutcome; claims: PlannedClaim[] } {
+  const { receipt, member, today } = input;
+  const locked = input.lockedClaims.filter((c) => c.channel === "insurance");
+  const lockedSen = locked.reduce((s, c) => s + c.amountSen, 0);
+  const lockedBenefits: PerBenefit[] = [];
+  const lockedItems = new Set<number>();
+  const lockedUsage = new Map<string, number>();
+  const addLockedUsage = (pool: string, amount: number) => lockedUsage.set(pool, (lockedUsage.get(pool) ?? 0) + amount);
+  const lockedReason = `Submitted or paid insurance: ${formatRM(lockedSen)}`;
   const none = (status: ChannelOutcome["status"], reason: string, extra: Partial<ChannelOutcome> = {}) => ({
-    outcome: { status, amountSen: 0, reason, citations: [], ...extra },
+    outcome: {
+      status: lockedSen > 0 ? "locked" as const : status,
+      amountSen: lockedSen,
+      reason: lockedSen > 0 ? lockedReason : reason,
+      citations: [],
+      ...extra,
+      ...(lockedSen > 0 ? { perBenefit: lockedBenefits } : {}),
+    },
     claims: [] as PlannedClaim[],
   });
-  const { receipt, member, today } = input;
   const medical = receipt.lineItems.filter((it) => MEDICAL_EXPENSE_TYPES.has(it.expenseType));
+
+  // Restore only this benefit's original lines, then continue with the mutable benefits.
+  for (const c of locked) {
+    const matching = medical.filter((it) => {
+      const b = input.insurance && insuranceBenefitFor(input.insurance.config, receipt, it);
+      return b && insuranceClaimKey(b) === c.benefitId;
+    });
+    const covered = matching.length ? matching : medical;
+    const parts = allocate(c.amountSen, covered.map((it) => ledger.left(it.id)));
+    const allocations = c.allocations ?? covered.map((it, i) => ({
+      lineItemId: it.id,
+      benefitId: c.benefitId ?? "unknown",
+      amountSen: parts[i],
+    }));
+    ledger.release(c.amountSen, c.allocations);
+    addLockedUsage(c.poolKey, c.amountSen);
+    for (const a of allocations) {
+      ledger.pay("insurance", [a.lineItemId], a.amountSen);
+      ledger.insuranceBenefitIds.set(a.lineItemId, a.benefitId);
+      lockedItems.add(a.lineItemId);
+      const pool = `insurance:${a.benefitId}:member:${member.id}`;
+      if (pool !== c.poolKey) addLockedUsage(pool, a.amountSen);
+    }
+    lockedBenefits.push({
+      benefitId: c.benefitId ?? "unknown",
+      benefitName: input.insurance?.config.benefits.find((b) => b.id === c.benefitId)?.name ?? c.benefitId ?? "Insurance",
+      amountSen: c.amountSen,
+      limitSen: null,
+      remainingAfterSen: null,
+      poolKey: c.poolKey,
+      locked: true,
+    });
+  }
   if (medical.length === 0) return none("not_applicable", "Not a medical expense");
   if (!input.insurance) return none("not_applicable", "No insurance policy is set up");
   const policy = input.insurance.config;
-
-  // Locked: the claim was already submitted or paid; keep its amount, do not recompute.
-  // Its amount was reserved up front in runCheck; booking it here hands the reservation
-  // back so the per-item ledger and the payer budget stay in sync.
-  const locked = input.lockedClaims.filter((c) => c.channel === "insurance");
-  if (locked.length > 0) {
-    const total = locked.reduce((s, c) => s + c.amountSen, 0);
-    const ids = medical.map((it) => it.id);
-    ledger.release(total);
-    ledger.pay("insurance", ids, total);
-    const c = locked[0];
-    return none("locked", `${c.status === "paid" ? "Paid" : "Submitted"}${c.submittedAt ? ` on ${c.submittedAt.slice(0, 10)}` : ""}, ${formatRM(total)}`, {
-      amountSen: total,
-    });
-  }
 
   const insured = policy.insuredPersons.find((p) => matchMember(p.name, [{ id: member.id, name: member.name, aliases: member.aliases }]));
   if (!insured) return none("not_covered", `${member.name} is not an insured person on ${policy.planName}`);
@@ -120,10 +176,9 @@ export function runInsurance(
   const reasons: string[] = [];
 
   // Exclusions and benefit mapping per item
-  const isHospitalBill = receipt.documentType === "hospital_bill";
-  const anySpecialist = medical.some((it) => it.expenseType === "specialist_consultation");
   const mapped: { item: EngineLineItem; benefit: InsuranceBenefitItem }[] = [];
   for (const item of medical) {
+    if (lockedItems.has(item.id)) continue;
     const amount = ledger.left(item.id);
     if (amount <= 0) continue;
     const excl = policy.exclusions.find((r) => exclusionHits(r, item));
@@ -134,20 +189,8 @@ export function runInsurance(
       cite(excl.source);
       continue;
     }
-    const candidates = policy.benefits.filter(
-      (b) => b.enabled && b.expenseTypes.includes(item.expenseType) && flagsSatisfied(b.requires, item.flags)
-    );
-    let chosen: InsuranceBenefitItem | undefined;
-    if (isHospitalBill) {
-      const hosp = candidates.filter((b) => b.group === "hospitalisation");
-      chosen = hosp.find((b) => !b.timeWindow) ?? hosp[0] ?? candidates[0];
-    } else {
-      const outpatient = candidates.filter((b) => b.group !== "hospitalisation");
-      const specific = outpatient.find((b) => b.requires && Object.keys(b.requires).length > 0);
-      const rider = outpatient.filter((b) => b.group === "outpatient_rider");
-      const preferred = rider.find((b) => b.id === (anySpecialist ? "opd_specialist" : "opd_gp"));
-      chosen = specific ?? preferred ?? rider[0] ?? outpatient[0];
-    }
+    const chosen = insuranceBenefitFor(policy, receipt, item);
+    if (chosen && locked.some((c) => c.benefitId === insuranceClaimKey(chosen))) continue;
     if (!chosen) {
       notCoveredSen += amount;
       ledger.note(item.id, "Insurance: not covered by your plan");
@@ -168,7 +211,7 @@ export function runInsurance(
       ? `insurance:${HOSPITAL_CLAIM}:member:${member.id}`
       : `insurance:${b.limitGroupId ?? b.id}:member:${member.id}`;
   for (const { item, benefit } of mapped) {
-    const key = benefit.group === "hospitalisation" ? HOSPITAL_CLAIM : benefit.id;
+    const key = insuranceClaimKey(benefit);
     const name = benefit.group === "hospitalisation" ? "Hospitalisation" : benefit.name;
     if (!groups.has(key)) groups.set(key, { key, name, poolKey: poolFor(benefit), items: [], copay: 0, coInsurance: 0 });
     groups.get(key)!.items.push({ item, benefit, eligible: ledger.left(item.id) });
@@ -176,11 +219,11 @@ export function runInsurance(
   }
 
   // Limits per benefit
-  const poolUsedNow = new Map<string, number>();
+  const poolUsedNow = new Map(lockedUsage);
   const used = (pool: string) => (input.usage.insurance[pool] ?? 0) + (poolUsedNow.get(pool) ?? 0);
   const take = (pool: string, n: number) => poolUsedNow.set(pool, (poolUsedNow.get(pool) ?? 0) + n);
   let overallLeft =
-    policy.overallAnnualLimitSen == null ? Number.MAX_SAFE_INTEGER : Math.max(0, policy.overallAnnualLimitSen - input.usage.insuranceOverallUsed);
+    policy.overallAnnualLimitSen == null ? Number.MAX_SAFE_INTEGER : Math.max(0, policy.overallAnnualLimitSen - input.usage.insuranceOverallUsed - lockedSen);
   let poolEmpty = false;
 
   for (const g of groups.values()) {
@@ -237,7 +280,7 @@ export function runInsurance(
   let copaySen = 0;
   let coInsuranceSen = 0;
   let coInsLeft =
-    policy.coInsurance?.capPerYearSen == null ? Number.MAX_SAFE_INTEGER : Math.max(0, policy.coInsurance.capPerYearSen - input.usage.coInsuranceUsed);
+    policy.coInsurance?.capPerYearSen == null ? Number.MAX_SAFE_INTEGER : Math.max(0, policy.coInsurance.capPerYearSen - input.usage.coInsuranceUsed - locked.filter((c) => c.benefitId === HOSPITAL_CLAIM).reduce((s, c) => s + c.insuredShareSen, 0));
   for (const g of groups.values()) {
     for (const b of new Set(g.items.map((r) => r.benefit))) {
       if (!b.copay) continue;
@@ -262,7 +305,7 @@ export function runInsurance(
   const daysLeft = diffDays(deadline, today);
   const breakdown = { eligibleSen, notCoveredSen, excessSen, copaySen, coInsuranceSen };
 
-  const perBenefit: PerBenefit[] = [];
+  const perBenefit: PerBenefit[] = [...lockedBenefits];
   const claims: PlannedClaim[] = [];
   let amountSen = 0;
   const passed = deadline < today;
@@ -274,7 +317,12 @@ export function runInsurance(
     if (!passed) {
       // insurer's payout spread over the items in proportion to what was eligible on each;
       // `booked` is what actually fit the receipt's remaining payer room
-      booked = ledger.pay("insurance", g.items.map((r) => r.item.id), pays, g.items.map((r) => r.eligible)).reduce((s, n) => s + n, 0);
+      const parts = ledger.pay("insurance", g.items.map((r) => r.item.id), pays, g.items.map((r) => r.eligible));
+      booked = parts.reduce((s, n) => s + n, 0);
+      g.items.forEach((r, i) => {
+        if (parts[i] > 0) ledger.insuranceBenefitIds.set(r.item.id, r.benefit.id);
+      });
+      if (booked === 0) continue;
       claims.push({
         channel: "insurance",
         benefitId: g.key,
@@ -305,13 +353,13 @@ export function runInsurance(
   if (copaySen > 0) parts.push(`${formatRM(copaySen)} co-payment`);
   if (coInsuranceSen > 0) parts.push(`${formatRM(coInsuranceSen)} co-insurance`);
   if (notCoveredSen > 0) parts.push(`${formatRM(notCoveredSen)} not covered`);
-  const first = perBenefit[0];
+  const first = perBenefit.find((b) => !b.locked)!;
   const reason = `${perBenefit.map((p) => p.benefitName).join(", ")}: eligible ${formatRM(eligibleSen)}${parts.length ? `; you bear ${parts.join(", ")}` : ""}`;
 
   return {
     outcome: {
       status: passed ? "deadline_passed" : "claimable",
-      amountSen,
+      amountSen: amountSen + lockedSen,
       reason: passed ? `The ${policy.claimRules.submissionWindowDays}-day claim window ended on ${deadline}` : reason,
       deadline,
       daysLeft,

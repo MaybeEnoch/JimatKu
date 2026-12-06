@@ -24,7 +24,7 @@ export function runCheck(input: EngineInput): EngineOutput {
   // first and whatever a policy change now allows: a mutable channel can spend at most the
   // room left after every locked claim, so new allocations can never consume money another
   // channel has already claimed on this receipt.
-  for (const c of input.lockedClaims) ledger.reserve(c.amountSen);
+  for (const c of input.lockedClaims) ledger.reserve(c.amountSen, c.allocations);
 
   let insurance: ChannelOutcome = { status: "not_applicable", amountSen: 0, reason: "", citations: [] };
   let company: ChannelOutcome = { status: "not_applicable", amountSen: 0, reason: "", citations: [] };
@@ -76,6 +76,7 @@ export function runCheck(input: EngineInput): EngineOutput {
         expenseType: it.expenseType,
         amountSen: it.amountSen,
         insuranceSen: ledger.insurance.get(it.id) ?? 0,
+        insuranceBenefitId: ledger.insuranceBenefitIds.get(it.id),
         companySen: ledger.company.get(it.id) ?? 0,
         netSen: ledger.left(it.id),
         reliefSen: ledger.relief.get(it.id) ?? 0,

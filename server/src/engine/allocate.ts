@@ -36,6 +36,7 @@ export function allocate(total: number, weights: number[]): number[] {
 export class Ledger {
   readonly remaining = new Map<number, number>();
   readonly insurance = new Map<number, number>();
+  readonly insuranceBenefitIds = new Map<number, string>();
   readonly company = new Map<number, number>();
   readonly relief = new Map<number, number>();
   readonly notes = new Map<number, string[]>();
@@ -71,13 +72,15 @@ export class Ledger {
   }
 
   /** Commit money to a submitted/paid claim so no mutable channel can spend it first. */
-  reserve(amountSen: number): void {
+  reserve(amountSen: number, allocations: { lineItemId: number; amountSen: number }[] = []): void {
     this.budgetUsedSen += Math.max(0, amountSen);
+    for (const a of allocations) this.remaining.set(a.lineItemId, this.left(a.lineItemId) - a.amountSen);
   }
 
   /** Give reserved money back when the locked claim's own channel turn books it. */
-  release(amountSen: number): void {
+  release(amountSen: number, allocations: { lineItemId: number; amountSen: number }[] = []): void {
     this.budgetUsedSen = Math.max(0, this.budgetUsedSen - Math.max(0, amountSen));
+    for (const a of allocations) this.remaining.set(a.lineItemId, this.left(a.lineItemId) + a.amountSen);
   }
 
   /** Cap for new tax relief, set once the payers are done: what the user actually bore. */
