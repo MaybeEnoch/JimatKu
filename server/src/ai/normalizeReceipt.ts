@@ -44,14 +44,15 @@ export function parseReceiptExtraction(raw: unknown): ExtractedReceipt {
     const unit = toSen(li.unitPriceSen);
     let amount = toSen(li.amountSen);
     if (amount == null && unit != null) amount = unit * quantity;
+    if (amount == null) throw new Error("no readable amount on a receipt item");
     const type = typeof li.expenseType === "string" && KNOWN.has(li.expenseType) ? li.expenseType : "other";
     if (type !== li.expenseType) warnings.push(`Unknown category '${String(li.expenseType)}' on '${String(li.description)}' set to other`);
     const conf = typeof li.confidence === "number" ? li.confidence : Number(li.confidence);
     return {
       description: typeof li.description === "string" && li.description.trim() ? li.description.trim() : "Item",
       quantity,
-      unitPriceSen: unit ?? amount ?? 0,
-      amountSen: amount ?? 0,
+      unitPriceSen: unit ?? amount,
+      amountSen: amount,
       expenseType: type,
       flags: isObj(li.flags) ? Object.fromEntries(Object.entries(li.flags).filter(([, v]) => typeof v === "boolean")) : {},
       confidence: Number.isFinite(conf) ? Math.min(1, Math.max(0, conf)) : 0.5,
