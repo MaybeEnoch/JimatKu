@@ -22,6 +22,7 @@ import {
   getLineItems,
   getMember,
   getReceiptRow,
+  receiptDateIssues,
   reviewIssues,
   type LineItemRow,
   type ReceiptRow,
@@ -242,6 +243,8 @@ export function checkReceipt(receiptId: number): CheckResult {
       throw new AppError(422, "receipt_incomplete", "review the receipt before checking it", reviewIssues(r, items, company ?? null));
     }
     const items = getLineItems(receiptId);
+    const dateIssues = receiptDateIssues(r);
+    if (dateIssues.length > 0) throw new AppError(422, "receipt_incomplete", "review the receipt dates before checking it", dateIssues);
     const input = buildEngineInput(r, items);
     const { result, claims, reliefs } = runCheck(input);
 

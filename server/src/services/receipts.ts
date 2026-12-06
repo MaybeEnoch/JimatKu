@@ -117,11 +117,20 @@ export interface ReviewIssue {
   message: string;
 }
 
+export function receiptDateIssues(r: Pick<ReceiptRow, "receipt_date" | "discharge_date">): ReviewIssue[] {
+  const issues: ReviewIssue[] = [];
+  const now = today();
+  if (!r.receipt_date) issues.push({ path: "date", message: "The receipt date is missing." });
+  else if (r.receipt_date > now) issues.push({ path: "date", message: "The receipt date cannot be in the future." });
+  if (r.discharge_date && r.discharge_date > now) issues.push({ path: "dischargeDate", message: "The discharge date cannot be in the future." });
+  return issues;
+}
+
 export function reviewIssues(r: ReceiptRow, items: LineItemRow[], company: CompanyPolicy | null): ReviewIssue[] {
   const issues: ReviewIssue[] = [];
   const member = getMember(r.patient_member_id);
   if (!member || member.archived) issues.push({ path: "patientMemberId", message: "Who was this for?" });
-  if (!r.receipt_date) issues.push({ path: "date", message: "The receipt date is missing." });
+  issues.push(...receiptDateIssues(r));
   if (items.length === 0) issues.push({ path: "lineItems", message: "Add at least one item." });
   items.forEach((it, i) => {
     if ((it.confidence ?? 1) < 0.7) issues.push({ path: `lineItems.${i}`, message: `Please check "${it.description}".` });
