@@ -258,6 +258,14 @@ export function checkReceipt(receiptId: number): CheckResult {
       throw new AppError(500, "check_invariant", "planned and locked claims must match the channel totals");
     }
     if (result.reliefSen > result.outOfPocketSen) {
+      if (input.lockedReliefs.length > 0) {
+        throw new AppError(
+          409,
+          "locked_relief_conflict",
+          "The recalculated reimbursements conflict with kept or filed tax relief. Cancel the affected relief records, then re-check the receipt.",
+          { receiptId, reliefSen: result.reliefSen, outOfPocketSen: result.outOfPocketSen }
+        );
+      }
       throw new AppError(500, "check_invariant", "tax relief cannot exceed the out-of-pocket amount");
     }
 
