@@ -271,31 +271,32 @@ function BalancesSection() {
                   .filter((p) => p.usedSen > 0 || p.possibleSen > 0 || ["MEDICAL_SELF_FAMILY", "LIFESTYLE", "PARENT_CARE"].includes(p.poolCode))
                   .map((p) => (
                     <li key={p.poolCode}>
-                      <div className="flex items-baseline justify-between gap-3 text-sm">
-                        <span className="font-semibold leading-snug">{p.name}</span>
-                        <span className="shrink-0 text-xs tabular-nums text-ink-soft">
-                          {formatRM(p.usedSen)} / {formatRM(p.limitSen)}
+                      <div>
+                        <p className="text-sm font-semibold leading-snug">{p.name}</p>
+                        <div className="mt-1">
+                          <ReliefRadarBar used={p.usedSen} possible={p.possibleSen} limit={p.limitSen} />
+                        </div>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-soft">
+                          <span className="font-bold tabular-nums text-ink">{formatRM(p.usedSen)}</span>
+                          <span className="tabular-nums">of {formatRM(p.limitSen)} limit</span>
                           {p.possibleSen > 0 && (
-                            <span className="ml-1.5 text-violet-500" title="Possible relief, waiting for a receipt">
+                            <span className="tabular-nums text-violet-500" title="Possible relief, waiting for a receipt">
                               +{formatRM(p.possibleSen)} possible
                             </span>
                           )}
-                        </span>
-                      </div>
-                      <div className="mt-1.5">
-                        <ReliefRadarBar used={p.usedSen} possible={p.possibleSen} limit={p.limitSen} />
+                        </div>
                       </div>
                       <ul className="ml-3 mt-1.5 space-y-1 border-l-2 border-violet-100 pl-2">
                         {p.items
                           .filter((i) => i.usedSen > 0 || i.possibleSen > 0)
                           .map((i) => (
-                            <li key={i.itemCode} className="flex justify-between text-[11px] text-ink-soft">
-                              <span>{i.name}</span>
-                              <span className="tabular-nums">
-                                {formatRM(i.usedSen)}
-                                {i.possibleSen > 0 && <span className="text-violet-500"> +{formatRM(i.possibleSen)} possible</span>}
-                                {i.subLimitSen != null ? ` / ${formatRM(i.subLimitSen)}` : ""}
-                              </span>
+                            <li key={i.itemCode} className="text-[11px] text-ink-soft">
+                              <p className="leading-snug">{i.name}</p>
+                              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                <span className="font-semibold tabular-nums text-ink">{formatRM(i.usedSen)}</span>
+                                {i.possibleSen > 0 && <span className="tabular-nums text-violet-500">+{formatRM(i.possibleSen)} possible</span>}
+                                {i.subLimitSen != null && <span className="tabular-nums">/ {formatRM(i.subLimitSen)} cap</span>}
+                              </p>
                             </li>
                           ))}
                       </ul>
