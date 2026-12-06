@@ -49,7 +49,7 @@ export function runCompany(input: EngineInput, ledger: Ledger): { outcome: Chann
   const passed = deadline < today;
 
   const rule = policy.eligibility.rules.find((r) => r.employmentType === profile.employmentType);
-  const eligibleIds = rule ? rule.eligibleBenefitIds : "all";
+  const eligibleIds = rule ? rule.eligibleBenefitIds : [];
   const isEligible = (b: CompanyBenefit) => eligibleIds === "all" || eligibleIds.includes(b.id);
 
   const citations: SourceCitation[] = [];
