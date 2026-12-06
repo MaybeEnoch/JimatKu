@@ -7,6 +7,7 @@ export type Route =
   | { name: "journeyStep"; step: number }
   | { name: "dashboard" }
   | { name: "statement" }
+  | { name: "expenses" }
   | { name: "account" }
   | { name: "receipts" }
   | { name: "receipt"; id: number }
@@ -27,6 +28,7 @@ export function parseRoute(hash: string): Route {
   }
   if (parts[0] === "dashboard" && parts.length === 1) return { name: "dashboard" };
   if (parts[0] === "statement" && parts.length === 1) return { name: "statement" };
+  if (parts[0] === "expenses" && parts.length === 1) return { name: "expenses" };
   if (parts[0] === "account" && parts.length === 1) return { name: "account" };
   if (parts[0] === "receipts" && parts.length === 1) return { name: "receipts" };
   if (parts[0] === "receipts" && parts.length === 2 && /^\d+$/.test(parts[1])) return { name: "receipt", id: Number(parts[1]) };

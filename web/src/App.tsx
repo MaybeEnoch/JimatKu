@@ -16,6 +16,7 @@ import ProfilePage from "./pages/ProfilePage";
 import AccountPage from "./pages/AccountPage";
 import JourneyPage from "./pages/JourneyPage";
 import StatementPage from "./pages/StatementPage";
+import ExpensesPage from "./pages/ExpensesPage";
 import { LANGUAGES, storeLanguage, type Language } from "./i18n";
 import "./i18n";
 
@@ -35,6 +36,7 @@ function tabOf(route: Route): string {
     case "journeyStep":
       return "journey";
     case "statement":
+    case "expenses":
     case "receipt":
       return "receipts";
     case "handbook":
@@ -119,6 +121,8 @@ function Page({ route }: { route: Route }) {
       return <JourneyPage step={route.step} />;
     case "statement":
       return <StatementPage />;
+    case "expenses":
+      return <ExpensesPage />;
     case "receipts":
       return <ReceiptsPage />;
     case "receipt":
@@ -211,12 +215,12 @@ function Header() {
               onClick={openPicker}
               title={t("profiles.switch")}
               aria-label={t("profiles.switch")}
-              className="flex max-w-[9.5rem] items-center gap-1.5 rounded-xl border border-stone-200 bg-white py-1 pl-1 pr-2.5 text-xs font-bold text-ink-soft transition-colors hover:bg-brand-50 hover:text-brand-700"
+              className="flex max-w-[9.5rem] items-center gap-1.5 rounded-xl border border-stone-200 bg-white p-1 sm:pr-2.5 text-xs font-bold text-ink-soft transition-colors hover:bg-brand-50 hover:text-brand-700"
             >
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[11px] font-extrabold text-brand-700">
                 {activeProfile.name.trim().charAt(0).toUpperCase() || "?"}
               </span>
-              <span className="truncate">{activeProfile.isDemo ? t("profiles.demoBadge") : activeProfile.name.split(" ")[0]}</span>
+              <span className="hidden truncate sm:inline">{activeProfile.isDemo ? t("profiles.demoBadge") : activeProfile.name.split(" ")[0]}</span>
             </button>
           )}
           <LanguageSwitcher current={i18n.language as Language} onChange={changeLanguage} />
@@ -228,7 +232,7 @@ function Header() {
             </span>
           )}
           {import.meta.env.DEV && gate === "ready" && activeProfile?.isDemo && (
-            <Button size="sm" variant="ghost" onClick={reset} title={t("header.resetDemo")}>
+            <Button size="sm" variant="ghost" className="hidden sm:inline-flex" onClick={reset} title={t("header.resetDemo")}>
               <span className="hidden sm:inline">{t("header.resetDemo")}</span>
               <span className="sm:hidden">{t("header.resetDemo")}</span>
             </Button>

@@ -20,6 +20,7 @@ import { eaRouter } from "./routes/ea.js";
 import { cheatsheetRouter } from "./routes/cheatsheet.js";
 import { auditRouter } from "./routes/audit.js";
 import { claimPacksRouter } from "./routes/claimPacks.js";
+import { expensesRouter } from "./routes/expenses.js";
 import { importRouter } from "./routes/importCsv.js";
 import { statementsRouter } from "./routes/statements.js";
 import { budgetsRouter, goalsRouter } from "./routes/money.js";
@@ -58,6 +59,7 @@ export function createApp(): express.Express {
   app.use("/api/claim-packs", claimPacksRouter);
   app.use("/api/import", importRouter);
   app.use("/api/statements", statementsRouter);
+  app.use("/api/expenses", expensesRouter);
   app.use("/api/budgets", budgetsRouter);
   app.use("/api/goals", goalsRouter);
   if (env.NODE_ENV !== "production") {

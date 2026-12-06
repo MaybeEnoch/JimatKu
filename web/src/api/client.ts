@@ -467,6 +467,33 @@ export interface ReceiptPatch {
   }[];
 }
 
+export interface ExpenseItem {
+  id: number;
+  date: string | null;
+  description: string;
+  category: string;
+  amountSen: number;
+  hasFile: boolean;
+  status: string;
+  editable: boolean;
+}
+
+export interface ExpensesResponse {
+  month: string;
+  totalSen: number;
+  prevTotalSen: number;
+  count: number;
+  byCategory: { category: string; sen: number; sharePercent: number; budgetLimitSen: number | null; level: "ok" | "amber" | "red" | null }[];
+  days: { date: string; totalSen: number; items: ExpenseItem[] }[];
+}
+
+export interface ExpenseInput {
+  date: string;
+  description: string;
+  amountSen: number;
+  category?: string;
+}
+
 export interface ProfileSummary {
   id: number;
   name: string;
@@ -563,6 +590,15 @@ export const api = {
     post<ImportPreviewResponse>("/api/import/csv", body),
   importCsvConfirm: (body: { fileName: string; rows: { date: string; description: string; amountSen: number; category: string }[] }) =>
     post<{ batchId: number; imported: number }>("/api/import/csv/confirm", body),
+  expenses: (q: { month: string; category?: string; q?: string }) => {
+    const params = new URLSearchParams({ month: q.month });
+    if (q.category) params.set("category", q.category);
+    if (q.q) params.set("q", q.q);
+    return get<ExpensesResponse>(`/api/expenses?${params}`);
+  },
+  addExpense: (body: ExpenseInput) => post<ExpenseItem>("/api/expenses", body),
+  updateExpense: (id: number, body: Partial<ExpenseInput>) => patch<ExpenseItem>(`/api/expenses/${id}`, body),
+  deleteExpense: (id: number) => del<{ deleted: boolean; id: number }>(`/api/expenses/${id}`),
   monthlyStatement: (month: string) => get<MonthlyStatement>(`/api/statements/monthly?m=${month}`),
   budgets: () => get<{ budgets: Budget[] }>("/api/budgets"),
   setBudget: (body: { category: string; limitSen: number }) => post<Budget>("/api/budgets", body),

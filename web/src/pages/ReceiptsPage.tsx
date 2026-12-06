@@ -35,7 +35,15 @@ export default function ReceiptsPage() {
 
   return (
     <div>
-      <PageHeader title={t("receiptsPage.title")} subtitle={t("receiptsPage.subtitle")} actions={<Button onClick={() => navigate("/snap")}>{t("receiptsPage.snapReceipts")}</Button>} />
+      <PageHeader title={t("receiptsPage.title")} subtitle={t("receiptsPage.subtitle")} actions={
+        <>
+          <Button variant="secondary" onClick={() => navigate("/expenses")}>
+            {t("expenses.title")}
+          </Button>
+          <Button onClick={() => navigate("/snap")}>{t("receiptsPage.snapReceipts")}</Button>
+        </>
+      }
+      />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {filters.map((f) => (
           <button

@@ -88,6 +88,9 @@ function SummaryCards() {
               {t("dash.needReview", { count: data.needsReviewCount })}
             </a>
           )}
+          <a href="#/expenses" className="ml-2 font-semibold text-brand-700">
+            {t("dash.expensesLink")}
+          </a>
           <a href="#/statement" className="ml-2 font-semibold text-brand-700">
             {t("dash.statementLink")}
           </a>

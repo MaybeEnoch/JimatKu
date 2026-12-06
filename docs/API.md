@@ -103,6 +103,15 @@ Receipt `reliefStatus` (Smart Ledger): `confirmed` (has a receipt file and relie
 | GET | `/api/tax-relief` | query `ya` | `[{ id, ya, poolCode, itemCode, memberId, amountSen, status, merchantName, receiptId }]` |
 | PATCH | `/api/tax-relief/:id` | `{ status }` | the record. Allowed: planned → kept or cancelled; kept → filed or cancelled; filed → cancelled. |
 
+## Expenses (expense tracker)
+
+Everyday spending, stored as manual receipts with a spending category and no file, so it also feeds the monthly statement and budgets. Receipts with files appear in the list but are read-only here.
+
+- `GET /api/expenses?month=YYYY-MM&category=&q=` -> `{ month, totalSen, prevTotalSen, count, byCategory: [{ category, sen, sharePercent, budgetLimitSen, level }], days: [{ date, totalSen, items: [{ id, date, description, category, amountSen, hasFile, status, editable }] }] }`. Totals and categories cover the whole month; `category` and `q` filter only `days`. Entries without a category are `uncategorised`.
+- `GET /api/expenses/suggest?text=` -> `{ category }`, guessed from the text.
+- `POST /api/expenses` `{ date, description, amountSen, category? }` -> 201 with the item. The category is guessed from the description when left out.
+- `PATCH /api/expenses/:id` (any of the same fields) and `DELETE /api/expenses/:id`: only hand-added entries that were never checked; anything else is `409 not_editable`.
+
 ## Dashboard
 
 | Method | Path | Response |
