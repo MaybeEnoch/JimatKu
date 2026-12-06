@@ -1,13 +1,25 @@
 /**
- * App-wide state: the profile (family members are needed on many pages), the AI status,
- * and a data version that bumps after a reset or a change other pages should reload for.
+ * App-wide state: which profile is active (and the list to switch between), that profile's
+ * details (family members are needed on many pages), the AI status, and a data version that
+ * bumps after a reset or a switch so pages reload.
  */
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { api } from "../api/client";
+import { api, ApiError, type ProfileSummary } from "../api/client";
 import type { AiStatus, ProfileResponse } from "../api/types";
 import i18n, { isLanguage } from "../i18n";
+import { PROFILE_KEY, readActiveProfile, writeActiveProfile } from "./profileStore";
+
+/** loading: asking the server · pick: show the profile picker · ready: a profile is open. */
+type Gate = "loading" | "pick" | "ready";
 
 interface AppState {
+  gate: Gate;
+  profiles: ProfileSummary[];
+  demoOnly: boolean;
+  activeProfile: ProfileSummary | null;
+  chooseProfile: (id: number) => void;
+  openPicker: () => void;
+  refreshProfiles: () => Promise<void>;
   profile: ProfileResponse | null;
   profileError: string | null;
   ai: AiStatus | null;
@@ -17,6 +29,13 @@ interface AppState {
 }
 
 const Ctx = createContext<AppState>({
+  gate: "loading",
+  profiles: [],
+  demoOnly: false,
+  activeProfile: null,
+  chooseProfile: () => {},
+  openPicker: () => {},
+  refreshProfiles: async () => {},
   profile: null,
   profileError: null,
   ai: null,
@@ -26,12 +45,48 @@ const Ctx = createContext<AppState>({
 });
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
+  const [profiles, setProfiles] = useState<ProfileSummary[] | null>(null);
+  const [demoOnly, setDemoOnly] = useState(false);
+  const [activeId, setActiveId] = useState<number | null>(readActiveProfile);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [ai, setAi] = useState<AiStatus | null>(null);
   const [version, setVersion] = useState(0);
 
+  const refreshProfiles = useCallback(async () => {
+    try {
+      const res = await api.profiles();
+      setProfiles(res.profiles);
+      setDemoOnly(res.demoOnly);
+      setProfileError(null);
+    } catch (e) {
+      setProfileError((e as Error).message);
+    }
+  }, []);
+
+  // The profile list: on load, on every reload, and when the server is retried.
   useEffect(() => {
+    void refreshProfiles();
+    api.aiStatus().then(setAi).catch(() => setAi(null));
+  }, [version, refreshProfiles]);
+
+  // Drop a remembered profile that no longer exists; a public demo with only the Demo skips the picker.
+  useEffect(() => {
+    if (!profiles) return;
+    if (activeId !== null && !profiles.some((p) => p.id === activeId)) {
+      writeActiveProfile(null);
+      setActiveId(null);
+      setProfile(null);
+    } else if (activeId === null && demoOnly && profiles.length === 1) {
+      writeActiveProfile(profiles[0].id);
+      setActiveId(profiles[0].id);
+    }
+  }, [profiles, activeId, demoOnly]);
+
+  // The open profile's details.
+  useEffect(() => {
+    if (activeId === null || !profiles?.some((p) => p.id === activeId)) return;
     api
       .profile()
       .then((p) => {
@@ -43,12 +98,53 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           document.documentElement.lang = p.user.language;
         }
       })
-      .catch((e: Error) => setProfileError(e.message));
-    api.aiStatus().then(setAi).catch(() => setAi(null));
-  }, [version]);
+      .catch((e: Error) => {
+        if (e instanceof ApiError && e.code === "profile_not_found") {
+          writeActiveProfile(null);
+          setActiveId(null);
+          setProfile(null);
+          void refreshProfiles();
+        } else {
+          setProfileError(e.message);
+        }
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version, activeId, profiles === null]);
 
+  // Another tab switched profile: follow it, so this tab does not act for the wrong one.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== PROFILE_KEY) return;
+      setActiveId(readActiveProfile());
+      setProfile(null);
+      setVersion((v) => v + 1);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  const chooseProfile = useCallback((id: number) => {
+    writeActiveProfile(id);
+    setActiveId(id);
+    setPickerOpen(false);
+    setProfile(null);
+    setVersion((v) => v + 1);
+  }, []);
+
+  const openPicker = useCallback(() => setPickerOpen(true), []);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
-  return <Ctx.Provider value={{ profile, profileError, ai, version, reload, setProfile }}>{children}</Ctx.Provider>;
+
+  const list = profiles ?? [];
+  const activeProfile = list.find((p) => p.id === activeId) ?? null;
+  const gate: Gate = profiles === null && !profileError ? "loading" : activeProfile === null || pickerOpen ? "pick" : "ready";
+
+  return (
+    <Ctx.Provider
+      value={{ gate, profiles: list, demoOnly, activeProfile, chooseProfile, openPicker, refreshProfiles, profile, profileError, ai, version, reload, setProfile }}
+    >
+      {children}
+    </Ctx.Provider>
+  );
 }
 
 export const useAppState = () => useContext(Ctx);

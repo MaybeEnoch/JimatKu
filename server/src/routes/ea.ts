@@ -8,7 +8,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/index.js";
-import { DEFAULT_USER_ID } from "../db/seed.js";
+import { currentUserId } from "../lib/userContext.js";
 import { env } from "../config/env.js";
 import { sniffMime, upload } from "../lib/files.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
@@ -67,7 +67,7 @@ const rowApi = (r: EaRow) => ({
 });
 
 function getRow(): EaRow | undefined {
-  return db.prepare("SELECT * FROM ea_records WHERE user_id = ? ORDER BY id DESC LIMIT 1").get(DEFAULT_USER_ID) as
+  return db.prepare("SELECT * FROM ea_records WHERE user_id = ? ORDER BY id DESC LIMIT 1").get(currentUserId()) as
     | EaRow
     | undefined;
 }
@@ -152,7 +152,7 @@ eaRouter.post(
          VALUES (?, ?, 'ai', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
       )
       .run(
-        DEFAULT_USER_ID,
+        currentUserId(),
         body.ya,
         e.employerName,
         e.grossSalarySen,
@@ -183,7 +183,7 @@ eaRouter.post(
          VALUES (?, ?, 'manual', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
       )
       .run(
-        DEFAULT_USER_ID,
+        currentUserId(),
         body.ya,
         e.employerName,
         e.grossSalarySen,
@@ -205,7 +205,7 @@ eaRouter.post(
 eaRouter.delete(
   "/",
   asyncHandler(async (_req, res) => {
-    db.prepare("DELETE FROM ea_records WHERE user_id = ?").run(DEFAULT_USER_ID);
+    db.prepare("DELETE FROM ea_records WHERE user_id = ?").run(currentUserId());
     res.json({ status: "ok" });
   })
 );

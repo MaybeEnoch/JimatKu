@@ -23,6 +23,7 @@ import { claimPacksRouter } from "./routes/claimPacks.js";
 import { importRouter } from "./routes/importCsv.js";
 import { statementsRouter } from "./routes/statements.js";
 import { budgetsRouter, goalsRouter } from "./routes/money.js";
+import { profileContext, profilesRouter } from "./routes/profiles.js";
 import { env, REPO_ROOT } from "./config/env.js";
 
 export function createApp(): express.Express {
@@ -33,6 +34,10 @@ export function createApp(): express.Express {
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok" });
   });
+
+  // Profile management needs no current profile; everything else below acts for one.
+  app.use("/api/profiles", profilesRouter);
+  app.use("/api", profileContext);
 
   app.use("/api/profile", profileRouter);
   app.use("/api/claims", claimsRouter);

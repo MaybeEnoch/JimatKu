@@ -1,4 +1,28 @@
 {
+  "profiles": {
+    "title": "Siapa yang menggunakan JimatKu?",
+    "subtitle": "Pilih profil, cuba Demo, atau tambah yang baharu. Setiap profil menyimpan resit, polisi dan tuntutannya sendiri.",
+    "demoOnlyNote": "Ini ialah demo awam, jadi hanya profil Demo tersedia.",
+    "demoBadge": "Demo",
+    "current": "Semasa",
+    "noEmployer": "Belum ada majikan",
+    "demoHint": "Terokai dengan keluarga contoh Aina, buku panduan syarikat dan polisi insurans. Tiada yang sebenar.",
+    "openDemo": "Cuba Demo",
+    "add": "Tambah profil",
+    "newTitle": "Cipta profil",
+    "name": "Nama anda",
+    "dob": "Tarikh lahir",
+    "employer": "Majikan",
+    "employerHint": "Pilihan. Anda boleh mengisi selebihnya seterusnya.",
+    "create": "Cipta profil",
+    "cancel": "Batal",
+    "delete": "Padam",
+    "deleteTitle": "Padam {{name}}?",
+    "deleteBody": "Ini memadam secara kekal resit, tuntutan, polisi dan fail yang dimuat naik bagi profil ini. Ia tidak boleh dibatalkan.",
+    "deleted": "Profil dipadam",
+    "switch": "Tukar profil",
+    "localNote": "Profil dan resit anda kekal pada pelayan yang anda jalankan, bukan dalam kod di GitHub."
+  },
   "lang": {
     "en": "English",
     "ms": "Bahasa Melayu",

@@ -6,7 +6,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/index.js";
-import { DEFAULT_USER_ID } from "../db/seed.js";
+import { currentUserId } from "../lib/userContext.js";
 import { today } from "../lib/dates.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
 import { badRequest, notFound } from "../lib/errors.js";
@@ -53,7 +53,7 @@ const packApi = (p: PackRow, receipts: PackReceiptRow[]) => ({
 });
 
 function getPack(id: number): PackRow | undefined {
-  return db.prepare("SELECT * FROM claim_packs WHERE id = ? AND user_id = ?").get(id, DEFAULT_USER_ID) as PackRow | undefined;
+  return db.prepare("SELECT * FROM claim_packs WHERE id = ? AND user_id = ?").get(id, currentUserId()) as PackRow | undefined;
 }
 
 function packReceipts(packId: number): PackReceiptRow[] {
@@ -72,7 +72,7 @@ claimPacksRouter.get(
   asyncHandler(async (_req, res) => {
     const packs = db
       .prepare("SELECT * FROM claim_packs WHERE user_id = ? ORDER BY id DESC")
-      .all(DEFAULT_USER_ID) as PackRow[];
+      .all(currentUserId()) as PackRow[];
     res.json({ packs: packs.map((p) => packApi(p, packReceipts(p.id))) });
   })
 );
@@ -92,7 +92,7 @@ claimPacksRouter.post(
     const placeholders = body.receiptIds.map(() => "?").join(",");
     const receipts = db
       .prepare(`SELECT id, receipt_date FROM receipts WHERE user_id = ? AND id IN (${placeholders})`)
-      .all(DEFAULT_USER_ID, ...body.receiptIds) as { id: number; receipt_date: string | null }[];
+      .all(currentUserId(), ...body.receiptIds) as { id: number; receipt_date: string | null }[];
     if (receipts.length !== body.receiptIds.length) throw badRequest("receipt_not_found", "one or more receipts do not exist");
     const dates = receipts.map((r) => r.receipt_date).filter((d): d is string => d != null).sort();
     const fromDate = dates[0] ?? null;
@@ -101,7 +101,7 @@ claimPacksRouter.post(
     const pack = db.transaction(() => {
       const info = db
         .prepare("INSERT INTO claim_packs (user_id, title, from_date, to_date, note) VALUES (?, ?, ?, ?, ?)")
-        .run(DEFAULT_USER_ID, body.title, fromDate, toDate, body.note ?? null);
+        .run(currentUserId(), body.title, fromDate, toDate, body.note ?? null);
       const insertItem = db.prepare("INSERT INTO claim_pack_items (pack_id, receipt_id) VALUES (?, ?)");
       for (const id of body.receiptIds) insertItem.run(info.lastInsertRowid, id);
       return info.lastInsertRowid as number;

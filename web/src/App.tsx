@@ -10,6 +10,7 @@ import DashboardPage from "./pages/DashboardPage";
 import SnapPage from "./pages/SnapPage";
 import ReceiptsPage from "./pages/ReceiptsPage";
 import ReceiptPage from "./pages/ReceiptPage";
+import ProfilePicker from "./components/ProfilePicker";
 import PolicyPage from "./pages/PolicyPage";
 import ProfilePage from "./pages/ProfilePage";
 import AccountPage from "./pages/AccountPage";
@@ -57,7 +58,7 @@ export default function App() {
 
 function Shell() {
   const route = useRoute();
-  const { profile, profileError, reload } = useAppState();
+  const { gate, profile, profileError, reload } = useAppState();
   const active = tabOf(route);
   const { t } = useTranslation();
 
@@ -65,7 +66,7 @@ function Shell() {
     <div className="min-h-screen bg-mist">
       <Header />
       <main className="mx-auto w-full max-w-3xl px-4 pb-32 pt-5 sm:px-6 md:pb-28 lg:max-w-[60vw]">
-        {profileError && !profile ? (
+        {profileError && (gate !== "ready" || !profile) ? (
           <div className="space-y-4">
             <ErrorBanner message={t("common.serverDown", { error: profileError })} onRetry={reload} />
             <div className="card flex flex-col items-center gap-3 p-8 text-center">
@@ -78,6 +79,8 @@ function Shell() {
               </Button>
             </div>
           </div>
+        ) : gate === "loading" ? null : gate === "pick" ? (
+          <ProfilePicker />
         ) : (
           <AnimatePresence mode="wait">
             <motion.div key={route.name === "receipt" ? `receipt-${route.id}` : route.name === "journeyStep" ? `journey-${route.step}` : route.name} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
@@ -87,7 +90,7 @@ function Shell() {
           </AnimatePresence>
         )}
       </main>
-      <BottomNav active={active} />
+      {gate === "ready" && <BottomNav active={active} />}
     </div>
   );
 }
@@ -149,7 +152,7 @@ function Logo() {
 }
 
 function Header() {
-  const { ai, profile, reload, setProfile } = useAppState();
+  const { ai, profile, reload, setProfile, gate, activeProfile, openPicker, refreshProfiles, chooseProfile } = useAppState();
   const toast = useToast();
   const { confirm, dialog } = useConfirm();
   const { t, i18n } = useTranslation();
@@ -170,9 +173,11 @@ function Header() {
     });
     if (!ok) return;
     try {
-      await api.reset();
+      if (!activeProfile) return;
+      const { profile: fresh } = await api.resetDemoProfile(activeProfile.id);
+      await refreshProfiles();
+      chooseProfile(fresh.id);
       toast.success(t("resetDone"));
-      reload();
       navigate("/");
     } catch (e) {
       toast.error((e as Error).message);
@@ -200,6 +205,20 @@ function Header() {
           </div>
         </a>
         <div className="flex items-center gap-1.5">
+          {gate === "ready" && activeProfile && (
+            <button
+              type="button"
+              onClick={openPicker}
+              title={t("profiles.switch")}
+              aria-label={t("profiles.switch")}
+              className="flex max-w-[9.5rem] items-center gap-1.5 rounded-xl border border-stone-200 bg-white py-1 pl-1 pr-2.5 text-xs font-bold text-ink-soft transition-colors hover:bg-brand-50 hover:text-brand-700"
+            >
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[11px] font-extrabold text-brand-700">
+                {activeProfile.name.trim().charAt(0).toUpperCase() || "?"}
+              </span>
+              <span className="truncate">{activeProfile.isDemo ? t("profiles.demoBadge") : activeProfile.name.split(" ")[0]}</span>
+            </button>
+          )}
           <LanguageSwitcher current={i18n.language as Language} onChange={changeLanguage} />
           {pill && (
             <span className="chip border border-stone-200 bg-white py-1 text-ink-soft" title={pill.tip}>
@@ -208,7 +227,7 @@ function Header() {
               <span className="sm:hidden">{pill.text === t("header.aiConnected") ? "AI" : t("header.offline")}</span>
             </span>
           )}
-          {import.meta.env.DEV && (
+          {import.meta.env.DEV && gate === "ready" && activeProfile?.isDemo && (
             <Button size="sm" variant="ghost" onClick={reset} title={t("header.resetDemo")}>
               <span className="hidden sm:inline">{t("header.resetDemo")}</span>
               <span className="sm:hidden">{t("header.resetDemo")}</span>

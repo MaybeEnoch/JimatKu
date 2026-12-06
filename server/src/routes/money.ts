@@ -6,7 +6,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/index.js";
-import { DEFAULT_USER_ID } from "../db/seed.js";
+import { currentUserId } from "../lib/userContext.js";
 import { today } from "../lib/dates.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
 import { badRequest, notFound } from "../lib/errors.js";
@@ -28,7 +28,7 @@ function usedSen(category: string): number {
           WHERE user_id = ? AND spending_category = ? AND receipt_date LIKE ? || '%'
             AND status IN ('needs_review','ready','checked')`
       )
-      .get(DEFAULT_USER_ID, category, month) as { s: number }
+      .get(currentUserId(), category, month) as { s: number }
   ).s;
 }
 
@@ -47,7 +47,7 @@ const budgetApi = (b: BudgetRow) => {
 budgetsRouter.get(
   "/",
   asyncHandler(async (_req, res) => {
-    const rows = db.prepare("SELECT category, limit_sen FROM budgets WHERE user_id = ? ORDER BY category").all(DEFAULT_USER_ID) as BudgetRow[];
+    const rows = db.prepare("SELECT category, limit_sen FROM budgets WHERE user_id = ? ORDER BY category").all(currentUserId()) as BudgetRow[];
     res.json({ budgets: rows.map(budgetApi) });
   })
 );
@@ -61,8 +61,8 @@ budgetsRouter.post(
     db.prepare(
       `INSERT INTO budgets (user_id, category, limit_sen, updated_at) VALUES (?, ?, ?, datetime('now'))
        ON CONFLICT(user_id, category) DO UPDATE SET limit_sen = excluded.limit_sen, updated_at = datetime('now')`
-    ).run(DEFAULT_USER_ID, body.category, body.limitSen);
-    const row = db.prepare("SELECT category, limit_sen FROM budgets WHERE user_id = ? AND category = ?").get(DEFAULT_USER_ID, body.category) as BudgetRow;
+    ).run(currentUserId(), body.category, body.limitSen);
+    const row = db.prepare("SELECT category, limit_sen FROM budgets WHERE user_id = ? AND category = ?").get(currentUserId(), body.category) as BudgetRow;
     res.status(201).json(budgetApi(row));
   })
 );
@@ -71,7 +71,7 @@ budgetsRouter.delete(
   "/:category",
   asyncHandler(async (req, res) => {
     const category = z.enum(SPENDING_CATEGORIES).parse(req.params.category);
-    db.prepare("DELETE FROM budgets WHERE user_id = ? AND category = ?").run(DEFAULT_USER_ID, category);
+    db.prepare("DELETE FROM budgets WHERE user_id = ? AND category = ?").run(currentUserId(), category);
     res.json({ status: "ok" });
   })
 );
@@ -100,7 +100,7 @@ const goalApi = (g: GoalRow) => ({
 goalsRouter.get(
   "/",
   asyncHandler(async (_req, res) => {
-    const rows = db.prepare("SELECT * FROM goals WHERE user_id = ? ORDER BY id").all(DEFAULT_USER_ID) as GoalRow[];
+    const rows = db.prepare("SELECT * FROM goals WHERE user_id = ? ORDER BY id").all(currentUserId()) as GoalRow[];
     res.json({ goals: rows.map(goalApi) });
   })
 );
@@ -117,7 +117,7 @@ goalsRouter.post(
       .parse(req.body ?? {});
     const info = db
       .prepare("INSERT INTO goals (user_id, name, target_sen, target_date) VALUES (?, ?, ?, ?)")
-      .run(DEFAULT_USER_ID, body.name, body.targetSen, body.targetDate ?? null);
+      .run(currentUserId(), body.name, body.targetSen, body.targetDate ?? null);
     const row = db.prepare("SELECT * FROM goals WHERE id = ?").get(info.lastInsertRowid) as GoalRow;
     res.status(201).json({ goal: goalApi(row) });
   })
@@ -128,7 +128,7 @@ goalsRouter.patch(
   asyncHandler(async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) throw badRequest("bad_request", "invalid goal id");
-    const row = db.prepare("SELECT * FROM goals WHERE id = ? AND user_id = ?").get(id, DEFAULT_USER_ID) as GoalRow | undefined;
+    const row = db.prepare("SELECT * FROM goals WHERE id = ? AND user_id = ?").get(id, currentUserId()) as GoalRow | undefined;
     if (!row) throw notFound("not_found", "goal not found");
     const body = z
       .object({ name: z.string().min(1).max(80), targetSen: z.number().int().min(1), targetDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(), savedSen: z.number().int().min(0) })
@@ -151,7 +151,7 @@ goalsRouter.delete(
   asyncHandler(async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) throw badRequest("bad_request", "invalid goal id");
-    const row = db.prepare("SELECT 1 FROM goals WHERE id = ? AND user_id = ?").get(id, DEFAULT_USER_ID);
+    const row = db.prepare("SELECT 1 FROM goals WHERE id = ? AND user_id = ?").get(id, currentUserId());
     if (!row) throw notFound("not_found", "goal not found");
     db.prepare("DELETE FROM goals WHERE id = ?").run(id);
     res.json({ status: "ok" });
