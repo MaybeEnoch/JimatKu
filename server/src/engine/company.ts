@@ -41,12 +41,7 @@ export function runCompany(input: EngineInput, ledger: Ledger): { outcome: Chann
   const { receipt, member, today, usage, profile } = input;
   const rel = member.relationship;
 
-  if (receipt.date < policy.benefitYear.start || receipt.date > policy.benefitYear.end) {
-    return none(
-      "out_of_period",
-      `This receipt is from ${receipt.date.slice(0, 4)}; JimatKu only has the ${policy.benefitYear.start}..${policy.benefitYear.end} benefit year`
-    );
-  }
+  const outOfPeriod = receipt.date < policy.benefitYear.start || receipt.date > policy.benefitYear.end;
   const periodKey = companyPeriodKey(policy);
   const monthKey = receipt.date.slice(0, 7);
   const deadline = minDate(addDays(receipt.date, policy.claimRules.submissionWindowDays), policy.claimRules.yearEndCutoff ?? "9999-12-31");
@@ -102,11 +97,23 @@ export function runCompany(input: EngineInput, ledger: Ledger): { outcome: Chann
       benefitId: c.benefitId ?? "unknown",
       benefitName: b?.name ?? c.benefitId ?? "Benefit",
       amountSen: c.amountSen,
-      limitSen: b ? limitOf(b) : null,
-      remainingAfterSen: b && limitOf(b) != null ? annualRoom(b) : null,
+      limitSen: !outOfPeriod && b ? limitOf(b) : null,
+      remainingAfterSen: !outOfPeriod && b && limitOf(b) != null ? annualRoom(b) : null,
       poolKey: c.poolKey,
       locked: true,
     });
+  }
+
+  // A newer handbook cannot remove commitments already made under an older year.
+  // Only new claims are subject to the active benefit period.
+  if (outOfPeriod) {
+    if (lockedTotal > 0) {
+      return none("locked", `Submitted or paid company claims: ${formatRM(lockedTotal)}`, { amountSen: lockedTotal, perBenefit });
+    }
+    return none(
+      "out_of_period",
+      `This receipt is from ${receipt.date.slice(0, 4)}; JimatKu only has the ${policy.benefitYear.start}..${policy.benefitYear.end} benefit year`
+    );
   }
 
   function check(b: CompanyBenefit, item: EngineLineItem): Miss | null {
