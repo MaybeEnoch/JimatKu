@@ -96,9 +96,9 @@ export default function PrefilingCheck({ refreshKey }: { refreshKey: number }) {
                 <span className="shrink-0 text-xs font-bold text-amber-700">{r1Expanded ? "▲" : "▼"}</span>
               </button>
               {r1Expanded && (
-                <ul className="mt-2 space-y-2 border-t border-amber-200 pt-2">
+                <ul className="mt-2 divide-y divide-amber-200 border-t border-amber-200">
                   {r1s.map((f) => (
-                    <li key={f.findingId} className="flex items-start justify-between gap-2">
+                    <li key={f.findingId} className="flex items-start justify-between gap-2 py-2.5">
                       <div className="min-w-0 flex-1">
                         <p className="text-sm leading-snug text-ink">{findingMessage(f, t)}</p>
                       </div>
@@ -175,9 +175,9 @@ export default function PrefilingCheck({ refreshKey }: { refreshKey: number }) {
               <p className="text-xs font-extrabold uppercase tracking-wide text-ink-faint">
                 {t("audit.pendingCount", { count: data.pendingCount })}
               </p>
-              <ul className="mt-1.5 space-y-1">
+              <ul className="mt-1.5 divide-y divide-stone-200 border-t border-stone-200">
                 {data.pendingFindings.map((f) => (
-                  <li key={f.findingId} className="flex items-center justify-between gap-2 text-sm text-ink-soft">
+                  <li key={f.findingId} className="flex items-center justify-between gap-2 py-2 text-sm text-ink-soft">
                     <span className="min-w-0 flex-1 truncate">{findingMessage(f, t)}</span>
                     <div className="flex shrink-0 gap-1.5">
                       <button
