@@ -203,6 +203,22 @@ export function checkReceipt(receiptId: number): CheckResult {
     const input = buildEngineInput(r, items);
     const { result, claims, reliefs } = runCheck(input);
 
+    // Financial invariant before anything is persisted: the three amounts sum to the
+    // receipt's printed total, and planned + locked claims match the channel totals.
+    if (result.insurancePaysSen + result.companyPaysSen + result.outOfPocketSen !== result.totalSen) {
+      throw new AppError(500, "check_invariant", "insurance + company + out of pocket must equal the receipt total");
+    }
+    const lockedSum = (ch: "insurance" | "company") =>
+      input.lockedClaims.filter((c) => c.channel === ch).reduce((s, c) => s + c.amountSen, 0);
+    const plannedSum = (ch: "insurance" | "company") =>
+      claims.filter((c) => c.channel === ch).reduce((s, c) => s + c.amountSen, 0) + lockedSum(ch);
+    if (plannedSum("insurance") !== result.insurancePaysSen || plannedSum("company") !== result.companyPaysSen) {
+      throw new AppError(500, "check_invariant", "planned and locked claims must match the channel totals");
+    }
+    if (result.reliefSen > result.outOfPocketSen) {
+      throw new AppError(500, "check_invariant", "tax relief cannot exceed the out-of-pocket amount");
+    }
+
     const version =
       (db.prepare("SELECT COALESCE(MAX(version), 0) AS v FROM check_results WHERE receipt_id = ?").get(receiptId) as { v: number }).v + 1;
     const full: CheckResult = { receiptId, checkVersion: version, checkedAt: new Date().toISOString(), ...result };

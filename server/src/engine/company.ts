@@ -81,7 +81,13 @@ export function runCompany(input: EngineInput, ledger: Ledger): { outcome: Chann
   const claims: PlannedClaim[] = [];
   const lockedIds = new Set<string>();
 
-  // Locked claims keep their amount and are not recomputed.
+  // Locked claims keep their amount and are not recomputed. Their amounts were reserved
+  // up front in runCheck; booking them here hands the reservations back so the per-item
+  // ledger and the payer budget stay in sync.
+  const lockedTotal = input.lockedClaims
+    .filter((x) => x.channel === "company")
+    .reduce((s, x) => s + x.amountSen, 0);
+  if (lockedTotal > 0) ledger.release(lockedTotal);
   for (const c of input.lockedClaims.filter((x) => x.channel === "company")) {
     const b = policy.benefits.find((x) => x.id === c.benefitId);
     const covered = receipt.lineItems.filter((it) => ledger.left(it.id) > 0 && (!b || b.coveredExpenseTypes.includes(it.expenseType)));
@@ -211,7 +217,7 @@ export function runCompany(input: EngineInput, ledger: Ledger): { outcome: Chann
     add(pool, cap);
     add(`${pool}|${monthKey}`, cap);
     if (cap <= 0) continue;
-    if (!passed) ledger.pay("company", items.map((it) => it.id), cap);
+    if (!passed) cap = ledger.pay("company", items.map((it) => it.id), cap).reduce((s, n) => s + n, 0);
     if (cap < sum) items.forEach((it) => ledger.note(it.id, `Company: ${b.name} pays up to its limit`));
     amountSen += cap;
     const limit = limitOf(b);

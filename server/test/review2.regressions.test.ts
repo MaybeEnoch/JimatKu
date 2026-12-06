@@ -90,6 +90,53 @@ describe("review finding 1: total mismatch", () => {
     expect(res.body.error.code).toBe("receipt_incomplete");
   });
 });
+describe("review finding 3: committed money is reserved", () => {
+  it("an increased insurance cap cannot consume the money the company claim already took", async () => {
+    // 1. A GP receipt for RM160: insurance RM80 (per-visit cap RM100 less the 20% non-panel
+    //    co-payment), company RM60 (non-panel per-visit cap).
+    //    Fresh date so the 30-day insurance claim window is still open.
+    const id = await manualReceipt(app, {
+      date: "2026-11-15",
+      memberId: memberId("Danish"),
+      expenseType: "gp_consultation",
+      amountSen: 16000,
+      description: "GP consultation",
+    });
+    // A file is needed so the company claim can be submitted (submission guard).
+    const fileAttached = await testRequest(app).post(`/api/receipts/${id}/attach`).attach("file", example("06-gym-membership-aina.png"));
+    expect(fileAttached.status, JSON.stringify(fileAttached.body)).toBe(200);
+    const first = await confirm(app, id);
+    expect(first.insurancePaysSen).toBe(8000);
+    expect(first.companyPaysSen).toBe(6000);
+    expect(first.insurancePaysSen + first.companyPaysSen + first.outOfPocketSen).toBe(first.totalSen);
+
+    // 2. Submit the company RM60 claim.
+    const companyClaim = activeClaims(id, "company")[0];
+    expect((await testRequest(app).patch(`/api/claims/${companyClaim.id}`).send({ status: "submitted" })).status).toBe(200);
+
+    // 3. Activate an insurance version with the GP per-visit cap at RM200.
+    activateMutated("insurance", (c) => {
+      const policy = c as InsurancePolicy;
+      const gp = policy.benefits.find((b) => b.id === "opd_gp")!;
+      gp.limitSen = 20000;
+    });
+
+    // 4. Re-check: the new insurance allocation is capped at the room the submitted
+    //    company claim left, so total commitments stay within RM160.
+    const recheck = await testRequest(app).post(`/api/receipts/${id}/check`);
+    expect(recheck.status).toBe(200);
+    const result = recheck.body;
+    expect(result.insurancePaysSen + result.companyPaysSen).toBeLessThanOrEqual(16000);
+    expect(result.companyPaysSen).toBe(6000); // the submitted claim keeps its money
+    expect(result.insurancePaysSen + result.companyPaysSen + result.outOfPocketSen).toBe(result.totalSen);
+
+    // The persisted claims also stay within the receipt.
+    const insurance = activeClaims(id, "insurance").reduce((s, c) => s + c.amount_sen, 0);
+    const company = activeClaims(id, "company").reduce((s, c) => s + c.amount_sen, 0);
+    expect(company).toBe(6000);
+    expect(insurance + company).toBeLessThanOrEqual(16000);
+  });
+});
 
 // ---------------------------------------------------------------------------
 // Finding 5: a reset invalidates in-flight extraction work
