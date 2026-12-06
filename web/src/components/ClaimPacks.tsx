@@ -16,6 +16,7 @@ type Screen = "list" | "build";
 
 export default function ClaimPacks() {
   const { t } = useTranslation();
+  const explainParas = [t("packs.explainP1"), t("packs.explainP2"), t("packs.explainP3")];
   const toast = useToast();
   const [screen, setScreen] = useState<Screen>("list");
   const [packs, setPacks] = useState<ClaimPack[] | null>(null);
@@ -52,7 +53,7 @@ export default function ClaimPacks() {
       <div className="flex items-center justify-between">
         <h3 className="flex items-center gap-1.5 text-base font-extrabold text-ink">
           {t("packs.title")}
-          <InfoButton text={t("packs.explain")} />
+          <InfoButton paragraphs={explainParas} />
         </h3>
         <Button size="sm" onClick={() => setScreen("build")}>
           + {t("packs.new")}
@@ -151,6 +152,7 @@ function PackStatusPill({ status }: { status: ClaimPack["status"] }) {
 /** Builder: tick receipts (checked ones with a date), name the pack, create it. */
 function Builder({ pick, toggle, onBack, onCreated }: { pick: Set<number>; toggle: (id: number) => void; onBack: () => void; onCreated: () => void }) {
   const { t } = useTranslation();
+  const explainParas = [t("packs.explainP1"), t("packs.explainP2"), t("packs.explainP3")];
   const toast = useToast();
   const [receipts, setReceipts] = useState<ReceiptListItem[] | null>(null);
   const [title, setTitle] = useState("");
@@ -185,7 +187,7 @@ function Builder({ pick, toggle, onBack, onCreated }: { pick: Set<number>; toggl
       <div className="flex items-center justify-between">
         <h3 className="flex items-center gap-1.5 text-base font-extrabold text-ink">
           {t("packs.buildTitle")}
-          <InfoButton text={t("packs.explain")} />
+          <InfoButton paragraphs={explainParas} />
         </h3>
         <Button size="sm" variant="ghost" onClick={onBack}>
           ← {t("journey.back")}

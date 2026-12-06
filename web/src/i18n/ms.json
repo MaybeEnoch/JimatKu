@@ -291,7 +291,9 @@
       "submitted": "Dihantar",
       "paid": "Dibayar"
     },
-    "explain": "Tandakan resit yang anda bayar sendiri, beri nama pek, dan ciptakannya. Cetak pek (jadual ringkasan + imej resit) atau muat turun sebagai CSV, kemudian hantar kepada syarikat untuk bayaran balik. Jejak Draf → Dihantar → Dibayar. Apabila pek ditanda Dibayar, aplikasi tahu syarikat telah bayar balik jumlah itu — ia tidak lagi boleh dituntut sebagai pelepasan cukai (peraturan R3)."
+    "explainP1": "Tandakan resit yang anda bayar sendiri, beri nama pek, dan ciptakannya. Cetak pek (jadual ringkasan + imej resit) atau muat turun sebagai CSV, kemudian hantar kepada syarikat untuk bayaran balik.",
+    "explainP2": "Jejak: Draf → Dihantar → Dibayar.",
+    "explainP3": "Apabila pek ditanda Dibayar, aplikasi tahu syarikat telah bayar balik jumlah itu — ia tidak lagi boleh dituntut sebagai pelepasan cukai (peraturan R3)."
   },
   "categories": {
     "food": "Makanan",

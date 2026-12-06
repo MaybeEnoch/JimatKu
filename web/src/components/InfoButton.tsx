@@ -1,11 +1,12 @@
 /**
- * Small "i" button: hover shows a tooltip on desktop (pointer: fine), tap opens a
- * dismissible popover on touch. Same content, both input styles.
+ * Small "i" button: click/tap opens a short explanation. Content can be one
+ * paragraph or several — pass an array and each becomes its own line for
+ * easier reading. Tap-outside closes on touch.
  */
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-export function InfoButton({ text }: { text: string }) {
+export function InfoButton({ text, paragraphs }: { text?: string; paragraphs?: string[] }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -24,6 +25,8 @@ export function InfoButton({ text }: { text: string }) {
     };
   }, [open]);
 
+  const lines = paragraphs ?? (text ? [text] : []);
+
   return (
     <div ref={wrapRef} className="relative inline-flex" onClick={(e) => e.stopPropagation()}>
       <button
@@ -40,7 +43,11 @@ export function InfoButton({ text }: { text: string }) {
           role="tooltip"
           className="absolute bottom-full left-1/2 z-40 mb-2 w-64 -translate-x-1/2 rounded-xl border border-stone-200 bg-white p-3 text-xs leading-relaxed text-ink-soft shadow-pop sm:w-72"
         >
-          {text}
+          <div className="space-y-2">
+            {lines.map((line, i) => (
+              <p key={i}>{line}</p>
+            ))}
+          </div>
           <button
             type="button"
             onClick={() => setOpen(false)}

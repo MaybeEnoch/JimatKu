@@ -291,7 +291,9 @@
       "submitted": "Submitted",
       "paid": "Paid"
     },
-    "explain": "Tick the receipts you paid for out of pocket, name the pack, and create it. Print the pack (summary table + receipt images) or download it as CSV, then submit it to your company for reimbursement. Track it Draft → Submitted → Paid. When a pack is marked Paid, the app knows the company reimbursed those amounts — they can no longer also be claimed as tax relief (rule R3)."
+    "explainP1": "Tick the receipts you paid for out of pocket, name the pack, and create it. Print the pack (summary table + receipt images) or download it as CSV, then submit it to your company for reimbursement.",
+    "explainP2": "Track it: Draft → Submitted → Paid.",
+    "explainP3": "When a pack is marked Paid, the app knows the company reimbursed those amounts — they can no longer also be claimed as tax relief (rule R3)."
   },
   "categories": {
     "food": "Food",
