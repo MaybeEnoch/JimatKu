@@ -441,6 +441,14 @@ const migrations: Migration[] = [
       if (!columns.some((c) => c.name === "rounding_sen")) db.exec("ALTER TABLE receipts ADD COLUMN rounding_sen INTEGER");
     },
   },
+  {
+    // Two branches both shipped a migration 9 (rounding, audit 'later'). A database that ran
+    // the rounding one recorded 9 and so skipped 'later'; re-run it. Both 9 and 10 are
+    // idempotent, so every database ends with both columns whichever 9 it saw first.
+    version: 11,
+    name: "repair: audit 'later' column on databases that ran rounding as version 9",
+    up: migration9,
+  },
 ];
 
 function tableExists(db: Database.Database, name: string): boolean {

@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { runMigrations } from "../src/db/migrations.js";
 import { seedIfEmptyDb } from "../src/db/seed.js";
 
-it.each(["fresh", "main", "LYF"])("keeps both branches' changes when upgrading a %s database", (branch) => {
+it.each(["fresh", "main", "LYF", "rounding-first"])("keeps both branches' changes when upgrading a %s database", (branch) => {
   const db = new Database(":memory:");
   try {
     runMigrations(db);
@@ -16,6 +16,9 @@ it.each(["fresh", "main", "LYF"])("keeps both branches' changes when upgrading a
       const config = JSON.parse(row.config_json);
       config.benefits.find((b: { id: string }) => b.id === "outpatient_cancer").requires = { seriousDisease: true };
       db.prepare("UPDATE policy_versions SET config_json = ? WHERE id = ?").run(JSON.stringify(config), row.id);
+    } else if (branch === "rounding-first") {
+      // A database that ran the rounding migration as version 9, then 10: no 'later' column.
+      db.exec("ALTER TABLE audit_findings DROP COLUMN later; DELETE FROM schema_version WHERE version > 10;");
     } else if (branch === "LYF") {
       db.exec(`
         DROP TABLE claim_pack_items; DROP TABLE claim_packs; DROP TABLE audit_findings;
@@ -30,7 +33,7 @@ it.each(["fresh", "main", "LYF"])("keeps both branches' changes when upgrading a
     }
     runMigrations(db);
     runMigrations(db);
-    expect(db.prepare("SELECT MAX(version) AS v FROM schema_version").get()).toEqual({ v: 10 });
+    expect(db.prepare("SELECT MAX(version) AS v FROM schema_version").get()).toEqual({ v: 11 });
     for (const table of ["ea_records", "lesson_progress", "audit_findings", "claim_packs", "claim_pack_items", "import_batches", "budgets", "goals"]) {
       expect(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)).toBeTruthy();
     }
