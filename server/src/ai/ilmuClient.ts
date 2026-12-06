@@ -101,7 +101,7 @@ function parseSseStream(chunkText: string): string {
   return content;
 }
 
-async function callIlmu(req: ChatJsonRequest, extraUserMessage?: string): Promise<Response> {
+async function callIlmu(req: ChatJsonRequest, extraUserMessage?: string): Promise<{ res: Response; done: () => void }> {
   const messages = buildMessages(req);
   if (extraUserMessage) messages.push({ role: "user", content: extraUserMessage });
 
@@ -115,8 +115,12 @@ async function callIlmu(req: ChatJsonRequest, extraUserMessage?: string): Promis
   if (req.reasoningEffort) body.reasoning_effort = req.reasoningEffort;
   if (req.maxTokens) body.max_tokens = req.maxTokens;
 
+  // The timer covers the WHOLE exchange, not just the headers: reading the JSON/SSE body
+  // (and any repair call below) stays under the same deadline, so a provider that sends
+  // headers and then stalls cannot hang the request or hold a receipt queue slot.
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), req.timeoutMs ?? env.ILMU_TIMEOUT_MS);
+  const done = () => clearTimeout(timer);
   try {
     const res = await fetch(`${env.ILMU_BASE_URL}/chat/completions`, {
       method: "POST",
@@ -127,9 +131,10 @@ async function callIlmu(req: ChatJsonRequest, extraUserMessage?: string): Promis
       body: JSON.stringify(body),
       signal: controller.signal,
     });
-    return res;
-  } finally {
-    clearTimeout(timer);
+    return { res, done };
+  } catch (err) {
+    done();
+    throw err;
   }
 }
 
@@ -189,8 +194,9 @@ export async function chatJson<T>(req: ChatJsonRequest, validate: (raw: unknown)
 
   for (let attempt = 0; attempt < attemptCount; attempt++) {
     let res: Response;
+    let release: () => void;
     try {
-      res = await callIlmu(req);
+      ({ res, done: release } = await callIlmu(req));
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") {
         lastError = new IlmuError(503, "ai_timeout", "ILMU request timed out", true);
@@ -200,58 +206,70 @@ export async function chatJson<T>(req: ChatJsonRequest, validate: (raw: unknown)
       continue;
     }
 
-    if (!res.ok) {
-      const mapped = mapStatusToCode(res.status, await ilmuErrorCode(res));
-      lastError = new IlmuError(res.status, mapped.code, `ILMU ${res.status}`, mapped.retryable);
-      if (!mapped.retryable) throw lastError;
-      const retryAfter = Number(res.headers.get("Retry-After"));
-      await sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : attempt === 0 ? 1000 : 3000);
-      continue;
-    }
-
-    let content: string;
     try {
-      content = await extractContent(res, req);
-    } catch (err) {
-      if (err instanceof IlmuError) lastError = err;
-      else lastError = new IlmuError(502, "ai_invalid_output", "failed to read ILMU response");
-      continue;
-    }
-
-    for (let validateAttempt = 0; validateAttempt < 2; validateAttempt++) {
-      try {
-        const parsed: unknown = JSON.parse(stripCodeFence(content));
-        const data = validate(parsed);
-        const durationMs = Date.now() - started;
-        const usage = (res as Response & { __usage?: ChatJsonResult<unknown>["usage"] }).__usage;
-        console.log(
-          `[ai] model=${req.model} attachments=${attachments.length} kb=${Math.round(
-            attachments.reduce((s, a) => s + a.data.length, 0) / 1024
-          )} duration=${durationMs}ms status=200 tokens=${usage ? `${usage.promptTokens}/${usage.completionTokens}` : "?"}`
-        );
-        return { data, model: req.model, durationMs, usage };
-      } catch (err) {
-        if (err instanceof IlmuError) throw err;
-        if (validateAttempt === 0) {
-          // one retry with a corrective instruction
-          let res2: Response;
-          try {
-            res2 = await callIlmu(req, "Your previous reply was not valid JSON for the schema. Return only the JSON object.");
-          } catch (netErr) {
-            const timedOut = netErr instanceof Error && netErr.name === "AbortError";
-            throw new IlmuError(503, timedOut ? "ai_timeout" : "ai_network_error", "ILMU repair request failed", true);
-          }
-          if (!res2.ok) {
-            const mapped = mapStatusToCode(res2.status, await ilmuErrorCode(res2));
-            throw new IlmuError(res2.status, mapped.code, `ILMU ${res2.status}`, mapped.retryable);
-          }
-          content = await extractContent(res2, req);
-          continue;
-        }
-        lastError = new IlmuError(502, "ai_invalid_output", "AI output failed schema validation");
+      if (!res.ok) {
+        const mapped = mapStatusToCode(res.status, await ilmuErrorCode(res));
+        lastError = new IlmuError(res.status, mapped.code, `ILMU ${res.status}`, mapped.retryable);
+        if (!mapped.retryable) throw lastError;
+        const retryAfter = Number(res.headers.get("Retry-After"));
+        await sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : attempt === 0 ? 1000 : 3000);
+        continue;
       }
+
+      let content: string;
+      try {
+        content = await extractContent(res, req);
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") {
+          lastError = new IlmuError(503, "ai_timeout", "ILMU response body timed out", true);
+        } else if (err instanceof IlmuError) lastError = err;
+        else lastError = new IlmuError(502, "ai_invalid_output", "failed to read ILMU response");
+        continue;
+      }
+
+      for (let validateAttempt = 0; validateAttempt < 2; validateAttempt++) {
+        try {
+          const parsed: unknown = JSON.parse(stripCodeFence(content));
+          const data = validate(parsed);
+          const durationMs = Date.now() - started;
+          const usage = (res as Response & { __usage?: ChatJsonResult<unknown>["usage"] }).__usage;
+          console.log(
+            `[ai] model=${req.model} attachments=${attachments.length} kb=${Math.round(
+              attachments.reduce((s, a) => s + a.data.length, 0) / 1024
+            )} duration=${durationMs}ms status=200 tokens=${usage ? `${usage.promptTokens}/${usage.completionTokens}` : "?"}`
+          );
+          return { data, model: req.model, durationMs, usage };
+        } catch (err) {
+          if (err instanceof IlmuError) throw err;
+          if (validateAttempt === 0) {
+            // one retry with a corrective instruction, under its own deadline
+            release();
+            let res2: Response;
+            let release2: () => void;
+            try {
+              ({ res: res2, done: release2 } = await callIlmu(req, "Your previous reply was not valid JSON for the schema. Return only the JSON object."));
+            } catch (netErr) {
+              const timedOut = netErr instanceof Error && netErr.name === "AbortError";
+              throw new IlmuError(503, timedOut ? "ai_timeout" : "ai_network_error", "ILMU repair request failed", true);
+            }
+            try {
+              if (!res2.ok) {
+                const mapped = mapStatusToCode(res2.status, await ilmuErrorCode(res2));
+                throw new IlmuError(res2.status, mapped.code, `ILMU ${res2.status}`, mapped.retryable);
+              }
+              content = await extractContent(res2, req);
+            } finally {
+              release2();
+            }
+            continue;
+          }
+          lastError = new IlmuError(502, "ai_invalid_output", "AI output failed schema validation");
+        }
+      }
+      throw lastError ?? new IlmuError(502, "ai_invalid_output", "AI output failed schema validation");
+    } finally {
+      release();
     }
-    throw lastError ?? new IlmuError(502, "ai_invalid_output", "AI output failed schema validation");
   }
 
   throw lastError ?? new IlmuError(502, "ai_upstream_error", "ILMU request failed after retries", true);

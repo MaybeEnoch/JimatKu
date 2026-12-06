@@ -128,8 +128,15 @@ export function reviewIssues(r: ReceiptRow, items: LineItemRow[], company: Compa
   });
   if ((r.overall_confidence ?? 1) < 0.8) issues.push({ path: "overallConfidence", message: "Parts of the receipt were hard to read. Please check it." });
   const sum = items.reduce((s, it) => s + it.amount_sen, 0);
-  if (items.length > 0 && sum !== r.total_sen && !r.total_mismatch_accepted) {
-    issues.push({ path: "totalSen", message: `${MISMATCH_PREFIX} ${formatRM(sum)} but the total is ${formatRM(r.total_sen)}.` });
+  if (items.length > 0 && sum !== r.total_sen) {
+    // Accepting the mismatch suppresses this review prompt only; checkReceipt still refuses
+    // to confirm, because money cannot be allocated against amounts the receipt does not
+    // add up to. Reconcile the line items (or the total) so the sum equals the total.
+    if (!r.total_mismatch_accepted) {
+      issues.push({ path: "totalSen", message: `${MISMATCH_PREFIX} ${formatRM(sum)} but the total is ${formatRM(r.total_sen)}.` });
+    } else {
+      issues.push({ path: "totalSen", message: `The items add up to ${formatRM(sum)}, not the printed total ${formatRM(r.total_sen)}. Fix the line items or the total so they match before confirming.` });
+    }
   }
   const rejected = new Set<string>(["not_a_receipt", ...(company?.claimRules.rejectedDocumentTypes ?? [])]);
   if (r.document_type && rejected.has(r.document_type)) {
@@ -195,6 +202,12 @@ export function saveExtraction(
 ): ReceiptStatus {
   const members = activeMembers();
   const tx = db.transaction((): ReceiptStatus => {
+    // The extraction must still belong to this entry: after a reset (or any replacement),
+    // the same id can hold a different receipt, and a stale job must not overwrite it.
+    const current = getReceiptRow(receiptId);
+    if (!current || current.status !== "extracting") {
+      throw new Error(`receipt ${receiptId} is no longer being read; discarding the extraction`);
+    }
     const warnings = [...e.warnings];
     if (source === "fallback" && !warnings.includes(OFFLINE_DEMO_WARNING)) warnings.push(OFFLINE_DEMO_WARNING);
     const now = today();

@@ -73,10 +73,13 @@ export function runInsurance(
   const policy = input.insurance.config;
 
   // Locked: the claim was already submitted or paid; keep its amount, do not recompute.
+  // Its amount was reserved up front in runCheck; booking it here hands the reservation
+  // back so the per-item ledger and the payer budget stay in sync.
   const locked = input.lockedClaims.filter((c) => c.channel === "insurance");
   if (locked.length > 0) {
     const total = locked.reduce((s, c) => s + c.amountSen, 0);
     const ids = medical.map((it) => it.id);
+    ledger.release(total);
     ledger.pay("insurance", ids, total);
     const c = locked[0];
     return none("locked", `${c.status === "paid" ? "Paid" : "Submitted"}${c.submittedAt ? ` on ${c.submittedAt.slice(0, 10)}` : ""}, ${formatRM(total)}`, {
@@ -267,13 +270,15 @@ export function runInsurance(
     const eligible = g.items.reduce((s, r) => s + r.eligible, 0);
     const pays = Math.max(0, eligible - g.copay - g.coInsurance);
     if (pays <= 0) continue;
+    let booked = pays;
     if (!passed) {
-      // insurer's payout spread over the items in proportion to what was eligible on each
-      ledger.pay("insurance", g.items.map((r) => r.item.id), pays, g.items.map((r) => r.eligible));
+      // insurer's payout spread over the items in proportion to what was eligible on each;
+      // `booked` is what actually fit the receipt's remaining payer room
+      booked = ledger.pay("insurance", g.items.map((r) => r.item.id), pays, g.items.map((r) => r.eligible)).reduce((s, n) => s + n, 0);
       claims.push({
         channel: "insurance",
         benefitId: g.key,
-        amountSen: pays,
+        amountSen: booked,
         poolKey: g.poolKey,
         periodKey: period.key,
         monthKey: null,
@@ -282,8 +287,8 @@ export function runInsurance(
         policyVersionId: input.insurance.versionId,
       });
     }
-    amountSen += pays;
-    perBenefit.push({ benefitId: g.key, benefitName: g.name, amountSen: pays, limitSen: null, remainingAfterSen: null, poolKey: g.poolKey });
+    amountSen += booked;
+    perBenefit.push({ benefitId: g.key, benefitName: g.name, amountSen: booked, limitSen: null, remainingAfterSen: null, poolKey: g.poolKey });
   }
 
   if (amountSen === 0) {

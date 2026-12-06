@@ -141,7 +141,7 @@ export function runTax(input: EngineInput, ledger: Ledger): { outcome: TaxOutcom
     }
     const poolRoom = Math.max(0, pool.limitSen - get(pool.code));
     const subRoom = item.subLimitSen == null ? Number.MAX_SAFE_INTEGER : Math.max(0, item.subLimitSen - get(`${pool.code}:${item.code}`));
-    const amount = Math.min(net, poolRoom, subRoom);
+    const amount = ledger.takeRelief(Math.min(net, poolRoom, subRoom));
     if (amount < net) anyCapped = true;
     if (amount > 0) anyPositive = true;
     bump(pool.code, amount);

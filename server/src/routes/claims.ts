@@ -166,7 +166,16 @@ claimsRouter.patch(
       } else if (body.status === "cancelled") {
         db.prepare("UPDATE claims SET status = 'cancelled', updated_at = ? WHERE id = ?").run(now, id);
       } else if (body.status === "pending") {
-        // rejected -> pending (re-open); the receipt is re-checked below so the amount fits the pool room left.
+        // rejected -> pending (re-open). The receipt must still be current: if it was edited
+        // after rejection it went back to ready/needs_review with its claims cancelled, and
+        // re-checking is the only path that can restore an amount for this receipt.
+        const receipt = db.prepare("SELECT status FROM receipts WHERE id = ?").get(claim.receipt_id) as { status: string } | undefined;
+        if (receipt && receipt.status !== "checked") {
+          throw conflict(
+            "receipt_recheck_required",
+            `the receipt was edited since this claim was rejected; re-check receipt ${claim.receipt_id} first`
+          );
+        }
         const active = db
           .prepare(
             `SELECT id FROM claims WHERE receipt_id = ? AND channel = ? AND COALESCE(benefit_id,'') = COALESCE(?,'')
@@ -174,14 +183,13 @@ claimsRouter.patch(
           )
           .get(claim.receipt_id, claim.channel, claim.benefit_id, id) as { id: number } | undefined;
         if (active) throw conflict("claim_exists", `claim ${active.id} already covers this benefit for the receipt`);
+        // Flip to pending first, then re-check inside the same transition: the recompute
+        // updates this row's amount in place, and a failed check rolls the transition back.
         db.prepare("UPDATE claims SET status = 'pending', rejected_reason = NULL, updated_at = ? WHERE id = ?").run(now, id);
+        checkReceipt(claim.receipt_id);
       }
     });
     tx();
-    if (body.status === "pending") {
-      const receipt = db.prepare("SELECT status FROM receipts WHERE id = ?").get(claim.receipt_id) as { status: string } | undefined;
-      if (receipt?.status === "checked") checkReceipt(claim.receipt_id);
-    }
 
     const updated = db.prepare("SELECT * FROM claims WHERE id = ?").get(id) as ClaimRow;
     const receipt = db
@@ -253,11 +261,23 @@ taxReliefRouter.patch(
     if (!Number.isInteger(id)) throw badRequest("bad_request", "invalid record id");
     const body = reliefPatchSchema.parse(req.body ?? {});
     const record = db
-      .prepare("SELECT * FROM tax_relief_records WHERE id = ? AND user_id = ?")
-      .get(id, DEFAULT_USER_ID) as { id: number; status: string } | undefined;
+      .prepare(
+        `SELECT t.id, t.status, t.receipt_id, r.file_id, t.pool_code, t.item_code, t.ya
+           FROM tax_relief_records t JOIN receipts r ON r.id = t.receipt_id
+          WHERE t.id = ? AND t.user_id = ?`
+      )
+      .get(id, DEFAULT_USER_ID) as
+      | { id: number; status: string; receipt_id: number; file_id: string | null; pool_code: string; item_code: string; ya: number }
+      | undefined;
     if (!record) throw notFound("not_found", "tax relief record not found");
     if (!(RELIEF_TRANSITIONS[record.status] ?? []).includes(body.status)) {
       throw conflict("invalid_transition", `cannot move relief record from ${record.status} to ${body.status}`);
+    }
+    // A hand-added entry without its receipt file is only possible relief: it cannot be
+    // committed (kept/filed), because that would lock an amount the shared limit was never
+    // checked against. Attach the receipt first; the re-check on attach revalidates it.
+    if ((body.status === "kept" || body.status === "filed") && !record.file_id) {
+      throw conflict("receipt_required", "attach the receipt to this entry before keeping or filing its relief");
     }
     db.prepare("UPDATE tax_relief_records SET status = ?, updated_at = ? WHERE id = ?").run(
       body.status,

@@ -95,11 +95,39 @@ function fallbackFor(sha256: string | null): ExtractedReceipt | null {
 // One receipt
 // ---------------------------------------------------------------------------
 
+/** Identity of the entry an extraction was started for, so a stale completion cannot
+ *  overwrite a different entry that reuses the id after a reset. */
+interface JobOrigin {
+  fileId: string | null;
+  sha256: string | null;
+}
+
+function extractionStillCurrent(receiptId: number, origin: JobOrigin): boolean {
+  const row = getReceiptRow(receiptId);
+  return (
+    row !== null &&
+    row.file_id === origin.fileId &&
+    row.sha256 === origin.sha256 &&
+    (row.status === "uploaded" || row.status === "extracting")
+  );
+}
+
 export async function extractReceipt(receiptId: number): Promise<void> {
   const r = getReceiptRow(receiptId);
   if (!r) return;
+  const origin: JobOrigin = { fileId: r.file_id, sha256: r.sha256 };
+  // A reset (or any replacement of the entry) invalidates this job: drop it instead of
+  // overwriting whatever now lives at this receipt id.
+  const guard = (): boolean => {
+    if (extractionStillCurrent(receiptId, origin)) return true;
+    console.log(`[receipt] extraction for receipt ${receiptId} discarded: the entry was replaced or reset`);
+    return false;
+  };
+  if (!guard()) return;
   setStage(receiptId, "extracting", "Reading receipt", 40);
   try {
+    // Outer ceiling: whatever chatJson does (retries, repair calls, a stalled body), a
+    // receipt worker is never occupied for longer than this.
     const file = r.file_id
       ? (db.prepare("SELECT mime, storage_name FROM files WHERE id = ?").get(r.file_id) as { mime: string; storage_name: string } | undefined)
       : undefined;
@@ -116,39 +144,61 @@ export async function extractReceipt(receiptId: number): Promise<void> {
       }
       const attachment: AiAttachment = { mime: file.mime as AiAttachment["mime"], data, name: r.file_name ?? "receipt" };
       const { system, user } = buildReceiptPrompt();
-      const res = await chatJson(
-        {
-          model: env.ILMU_RECEIPT_MODEL,
-          system,
-          user,
-          attachments: [attachment],
-          reasoningEffort: "low",
-          stream: false,
-          maxTokens: 4000,
-          timeoutMs: 60000,
-        },
-        parseReceiptExtraction
+      const res = await withTimeout(
+        chatJson(
+          {
+            model: env.ILMU_RECEIPT_MODEL,
+            system,
+            user,
+            attachments: [attachment],
+            reasoningEffort: "low",
+            stream: false,
+            maxTokens: 4000,
+            timeoutMs: 60000,
+          },
+          parseReceiptExtraction
+        ),
+        RECEIPT_JOB_TIMEOUT_MS
       );
       extraction = res.data;
       model = res.model;
     } catch (err) {
-      const code = err instanceof IlmuError ? err.code : "internal_error";
-      if (!(err instanceof IlmuError)) console.error("[receipt] extraction failed", err);
+      const code = err instanceof IlmuError ? err.code : err instanceof TimeoutSignal ? "ai_timeout" : "internal_error";
+      if (!(err instanceof IlmuError) && !(err instanceof TimeoutSignal)) console.error("[receipt] extraction failed", err);
       const fb = code === "file_missing" ? null : fallbackFor(r.sha256);
       if (!fb) {
-        failReceipt(receiptId, code, HUMAN[code] ?? HUMAN.internal_error);
+        if (guard()) failReceipt(receiptId, code, HUMAN[code] ?? HUMAN.internal_error);
         return;
       }
       extraction = fb;
       source = "fallback";
     }
+    if (!guard()) return;
     setStage(receiptId, "extracting", "Categorising items", 70);
     setStage(receiptId, "extracting", "Checking details", 90);
     saveExtraction(receiptId, extraction, source, model);
   } catch (err) {
     console.error("[receipt] could not save extraction", err);
-    failReceipt(receiptId, "internal_error", HUMAN.internal_error);
+    if (guard()) failReceipt(receiptId, "internal_error", HUMAN.internal_error);
   }
+}
+
+/** Marker for the outer ceiling below; distinct from IlmuError so the original code wins. */
+class TimeoutSignal extends Error {
+  constructor() {
+    super("receipt extraction exceeded its overall time limit");
+  }
+}
+
+/** Hard stop for one receipt extraction: a receipt worker can never be held longer. */
+const RECEIPT_JOB_TIMEOUT_MS = 3 * 60 * 1000;
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new TimeoutSignal()), ms);
+  });
+  return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
 }
 
 // ---------------------------------------------------------------------------
@@ -163,6 +213,11 @@ const idleWaiters: (() => void)[] = [];
 export function enqueueExtraction(receiptIds: number[]): void {
   queue.push(...receiptIds);
   setImmediate(pump);
+}
+
+/** Drop everything still waiting for a worker: a reset invalidated those receipts. */
+export function cancelQueuedExtractions(): void {
+  queue.length = 0;
 }
 
 function pump(): void {

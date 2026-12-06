@@ -3,15 +3,18 @@ import { z } from "zod";
 import { db } from "../db/index.js";
 import { DEFAULT_USER_ID } from "../db/seed.js";
 import { today } from "../lib/dates.js";
+import { getReliefTable, marginalTaxRatePercent } from "../config/reliefs.js";
 import type { CheckResult } from "../engine/index.js";
 
 export const summaryRouter = Router();
 
 /**
  * Totals for a year. Tax relief is never counted as money received.
- * reliefSen and estTaxSavedSen count confirmed relief only (entries with a receipt file);
- * relief from hand-added entries without one is possibleReliefSen, and those entries are
- * missingReceiptsCount.
+ * reliefSen and estTaxSavedSen are derived from the current tax_relief_records (the same
+ * authoritative records the balances page uses), so cancelling or filing a record is
+ * reflected here too; a receipt's saved check JSON may be older than its relief lifecycle.
+ * Relief from hand-added entries without a receipt file is possibleReliefSen, and those
+ * entries are missingReceiptsCount.
  */
 summaryRouter.get("/", (req, res) => {
   const { year } = z.object({ year: z.coerce.number().int().min(2000).max(2100).optional() }).parse(req.query);
@@ -27,24 +30,38 @@ summaryRouter.get("/", (req, res) => {
   let insurancePaysSen = 0;
   let companyPaysSen = 0;
   let outOfPocketSen = 0;
-  let reliefSen = 0;
-  let estTaxSavedSen = 0;
-  let possibleReliefSen = 0;
-  let missingReceiptsCount = 0;
+  const reliefReceiptIds = new Set<number>();
+  const possibleReliefReceiptIds = new Set<number>();
   for (const r of receipts) {
     if (!r.result_json) continue;
     const c = JSON.parse(r.result_json) as CheckResult;
     insurancePaysSen += c.insurancePaysSen;
     companyPaysSen += c.companyPaysSen;
     outOfPocketSen += c.outOfPocketSen;
-    if (r.file_id) {
-      reliefSen += c.reliefSen;
-      estTaxSavedSen += c.estTaxSavedSen;
-    } else if (c.reliefSen > 0) {
-      possibleReliefSen += c.reliefSen;
-      missingReceiptsCount += 1;
+    if (c.reliefSen > 0) {
+      if (r.file_id) reliefReceiptIds.add(r.id);
+      else possibleReliefReceiptIds.add(r.id);
     }
   }
+  // Current relief from the records themselves (kept, filed or planned), scoped to the
+  // same year and the same confirmed/possible split as the balances page.
+  const reliefRows = db
+    .prepare(
+      `SELECT t.receipt_id, t.amount_sen, r.file_id FROM tax_relief_records t JOIN receipts r ON r.id = t.receipt_id
+        WHERE t.user_id = ? AND t.ya = ? AND t.status <> 'cancelled'`
+    )
+    .all(DEFAULT_USER_ID, y) as { receipt_id: number; amount_sen: number; file_id: string | null }[];
+  let reliefSen = 0;
+  let possibleReliefSen = 0;
+  for (const t of reliefRows) {
+    if (t.file_id) reliefSen += t.amount_sen;
+    else possibleReliefSen += t.amount_sen;
+  }
+  const missingReceiptsCount = possibleReliefReceiptIds.size;
+  const table = getReliefTable(y);
+  const income = (db.prepare("SELECT est_annual_chargeable_income_sen AS i FROM users WHERE id = ?").get(DEFAULT_USER_ID) as { i: number }).i;
+  const rate = table ? marginalTaxRatePercent(table, income) : 0;
+  const estTaxSavedSen = Math.floor((reliefSen * rate) / 100);
   const claimSum = (statuses: string) =>
     (
       db

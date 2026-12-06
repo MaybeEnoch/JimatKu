@@ -7,14 +7,24 @@ import type { ChannelOutcome, EngineInput, EngineOutput, PlannedClaim } from "./
 const DEFAULT_DISCLAIMER =
   "Estimates for planning only, not tax or insurance advice. Your insurer and employer make the final decision.";
 
+/** Total the two payers booked on line items. */
+const itemsPaid = (ledger: Ledger) =>
+  [...ledger.insurance.values()].reduce((s, n) => s + n, 0) + [...ledger.company.values()].reduce((s, n) => s + n, 0);
+
 /**
  * Run insurance, company and tax in the order the handbook sets (tax is always last and
  * only sees what is still unpaid on each line item). Pure: same input, same output.
  */
 export function runCheck(input: EngineInput): EngineOutput {
-  const ledger = new Ledger(input.receipt.lineItems);
+  const ledger = new Ledger(input.receipt.lineItems, input.receipt.totalSen);
   const order: ("insurance" | "company" | "tax")[] =
     input.company?.config.coordination === "company_first" ? ["company", "insurance", "tax"] : ["insurance", "company", "tax"];
+
+  // Money committed to submitted/paid claims is reserved up front, whichever channel runs
+  // first and whatever a policy change now allows: a mutable channel can spend at most the
+  // room left after every locked claim, so new allocations can never consume money another
+  // channel has already claimed on this receipt.
+  for (const c of input.lockedClaims) ledger.reserve(c.amountSen);
 
   let insurance: ChannelOutcome = { status: "not_applicable", amountSen: 0, reason: "", citations: [] };
   let company: ChannelOutcome = { status: "not_applicable", amountSen: 0, reason: "", citations: [] };
@@ -30,6 +40,11 @@ export function runCheck(input: EngineInput): EngineOutput {
       claims.push(...r.claims);
     }
   }
+
+  // Tax relief only applies to what the user actually bore, within the receipt's own
+  // arithmetic: payers' money that exceeds the printed total was never paid by anyone.
+  const paidSoFar = itemsPaid(ledger);
+  ledger.setReliefCeiling(Math.max(0, input.receipt.totalSen - paidSoFar));
   const tax = runTax(input, ledger);
 
   const items = input.receipt.lineItems;
