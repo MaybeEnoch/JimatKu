@@ -6,7 +6,7 @@ import { getReliefTable, marginalTaxRatePercent } from "../config/reliefs.js";
 import type { CompanyPolicy, InsurancePolicy } from "../config/policyTypes.js";
 import { companyPeriodKey, companyPoolKey, insurancePeriod, proratedLimit } from "../engine/index.js";
 import { getActiveVersion } from "./policyStore.js";
-import { activeMembers, memberView } from "./receipts.js";
+import { activeMembers, insuranceMemberIds, memberView } from "./receipts.js";
 
 type StatusSums = { pendingSen: number; submittedSen: number; paidSen: number };
 
@@ -88,13 +88,14 @@ export function insuranceBalances() {
   const members = activeMembers();
   const persons = policy.insuredPersons.map((p) => {
     const m = members.find((x) => matchMember(p.name, [{ ...memberView(x) }]));
-    const claims = m
+    const ids = insuranceMemberIds(policy, p);
+    const claims = ids.length
       ? (db
           .prepare(
             `SELECT pool_key, benefit_id, amount_sen, insured_share_sen FROM claims
-              WHERE user_id = ? AND channel = 'insurance' AND period_key = ? AND member_id = ? AND status IN ('pending','submitted','paid')`
+              WHERE user_id = ? AND channel = 'insurance' AND period_key = ? AND member_id IN (${ids.map(() => '?').join(',')}) AND status IN ('pending','submitted','paid')`
           )
-          .all(DEFAULT_USER_ID, period.key, m.id) as { pool_key: string; benefit_id: string; amount_sen: number; insured_share_sen: number }[])
+          .all(DEFAULT_USER_ID, period.key, ...ids) as { pool_key: string; benefit_id: string; amount_sen: number; insured_share_sen: number }[])
       : [];
     const used = claims.reduce((s, c) => s + c.amount_sen, 0);
     const coIns = claims.filter((c) => c.benefit_id === "hospitalisation").reduce((s, c) => s + c.insured_share_sen, 0);
@@ -106,7 +107,7 @@ export function insuranceBalances() {
       usedSen: used,
       remainingSen: policy.overallAnnualLimitSen == null ? null : Math.max(0, policy.overallAnnualLimitSen - used),
       limitGroups: policy.limitGroups.map((g) => {
-        const gUsed = m ? claims.filter((c) => c.pool_key === `insurance:${g.id}:member:${m.id}`).reduce((s, c) => s + c.amount_sen, 0) : 0;
+        const gUsed = claims.filter((c) => c.pool_key.replace(/:member:\d+$/, '') === `insurance:${g.id}`).reduce((s, c) => s + c.amount_sen, 0);
         return { id: g.id, name: g.name, limitSen: g.annualLimitSen, usedSen: gUsed, remainingSen: Math.max(0, g.annualLimitSen - gUsed) };
       }),
       coInsurance: policy.coInsurance ? { usedSen: coIns, capSen: policy.coInsurance.capPerYearSen } : null,

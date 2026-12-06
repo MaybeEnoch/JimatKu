@@ -5,7 +5,7 @@ import { today } from "../lib/dates.js";
 import { formatRM } from "../lib/money.js";
 import { matchMember, normalizeName } from "../domain/matchMember.js";
 import { MEDICAL_EXPENSE_TYPES } from "../engine/types.js";
-import type { CompanyPolicy, ExpenseType, ExtractedReceipt, LineItemFlags, Relationship } from "../config/policyTypes.js";
+import type { CompanyPolicy, ExpenseType, ExtractedReceipt, InsurancePolicy, LineItemFlags, Relationship } from "../config/policyTypes.js";
 import { getActiveVersion } from "./policyStore.js";
 
 export const OFFLINE_DEMO_WARNING = "Offline demo result (ILMU AI not reachable)";
@@ -89,6 +89,12 @@ export function activeMembers(): MemberRow[] {
 export function getMember(id: number | null): MemberRow | null {
   if (id == null) return null;
   return (db.prepare("SELECT * FROM family_members WHERE id = ? AND user_id = ?").get(id, DEFAULT_USER_ID) as MemberRow | undefined) ?? null;
+}
+
+/** All family entries for one insured person, including archived entries with older claims. */
+export function insuranceMemberIds(policy: InsurancePolicy, insured: InsurancePolicy["insuredPersons"][number]): number[] {
+  const members = db.prepare("SELECT * FROM family_members WHERE user_id = ?").all(DEFAULT_USER_ID) as MemberRow[];
+  return members.filter((m) => policy.insuredPersons.find((p) => matchMember(p.name, [memberView(m)])) === insured).map((m) => m.id);
 }
 
 export function getReceiptRow(id: number): ReceiptRow | null {

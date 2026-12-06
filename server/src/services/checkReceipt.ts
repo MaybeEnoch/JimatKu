@@ -2,6 +2,7 @@ import { db } from "../db/index.js";
 import { DEFAULT_USER_ID } from "../db/seed.js";
 import { today } from "../lib/dates.js";
 import { AppError } from "../lib/errors.js";
+import { matchMember } from "../domain/matchMember.js";
 import { getReliefTable, marginalTaxRatePercent } from "../config/reliefs.js";
 import type { CompanyPolicy, InsurancePolicy } from "../config/policyTypes.js";
 import {
@@ -23,6 +24,8 @@ import {
   getLineItems,
   getMember,
   getReceiptRow,
+  insuranceMemberIds,
+  memberView,
   receiptDateIssues,
   reviewIssues,
   type LineItemRow,
@@ -134,6 +137,9 @@ export function buildUsage(
   }
 
   if (insurance) {
+    const member = getMember(memberId);
+    const insured = member && insurance.insuredPersons.find((p) => matchMember(p.name, [memberView(member)]));
+    const sharedMembers = new Set(insured ? insuranceMemberIds(insurance, insured) : [memberId]);
     const period = insurancePeriod(insurance, date).key;
     const rows = db
       .prepare(
@@ -142,7 +148,9 @@ export function buildUsage(
       )
       .all(uid, period, receiptId) as { receipt_id: number; check_id: number | null; policy_version_id: number | null; pool_key: string; benefit_id: string | null; member_id: number | null; amount_sen: number; insured_share_sen: number }[];
     for (const r of rows) {
-      u.insurance[r.pool_key] = (u.insurance[r.pool_key] ?? 0) + r.amount_sen;
+      const usageMemberId = r.member_id != null && sharedMembers.has(r.member_id) ? memberId : r.member_id;
+      const claimPool = r.pool_key.replace(/:member:\d+$/, `:member:${usageMemberId}`);
+      u.insurance[claimPool] = (u.insurance[claimPool] ?? 0) + r.amount_sen;
       // A claim can consume both an individual benefit limit and a shared limit.
       // Hospital claims combine benefits, so recover each benefit's actual payment.
       const allocations = r.benefit_id === "hospitalisation"
@@ -152,11 +160,11 @@ export function buildUsage(
         const benefit = insurance.benefits.find((b) => b.id === a.benefitId);
         for (const id of new Set([a.benefitId, benefit?.limitGroupId])) {
           if (!id) continue;
-          const pool = `insurance:${id}:member:${r.member_id}`;
-          if (pool !== r.pool_key) u.insurance[pool] = (u.insurance[pool] ?? 0) + a.amountSen;
+          const pool = `insurance:${id}:member:${usageMemberId}`;
+          if (pool !== claimPool) u.insurance[pool] = (u.insurance[pool] ?? 0) + a.amountSen;
         }
       }
-      if (r.member_id === memberId) {
+      if (r.member_id != null && sharedMembers.has(r.member_id)) {
         u.insuranceOverallUsed += r.amount_sen;
         if (r.benefit_id === "hospitalisation") u.coInsuranceUsed += r.insured_share_sen;
       }
