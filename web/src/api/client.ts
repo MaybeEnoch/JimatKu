@@ -164,6 +164,49 @@ export interface CheatsheetResponse {
   disclaimer: string;
 }
 
+// ---------------------------------------------------------------------------
+// v3 pre-filing audit + claim packs
+// ---------------------------------------------------------------------------
+
+export interface PrefilingFinding {
+  findingId: string;
+  rule: string;
+  targetId: number;
+  lineId?: number;
+  severity: "high" | "medium" | "low";
+  values: Record<string, string | number>;
+}
+
+export interface PrefilingResponse {
+  ya: number;
+  checksPassed: boolean;
+  greenTick: boolean;
+  openFindings: PrefilingFinding[];
+  dismissedCount: number;
+}
+
+export interface ClaimPackReceipt {
+  id: number;
+  merchantName: string | null;
+  date: string | null;
+  totalSen: number;
+  documentType: string | null;
+  fileUrl: string | null;
+}
+
+export interface ClaimPack {
+  id: number;
+  title: string;
+  status: "draft" | "submitted" | "paid";
+  fromDate: string | null;
+  toDate: string | null;
+  note: string | null;
+  createdAt: string;
+  totalSen: number;
+  receiptsCount: number;
+  receipts: ClaimPackReceipt[];
+}
+
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
@@ -413,6 +456,15 @@ export const api = {
   eaConfirm: (ya: number, extraction: EaExtractionInput) => post<EaResponse>("/api/ea/confirm", { ya, extraction }),
   eaManual: (ya: number, extraction: EaExtractionInput) => post<EaResponse>("/api/ea/manual", { ya, extraction }),
   eaDelete: () => del<{ status: "ok" }>("/api/ea"),
+
+  // v3 audit + claim packs
+  prefiling: (ya?: number) => get<PrefilingResponse>(`/api/audit/prefiling${ya ? `?ya=${ya}` : ""}`),
+  dismissFinding: (findingId: string) => post<{ status: "ok" }>(`/api/audit/prefiling/${encodeURIComponent(findingId)}/dismiss`),
+  restoreFinding: (findingId: string) => post<{ status: "ok" }>(`/api/audit/prefiling/${encodeURIComponent(findingId)}/restore`),
+  claimPacks: () => get<{ packs: ClaimPack[] }>("/api/claim-packs"),
+  createClaimPack: (body: { title: string; receiptIds: number[]; note?: string }) => post<{ pack: ClaimPack }>("/api/claim-packs", body),
+  updateClaimPack: (id: number, status: "draft" | "submitted" | "paid") => patch<{ pack: ClaimPack }>(`/api/claim-packs/${id}`, { status }),
+  deleteClaimPack: (id: number) => del<{ status: "ok" }>(`/api/claim-packs/${id}`),
 };
 
 export type { BatchUploadResponse };

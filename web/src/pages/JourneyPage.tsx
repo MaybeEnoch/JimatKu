@@ -15,6 +15,8 @@ import { Term } from "../components/Term";
 import EaDecoder from "../components/EaDecoder";
 import PayOrRefund from "../components/PayOrRefund";
 import CheatSheet from "../components/CheatSheet";
+import PrefilingCheck from "../components/PrefilingCheck";
+import ClaimPacks from "../components/ClaimPacks";
 import { lessonsFor, type Lesson } from "../content/lessons";
 import { useAppState } from "../lib/appState";
 import { navigate } from "../lib/router";
@@ -316,16 +318,22 @@ function GuideDo({ lesson, t, ea, eaVersion, onEaSaved, onActed }: {
     );
   }
 
-  // Step 5: reliefs pulled from the user's receipt history, plus the snap entry point.
+  // Step 5: reliefs pulled from the user's receipt history + the 报账 claim pack builder.
   if (lesson.action.kind === "waterfall") {
-    return <ReliefHistory onActed={onActed} />;
+    return (
+      <div className="space-y-4">
+        <ReliefHistory onActed={onActed} />
+        <ClaimPacks />
+      </div>
+    );
   }
 
-  // Step 6: the "Pay or refund?" estimate + cheat sheet.
+  // Step 6: the "Pay or refund?" estimate + pre-filing check + cheat sheet.
   if (lesson.action.kind === "estimate") {
     return (
       <div className="space-y-4">
         <PayOrRefund refreshKey={eaVersion} />
+        <PrefilingCheck refreshKey={eaVersion} />
         <CheatSheet refreshKey={eaVersion} />
         <Button variant="ghost" className="w-full" onClick={onActed}>
           {t("journey.markComplete")}

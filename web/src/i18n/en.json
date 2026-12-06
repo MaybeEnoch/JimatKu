@@ -1,5 +1,9 @@
 {
-  "lang": { "en": "English", "ms": "Bahasa Melayu", "zh": "中文" },
+  "lang": {
+    "en": "English",
+    "ms": "Bahasa Melayu",
+    "zh": "中文"
+  },
   "header": {
     "tagline": "One receipt, three claims",
     "refresh": "Refresh data",
@@ -107,7 +111,7 @@
     "uploadHint": "Photo or PDF of your EA form",
     "parsing": "Reading your EA form…",
     "confirmTitle": "Check every number",
-    "confirmHint": "Tap a number to fix it. Tap \u201cWhat is this?\u201d to learn what it means.",
+    "confirmHint": "Tap a number to fix it. Tap “What is this?” to learn what it means.",
     "whatIsThis": "What is this?",
     "confidence": "confidence",
     "lowConfidence": "Check this one",
@@ -154,7 +158,7 @@
     "yourBand": "your band",
     "marginal": "Your next RM100 is taxed {{rate}}%",
     "whatChangedTitle": "What changed when a relief is added",
-    "whatChangedExample": "+RM150 dental relief \u2192 tax down RM9",
+    "whatChangedExample": "+RM150 dental relief → tax down RM9",
     "whatChanged": "Adding {{relief}} of relief moves your chargeable income down by the same amount. At your marginal rate, tax falls by about {{saved}}.",
     "needEa": "Add your EA form numbers in Step 4 to see your real estimate.",
     "noData": "No estimate yet"
@@ -231,5 +235,60 @@
     "receipt": "Proof of what you paid. Keep it to claim reliefs.",
     "reimbursement": "Money your company pays back for something you paid for work.",
     "employer": "The company you work for."
+  },
+  "audit": {
+    "title": "Pre-filing check",
+    "greenTick": "Ready to file",
+    "attention": "Needs attention",
+    "passed": "All checks passed. Nothing high is open.",
+    "fixIt": "Fix it",
+    "dismiss": "Dismiss",
+    "dismissedCount": "{{count}} dismissed",
+    "severity": {
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low"
+    },
+    "R1": {
+      "message": "You claimed {{claimed}} of relief but no receipt is attached."
+    },
+    "R2": {
+      "message": "Over a limit: {{claimed}} claimed but the cap is {{limit}}."
+    },
+    "R3": {
+      "message": "Your company paid {{reimbursed}} of this. Only {{claimable}} can be claimed as relief."
+    },
+    "R4": {
+      "message": "This receipt is dated {{date}}, which belongs to another tax year (not {{ya}})."
+    },
+    "R5": {
+      "message": "Looks like the same receipt as #{{other}}."
+    },
+    "R6": {
+      "message": "This item ({{item}}) is cosmetic and not eligible for relief."
+    }
+  },
+  "packs": {
+    "title": "Claim packs (报账)",
+    "hint": "Pick receipts, submit them to your company, track Draft → Submitted → Paid.",
+    "new": "New pack",
+    "empty": "No packs yet. Build one from your receipts.",
+    "receipts": "receipts",
+    "print": "Print",
+    "submit": "Mark submitted",
+    "markPaid": "Mark paid",
+    "paidConfirm": "Marking paid tells JimatKu the company reimbursed these amounts — they can no longer be claimed as tax relief. Continue?",
+    "created": "Claim pack created",
+    "buildTitle": "Build a claim pack",
+    "namePlaceholder": "Pack name, e.g. April medical",
+    "defaultTitle": "Claim pack",
+    "noReceipts": "No checked receipts yet. Snap and confirm receipts first.",
+    "unnamed": "Receipt",
+    "create": "Create pack",
+    "status": {
+      "draft": "Draft",
+      "submitted": "Submitted",
+      "paid": "Paid"
+    }
   }
 }

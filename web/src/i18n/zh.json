@@ -1,5 +1,9 @@
 {
-  "lang": { "en": "English", "ms": "Bahasa Melayu", "zh": "中文" },
+  "lang": {
+    "en": "English",
+    "ms": "Bahasa Melayu",
+    "zh": "中文"
+  },
   "header": {
     "tagline": "一张收据，三重申索",
     "refresh": "刷新数据",
@@ -231,5 +235,60 @@
     "receipt": "你付款的凭证，申报减免时要用。",
     "reimbursement": "公司为工作支出退还给你的钱。",
     "employer": "你工作的公司。"
+  },
+  "audit": {
+    "title": "报税前检查",
+    "greenTick": "可以报税了",
+    "attention": "需要处理",
+    "passed": "全部通过，没有未解决的高级别问题。",
+    "fixIt": "去处理",
+    "dismiss": "忽略",
+    "dismissedCount": "已忽略 {{count}} 项",
+    "severity": {
+      "high": "高",
+      "medium": "中",
+      "low": "低"
+    },
+    "R1": {
+      "message": "你申报了 {{claimed}} 减免，但没有附上收据。"
+    },
+    "R2": {
+      "message": "超过上限：申报了 {{claimed}}，但上限是 {{limit}}。"
+    },
+    "R3": {
+      "message": "公司已报销 {{reimbursed}}。只有 {{claimable}} 可以申报为减免。"
+    },
+    "R4": {
+      "message": "这张收据日期为 {{date}}，属于其他课税年度（不是 {{ya}}）。"
+    },
+    "R5": {
+      "message": "看起来和 #{{other}} 是同一张收据。"
+    },
+    "R6": {
+      "message": "此项目（{{item}}）属于美容性质，不符合减免条件。"
+    }
+  },
+  "packs": {
+    "title": "报销包（报账）",
+    "hint": "勾选收据，提交给公司，跟踪 草稿 → 已提交 → 已支付。",
+    "new": "新建报销包",
+    "empty": "还没有报销包。从你的收据创建一个。",
+    "receipts": "张收据",
+    "print": "打印",
+    "submit": "标记已提交",
+    "markPaid": "标记已支付",
+    "paidConfirm": "标记为已支付会告诉 JimatKu 公司已报销这些金额——它们不能再申报为税务减免。继续吗？",
+    "created": "报销包已创建",
+    "buildTitle": "创建报销包",
+    "namePlaceholder": "名称，例如：四月医疗",
+    "defaultTitle": "报销包",
+    "noReceipts": "还没有已确认的收据。请先拍摄并确认收据。",
+    "unnamed": "收据",
+    "create": "创建",
+    "status": {
+      "draft": "草稿",
+      "submitted": "已提交",
+      "paid": "已支付"
+    }
   }
 }

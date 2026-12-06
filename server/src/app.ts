@@ -17,6 +17,8 @@ import { progressRouter } from "./routes/progress.js";
 import { taxRouter } from "./routes/tax.js";
 import { eaRouter } from "./routes/ea.js";
 import { cheatsheetRouter } from "./routes/cheatsheet.js";
+import { auditRouter } from "./routes/audit.js";
+import { claimPacksRouter } from "./routes/claimPacks.js";
 import { env } from "./config/env.js";
 
 export function createApp(): express.Express {
@@ -43,6 +45,8 @@ export function createApp(): express.Express {
   app.use("/api/tax", taxRouter);
   app.use("/api/ea", eaRouter);
   app.use("/api/tax/cheatsheet", cheatsheetRouter);
+  app.use("/api/audit", auditRouter);
+  app.use("/api/claim-packs", claimPacksRouter);
   if (env.NODE_ENV !== "production") {
     app.use("/api/dev", devRouter);
   }

@@ -1,5 +1,9 @@
 {
-  "lang": { "en": "English", "ms": "Bahasa Melayu", "zh": "中文" },
+  "lang": {
+    "en": "English",
+    "ms": "Bahasa Melayu",
+    "zh": "中文"
+  },
   "header": {
     "tagline": "Satu resit, tiga tuntutan",
     "refresh": "Muat semula",
@@ -231,5 +235,60 @@
     "receipt": "Bukti apa yang anda bayar. Simpan untuk tuntut pelepasan.",
     "reimbursement": "Wang syarikat bayar balik untuk perbelanjaan kerja yang anda telah bayar.",
     "employer": "Syarikat tempat anda bekerja."
+  },
+  "audit": {
+    "title": "Semakan pra-fail",
+    "greenTick": "Sedia untuk fail",
+    "attention": "Perlu perhatian",
+    "passed": "Semua semakan lulus. Tiada isu tinggi terbuka.",
+    "fixIt": "Baiki",
+    "dismiss": "Tutup",
+    "dismissedCount": "{{count}} ditutup",
+    "severity": {
+      "high": "Tinggi",
+      "medium": "Sederhana",
+      "low": "Rendah"
+    },
+    "R1": {
+      "message": "Anda tuntut {{claimed}} pelepasan tetapi tiada resit dilampirkan."
+    },
+    "R2": {
+      "message": "Melebihi had: {{claimed}} dituntut tetapi hadnya {{limit}}."
+    },
+    "R3": {
+      "message": "Syarikat anda bayar {{reimbursed}}. Hanya {{claimable}} boleh dituntut sebagai pelepasan."
+    },
+    "R4": {
+      "message": "Resit ini bertarikh {{date}}, yang dipunyai tahun taksiran lain (bukan {{ya}})."
+    },
+    "R5": {
+      "message": "Nampak seperti resit yang sama dengan #{{other}}."
+    },
+    "R6": {
+      "message": "Item ini ({{item}}) adalah kosmetik dan tidak layak untuk pelepasan."
+    }
+  },
+  "packs": {
+    "title": "Pek tuntutan (报账)",
+    "hint": "Pilih resit, hantar kepada syarikat, jejak Draf → Dihantar → Dibayar.",
+    "new": "Pek baharu",
+    "empty": "Tiada pek lagi. Bina satu daripada resit anda.",
+    "receipts": "resit",
+    "print": "Cetak",
+    "submit": "Tanda dihantar",
+    "markPaid": "Tanda dibayar",
+    "paidConfirm": "Menanda dibayar memberitahu JimatKu syarikat telah bayar balik jumlah ini — ia tidak lagi boleh dituntut sebagai pelepasan cukai. Teruskan?",
+    "created": "Pek tuntutan dicipta",
+    "buildTitle": "Bina pek tuntutan",
+    "namePlaceholder": "Nama pek, cth. Perubatan April",
+    "defaultTitle": "Pek tuntutan",
+    "noReceipts": "Tiada resit disemak lagi. Tangkap dan sahkan resit dahulu.",
+    "unnamed": "Resit",
+    "create": "Cipta pek",
+    "status": {
+      "draft": "Draf",
+      "submitted": "Dihantar",
+      "paid": "Dibayar"
+    }
   }
 }

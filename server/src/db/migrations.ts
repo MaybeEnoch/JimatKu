@@ -278,6 +278,39 @@ const migration5 = (db: Database.Database): void => {
   `);
 };
 
+const migration6 = (db: Database.Database): void => {
+  // v3 Phase 3: pre-filing audit findings (R1-R6) with per-finding dismiss state,
+  // and claim packs (报账): pick receipts, export, track Draft -> Submitted -> Paid.
+  db.exec(`
+    CREATE TABLE audit_findings (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      ya INTEGER NOT NULL,
+      finding_id TEXT NOT NULL,
+      dismissed INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT,
+      PRIMARY KEY (user_id, ya, finding_id)
+    );
+
+    CREATE TABLE claim_packs (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','submitted','paid')),
+      from_date TEXT,
+      to_date TEXT,
+      note TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT
+    );
+
+    CREATE TABLE claim_pack_items (
+      pack_id INTEGER NOT NULL REFERENCES claim_packs(id) ON DELETE CASCADE,
+      receipt_id INTEGER NOT NULL REFERENCES receipts(id) ON DELETE CASCADE,
+      PRIMARY KEY (pack_id, receipt_id)
+    );
+  `);
+};
+
 const migrations: Migration[] = [
   {
     version: 2,
@@ -298,6 +331,11 @@ const migrations: Migration[] = [
     version: 5,
     name: "v3 journey: language, tax year, EA records, lesson progress",
     up: migration5,
+  },
+  {
+    version: 6,
+    name: "v3 audit findings and claim packs",
+    up: migration6,
   },
 ];
 
