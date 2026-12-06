@@ -4,6 +4,7 @@
  */
 import { motion, useReducedMotion } from "framer-motion";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { PolicyDocument } from "../api/client";
 import type { ChannelOutcome, CheckResult, ClaimSummary, ReliefRecordSummary, TaxOutcome } from "../api/types";
 import type { SourceCitation } from "../api/policyTypes";
@@ -53,15 +54,18 @@ export function CoverageBanner({ result }: { result: CheckResult }) {
 
 export function Waterfall({ result }: { result: CheckResult }) {
   const reduce = useReducedMotion();
+  const { t } = useTranslation();
   const segments = waterfallSegments(result);
   const total = Math.max(1, result.totalSen);
+  const segLabel = (s: { key: "insurance" | "company" | "you" }) =>
+    s.key === "insurance" ? t("channel.insurance") : s.key === "company" ? t("channel.company") : t("channel.you");
   return (
     <div className="card p-5">
       <div className="flex items-baseline justify-between">
-        <p className="text-xs font-bold uppercase tracking-widest text-ink-faint">Receipt total</p>
+        <p className="text-xs font-bold uppercase tracking-widest text-ink-faint">{t("result.total")}</p>
         <p className="text-2xl font-extrabold tabular-nums">{formatRM(result.totalSen)}</p>
       </div>
-      <div className="mt-4 flex h-12 w-full overflow-hidden rounded-2xl bg-stone-100" role="img" aria-label={segments.map((s) => `${s.label} ${formatRM(s.amountSen)}`).join(", ")}>
+      <div className="mt-4 flex h-12 w-full overflow-hidden rounded-2xl bg-stone-100" role="img" aria-label={segments.map((s) => `${segLabel(s)} ${formatRM(s.amountSen)}`).join(", ")}>
         {segments.map((s, i) =>
           s.amountSen > 0 ? (
             <motion.div
@@ -79,7 +83,7 @@ export function Waterfall({ result }: { result: CheckResult }) {
           <motion.div key={s.key} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduce ? 0 : i * 0.55 }}>
             <p className={`text-xs font-semibold ${SEGMENT_STYLE[s.key].text}`}>
               {i + 1 < segments.length ? `${i + 1}. ` : ""}
-              {s.label}
+              {segLabel(s)}
             </p>
             <p className={`text-lg font-extrabold tabular-nums sm:text-xl ${SEGMENT_STYLE[s.key].text}`}>
               <CountUpRM sen={s.amountSen} />

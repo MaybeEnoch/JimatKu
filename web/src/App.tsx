@@ -93,8 +93,9 @@ function Shell() {
 }
 
 function Greeting({ name }: { name: string }) {
+  const { t } = useTranslation();
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const greeting = hour < 12 ? t("greeting.morning") : hour < 18 ? t("greeting.afternoon") : t("greeting.evening");
   return (
     <div className="mb-5">
       <p className="text-sm font-medium text-ink-soft">{greeting},</p>

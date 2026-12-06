@@ -7,6 +7,8 @@ import { Button, CountUpRM, Disclaimer, EmptyState, ErrorBanner, SkeletonCard, S
 import { useLoad } from "../lib/appState";
 import { daysLeftLabel, formatDate, formatRM } from "../lib/format";
 import { navigate } from "../lib/router";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 
 const YEAR = 2026;
 
@@ -46,6 +48,7 @@ function StatTile({ label, sen, tone, icon, delay }: { label: string; sen: numbe
 }
 
 function SummaryCards() {
+  const { t } = useTranslation();
   const { data, error, refresh } = useLoad(() => api.summary(YEAR));
   if (error) return <ErrorBanner message={error} onRetry={refresh} />;
   if (!data)
@@ -57,12 +60,12 @@ function SummaryCards() {
       </div>
     );
   const tiles = [
-    { label: "Left to claim", sen: data.pendingClaimsSen, tone: "brand", icon: <WalletIcon className="h-5 w-5" /> },
-    { label: "Received so far", sen: data.receivedSen, tone: "emerald", icon: <CheckIcon className="h-5 w-5" /> },
-    { label: "Est. tax saved", sen: data.estTaxSavedSen, tone: "violet", icon: <ChannelIcon channel="tax" className="h-5 w-5" /> },
-    { label: "Insurance pays", sen: data.insurancePaysSen, tone: "sky", icon: <ShieldIcon className="h-5 w-5" /> },
-    { label: "Company pays", sen: data.companyPaysSen, tone: "emerald", icon: <BriefcaseIcon className="h-5 w-5" /> },
-    { label: `Tax relief YA${data.year}`, sen: data.reliefSen, tone: "violet", icon: <ReceiptIcon className="h-5 w-5" /> },
+    { label: t("dash.leftToClaim"), sen: data.pendingClaimsSen, tone: "brand", icon: <WalletIcon className="h-5 w-5" /> },
+    { label: t("dash.receivedSoFar"), sen: data.receivedSen, tone: "emerald", icon: <CheckIcon className="h-5 w-5" /> },
+    { label: t("dash.estTaxSaved"), sen: data.estTaxSavedSen, tone: "violet", icon: <ChannelIcon channel="tax" className="h-5 w-5" /> },
+    { label: t("dash.insurancePays"), sen: data.insurancePaysSen, tone: "sky", icon: <ShieldIcon className="h-5 w-5" /> },
+    { label: t("dash.companyPays"), sen: data.companyPaysSen, tone: "emerald", icon: <BriefcaseIcon className="h-5 w-5" /> },
+    { label: t("dash.taxReliefYa", { ya: data.year }), sen: data.reliefSen, tone: "violet", icon: <ReceiptIcon className="h-5 w-5" /> },
   ] as const;
   return (
     <section>
@@ -72,21 +75,21 @@ function SummaryCards() {
         ))}
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1">
-        <Disclaimer text="Tax relief lowers your taxable income; it is not cash back. Figures are estimates." />
+        <Disclaimer text={t("dash.reliefDisclaimer")} />
         <p className="text-xs text-ink-faint">
-          {data.receiptsCount} receipt{data.receiptsCount === 1 ? "" : "s"} · you paid {formatRM(data.outOfPocketSen)} yourself
+          {data.receiptsCount === 1 ? t("dash.receiptOne", { amount: formatRM(data.outOfPocketSen) }) : t("dash.receiptsCount", { count: data.receiptsCount, amount: formatRM(data.outOfPocketSen) })}
           {data.missingReceiptsCount > 0 && (
             <a href="#/receipts?missing=1" className="ml-2 font-semibold text-violet-700">
-              {data.missingReceiptsCount} possible relief {data.missingReceiptsCount === 1 ? "entry needs" : "entries need"} a receipt
+              {data.missingReceiptsCount === 1 ? t("dash.missingLinkOne") : t("dash.missingLink", { count: data.missingReceiptsCount })}
             </a>
           )}
           {data.needsReviewCount > 0 && (
             <a href="#/receipts" className="ml-2 font-semibold text-amber-700">
-              {data.needsReviewCount} need review
+              {t("dash.needReview", { count: data.needsReviewCount })}
             </a>
           )}
           <a href="#/statement" className="ml-2 font-semibold text-brand-700">
-            Monthly statement & budgets →
+            {t("dash.statementLink")}
           </a>
         </p>
       </div>
@@ -101,6 +104,7 @@ const SEVERITY = {
 } as const;
 
 function Reminders() {
+  const { t } = useTranslation();
   const { data, error } = useLoad(() => api.reminders());
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set(JSON.parse(sessionStorage.getItem("jk-dismissed") ?? "[]") as string[]));
   const [showAll, setShowAll] = useState(false);
@@ -112,6 +116,32 @@ function Reminders() {
     setDismissed(next);
     sessionStorage.setItem("jk-dismissed", JSON.stringify([...next]));
   };
+  // Reminder titles/details arrive as English sentences from the server; rebuild the
+  // sentence in the active language from the reminder's own data (id prefix = type).
+  const localTitle = (r: Reminder): string => {
+    const type = r.id.split(":")[0];
+    switch (type) {
+      case "review": {
+        // server title: "Check <merchant>"
+        const who = r.title.replace(/^Check\s+/i, "");
+        return t("reminder.reviewTitle", { who });
+      }
+      default:
+        return r.title;
+    }
+  };
+  const localDetail = (r: Reminder): string => {
+    const type = r.id.split(":")[0];
+    if (type === "review" && r.detail.startsWith("This receipt needs your review")) return t("reminder.reviewDetail");
+    return r.detail;
+  };
+  const localAction = (r: Reminder): string => {
+    if (r.action.label === "Review") return t("reminder.reviewAction");
+    if (r.action.label === "Open claims") return t("reminder.openClaims");
+    if (r.action.label === "See balances") return t("reminder.seeBalances");
+    if (r.action.label === "See tax relief") return t("reminder.seeTaxRelief");
+    return r.action.label;
+  };
   return (
     <section className="space-y-2">
       <AnimatePresence initial={false}>
@@ -121,14 +151,14 @@ function Reminders() {
               {r.severity === "info" ? <ClockIcon className="h-5 w-5" /> : <AlertIcon className="h-5 w-5" />}
             </span>
             <div className="min-w-[12rem] flex-1">
-              <p className="text-sm font-bold">{r.title}</p>
-              <p className="mt-0.5 text-sm leading-snug opacity-80">{r.detail}</p>
+              <p className="text-sm font-bold">{localTitle(r)}</p>
+              <p className="mt-0.5 text-sm leading-snug opacity-80">{localDetail(r)}</p>
             </div>
             <span className="sr-only">Severity: {r.severity}</span>
             <Button size="sm" variant="secondary" onClick={() => (window.location.hash = r.action.href.replace(/^#?/, "#"))}>
-              {r.action.label}
+              {localAction(r)}
             </Button>
-            <button type="button" onClick={() => dismiss(r)} className="rounded-lg p-1 opacity-60 hover:opacity-100" aria-label="Dismiss reminder">
+            <button type="button" onClick={() => dismiss(r)} className="rounded-lg p-1 opacity-60 hover:opacity-100" aria-label={t("dash.dismissReminder")}>
               <XIcon className="h-4 w-4" />
             </button>
           </motion.div>
@@ -136,7 +166,7 @@ function Reminders() {
       </AnimatePresence>
       {list.length > 3 && (
         <button type="button" onClick={() => setShowAll((v) => !v)} className="w-full text-center text-xs font-semibold text-brand-700 hover:underline">
-          {showAll ? "Show fewer" : `Show ${list.length - 3} more reminder${list.length - 3 === 1 ? "" : "s"}`}
+          {showAll ? t("dash.showFewer") : list.length - 3 === 1 ? t("dash.showMoreOne") : t("dash.showMore", { count: list.length - 3 })}
         </button>
       )}
     </section>
@@ -177,13 +207,14 @@ function ReliefRadarBar({ used, possible, limit }: { used: number; possible: num
   );
 }
 
-function scopeLabel(b: CompanyBalanceRow): string {
-  if (b.scope === "family") return "Family";
-  if (b.scope === "employee") return "You";
-  return b.memberName ?? "Per person";
+function scopeLabel(b: CompanyBalanceRow, t: TFunction): string {
+  if (b.scope === "family") return t("dash.family");
+  if (b.scope === "employee") return t("dash.you");
+  return b.memberName ?? t("dash.perPerson");
 }
 
 function BalancesSection() {
+  const { t } = useTranslation();
   const { data, error, refresh } = useLoad(() => api.balances());
   if (error) return <ErrorBanner message={error} onRetry={refresh} />;
   if (!data) return <SkeletonCard />;
@@ -199,17 +230,17 @@ function BalancesSection() {
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white">
               <BriefcaseIcon className="h-4 w-4" />
             </span>
-            <h3 className="text-sm font-bold text-ink">Company benefits</h3>
+            <h3 className="text-sm font-bold text-ink">{t("dash.companyBenefits")}</h3>
           </div>
           <ul className="mt-4 space-y-4">
             {company.map((b) => (
               <li key={`${b.benefitId}-${b.memberId ?? "all"}`}>
                 <div className="flex items-baseline justify-between gap-3 text-sm">
                   <span className="font-semibold">
-                    {b.name} <span className="text-xs font-normal text-ink-faint">· {scopeLabel(b)}</span>
+                    {b.name} <span className="text-xs font-normal text-ink-faint">· {scopeLabel(b, t)}</span>
                   </span>
                   <span className="shrink-0 text-xs tabular-nums text-ink-soft">
-                    {b.limitSen == null ? `${formatRM(b.usedSen)} used` : b.remainingSen == null ? `${formatRM(b.limitSen)} each` : `${formatRM(b.remainingSen)} left`}
+                    {b.limitSen == null ? t("dash.used", { amount: formatRM(b.usedSen) }) : b.remainingSen == null ? t("dash.each", { amount: formatRM(b.limitSen) }) : t("dash.left", { amount: formatRM(b.remainingSen) })}
                   </span>
                 </div>
                 <div className="mt-1">
@@ -218,21 +249,21 @@ function BalancesSection() {
               </li>
             ))}
           </ul>
-          {data.company[0] && <p className="mt-3 text-[11px] text-ink-faint">Resets after {formatDate(data.company[0].periodEnd)} · solid = paid, lighter = submitted / pending</p>}
+          {data.company[0] && <p className="mt-3 text-[11px] text-ink-faint">{t("dash.resetsAfter", { date: formatDate(data.company[0].periodEnd) })}</p>}
         </div>
         <div className="card p-5">
           <div className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-600 text-white">
               <ShieldIcon className="h-4 w-4" />
             </span>
-            <h3 className="text-sm font-bold text-ink">Insurance</h3>
+            <h3 className="text-sm font-bold text-ink">{t("dash.insurance")}</h3>
           </div>
           {!data.insurance ? (
-            <p className="mt-3 text-sm text-ink-faint">No insurance policy set up.</p>
+            <p className="mt-3 text-sm text-ink-faint">{t("dash.noInsurance")}</p>
           ) : (
             <>
               <p className="mt-1 text-xs text-ink-faint">
-                {data.insurance.planName} · policy year ends {formatDate(data.insurance.policyYearEnd)}
+                {t("dash.policyYearEnds", { plan: data.insurance.planName, date: formatDate(data.insurance.policyYearEnd) })}
               </p>
               <ul className="mt-3 space-y-4">
                 {data.insurance.persons.map((p) => (
@@ -251,7 +282,7 @@ function BalancesSection() {
                     ))}
                     {p.coInsurance && (
                       <p className="text-[11px] text-ink-faint">
-                        Co-insurance paid {formatRM(p.coInsurance.usedSen)} of the {formatRM(p.coInsurance.capSen)} cap
+                        {t("dash.coinsurance", { used: formatRM(p.coInsurance.usedSen), cap: formatRM(p.coInsurance.capSen) })}
                       </p>
                     )}
                   </li>
@@ -265,7 +296,7 @@ function BalancesSection() {
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-600 text-white">
               <ChannelIcon channel="tax" className="h-4 w-4" />
             </span>
-            <h3 className="text-sm font-bold text-ink">Tax relief {data.tax ? `YA${data.tax.ya}` : ""}</h3>
+            <h3 className="text-sm font-bold text-ink">{data.tax ? t("dash.taxRelief", { ya: data.tax.ya }) : ""}</h3>
           </div>
           {data.tax && (
             <>
@@ -281,10 +312,10 @@ function BalancesSection() {
                         </div>
                         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-soft">
                           <span className="font-bold tabular-nums text-ink">{formatRM(p.usedSen)}</span>
-                          <span className="tabular-nums">of {formatRM(p.limitSen)} limit</span>
+                          <span className="tabular-nums">{t("dash.ofLimit", { limit: formatRM(p.limitSen) })}</span>
                           {p.possibleSen > 0 && (
-                            <span className="tabular-nums text-violet-500" title="Possible relief, waiting for a receipt">
-                              +{formatRM(p.possibleSen)} possible
+                            <span className="tabular-nums text-violet-500" title={t("dash.possibleTitle")}>
+                              {t("dash.possible", { amount: formatRM(p.possibleSen) })}
                             </span>
                           )}
                         </div>
@@ -297,8 +328,8 @@ function BalancesSection() {
                               <p className="leading-snug">{i.name}</p>
                               <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                                 <span className="font-semibold tabular-nums text-ink">{formatRM(i.usedSen)}</span>
-                                {i.possibleSen > 0 && <span className="tabular-nums text-violet-500">+{formatRM(i.possibleSen)} possible</span>}
-                                {i.subLimitSen != null && <span className="tabular-nums">/ {formatRM(i.subLimitSen)} cap</span>}
+                                {i.possibleSen > 0 && <span className="tabular-nums text-violet-500">{t("dash.possible", { amount: formatRM(i.possibleSen) })}</span>}
+                                {i.subLimitSen != null && <span className="tabular-nums">{t("dash.cap", { amount: formatRM(i.subLimitSen) })}</span>}
                               </p>
                             </li>
                           ))}
@@ -307,7 +338,7 @@ function BalancesSection() {
                   ))}
               </ul>
               <p className="mt-3 text-sm font-semibold text-violet-800">
-                Est. tax saved {formatRM(data.tax.estTaxSavedSen)} at {data.tax.marginalTaxRatePercent}%
+                {t("dash.estSaved", { amount: formatRM(data.tax.estTaxSavedSen), rate: data.tax.marginalTaxRatePercent })}
               </p>
               <div className="mt-1">
                 <Disclaimer text={data.tax.disclaimer} />
@@ -320,14 +351,10 @@ function BalancesSection() {
   );
 }
 
-const CLAIM_TABS: { status: ClaimStatus; label: string }[] = [
-  { status: "pending", label: "Pending" },
-  { status: "submitted", label: "Submitted" },
-  { status: "paid", label: "Paid" },
-  { status: "rejected", label: "Rejected" },
-];
+const CLAIM_TAB_STATUSES: ClaimStatus[] = ["pending", "submitted", "paid", "rejected"];
 
 function ClaimsSection() {
+  const { t } = useTranslation();
   const toast = useToast();
   const { data, error, refresh, setData } = useLoad(() => api.claims());
   const [tab, setTab] = useState<ClaimStatus>("pending");
@@ -337,7 +364,7 @@ function ClaimsSection() {
   const move = async (c: Claim, status: ClaimStatus) => {
     let rejectedReason: string | undefined;
     if (status === "rejected") {
-      const reason = window.prompt("Why was the claim rejected?");
+      const reason = window.prompt(t("dash.whyRejected"));
       if (reason === null) return;
       rejectedReason = reason || undefined;
     }
@@ -345,7 +372,7 @@ function ClaimsSection() {
     setData(data.map((x) => (x.id === c.id ? { ...x, status } : x))); // optimistic
     try {
       await api.updateClaim(c.id, { status, rejectedReason });
-      toast.success(`Claim marked ${status}`);
+      toast.success(t("dash.claimMarked", { status }));
       refresh();
     } catch (e) {
       setData(before); // roll back
@@ -357,26 +384,26 @@ function ClaimsSection() {
   return (
     <section className="card p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xs font-bold uppercase tracking-widest text-ink-faint">Claims pipeline</h3>
+        <h3 className="text-xs font-bold uppercase tracking-widest text-ink-faint">{t("dash.claimsPipeline")}</h3>
         <div className="flex gap-1 rounded-xl bg-stone-100 p-1" role="tablist">
-          {CLAIM_TABS.map((t) => {
-            const n = data.filter((c) => c.status === t.status).length;
+          {CLAIM_TAB_STATUSES.map((tabStatus) => {
+            const n = data.filter((c) => c.status === tabStatus).length;
             return (
               <button
-                key={t.status}
+                key={tabStatus}
                 role="tab"
-                aria-selected={tab === t.status}
-                onClick={() => setTab(t.status)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${tab === t.status ? "bg-brand-600 text-white shadow-pop" : "text-ink-soft hover:bg-white"}`}
+                aria-selected={tab === tabStatus}
+                onClick={() => setTab(tabStatus)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${tab === tabStatus ? "bg-brand-600 text-white shadow-pop" : "text-ink-soft hover:bg-white"}`}
               >
-                {t.label} {n > 0 ? `(${n})` : ""}
+                {t(`status.${tabStatus}`)} {n > 0 ? `(${n})` : ""}
               </button>
             );
           })}
         </div>
       </div>
       {list.length === 0 ? (
-        <EmptyState title={`No ${tab} claims`} body={tab === "pending" ? "Check a receipt to create claims." : undefined} />
+        <EmptyState title={t("dash.noClaims", { status: t(`status.${tab}`) })} body={tab === "pending" ? t("dash.checkToCreate") : undefined} />
       ) : (
         <ul className="mt-3 divide-y divide-stone-100">
           {list.map((c) => (
@@ -387,9 +414,9 @@ function ClaimsSection() {
               <a href={`#/receipts/${c.receiptId}`} className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">{c.merchantName ?? `Receipt #${c.receiptId}`}</p>
                 <p className="text-xs text-ink-faint">
-                  {c.channel === "insurance" ? "Insurance" : "Company"} · {c.benefitName ?? c.benefitId ?? ""}
+                  {c.channel === "insurance" ? t("channel.insurance") : t("channel.company")} · {c.benefitName ?? c.benefitId ?? ""}
                   {c.memberName ? ` · ${c.memberName}` : ""}
-                  {c.deadline && c.status === "pending" ? ` · by ${formatDate(c.deadline)} (${daysLeftLabel(c.daysLeft)})` : ""}
+                  {c.deadline && c.status === "pending" ? " · " + t("dash.by", { date: formatDate(c.deadline), days: daysLeftLabel(c.daysLeft) }) : ""}
                   {c.rejectedReason ? ` · ${c.rejectedReason}` : ""}
                 </p>
               </a>
@@ -398,20 +425,20 @@ function ClaimsSection() {
                 {c.status === "pending" && (
                   <>
                     <Button size="sm" onClick={() => move(c, "submitted")}>
-                      Mark submitted
+                      {t("dash.markSubmitted")}
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => move(c, "cancelled")}>
-                      Cancel
+                      {t("dash.cancel")}
                     </Button>
                   </>
                 )}
                 {c.status === "submitted" && (
                   <>
                     <Button size="sm" onClick={() => move(c, "paid")}>
-                      Mark paid
+                      {t("dash.markPaid")}
                     </Button>
                     <Button size="sm" variant="danger" onClick={() => move(c, "rejected")}>
-                      Mark rejected
+                      {t("dash.markRejected")}
                     </Button>
                   </>
                 )}
@@ -430,6 +457,7 @@ function ClaimsSection() {
 }
 
 function ReliefSection() {
+  const { t } = useTranslation();
   const toast = useToast();
   const { data, refresh } = useLoad(() => api.reliefs(YEAR));
   if (!data || data.length === 0) return null;
@@ -443,7 +471,7 @@ function ReliefSection() {
   };
   return (
     <section className="card p-5">
-      <h3 className="text-xs font-bold uppercase tracking-widest text-ink-faint">Tax relief records</h3>
+      <h3 className="text-xs font-bold uppercase tracking-widest text-ink-faint">{t("dash.reliefRecords")}</h3>
       <ul className="mt-3 divide-y divide-stone-100">
         {data
           .filter((r) => r.amountSen > 0)
@@ -478,26 +506,27 @@ function ReliefSection() {
 }
 
 function RecentReceipts() {
+  const { t } = useTranslation();
   const { data } = useLoad(() => api.receipts());
   if (!data) return null;
   const recent = data.receipts.slice(0, 5);
   return (
     <section className="card p-5">
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-bold uppercase tracking-widest text-ink-faint">Receipt history</h3>
+        <h3 className="text-xs font-bold uppercase tracking-widest text-ink-faint">{t("dash.receiptHistory")}</h3>
         <a href="#/receipts" className="text-xs font-semibold text-brand-700 hover:underline">
-          See all
+          {t("dash.seeAll")}
         </a>
       </div>
       {recent.length === 0 ? (
-        <EmptyState title="No receipts yet" body="Snap a receipt or try the examples to see your money back." action={<Button onClick={() => navigate("/snap")}>Snap receipts</Button>} />
+        <EmptyState title={t("dash.noReceiptsYet")} body={t("dash.noReceiptsBody")} action={<Button onClick={() => navigate("/snap")}>{t("receiptsPage.snapReceipts")}</Button>} />
       ) : (
         <ul className="mt-3 divide-y divide-stone-100">
           {recent.map((r) => (
             <li key={r.id}>
               <a href={`#/receipts/${r.id}`} className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-3 hover:bg-stone-50">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{r.merchantName ?? r.fileName ?? `Receipt #${r.id}`}</p>
+                  <p className="truncate text-sm font-semibold">{r.merchantName ?? r.fileName ?? t("receiptsPage.receiptNo", { id: r.id })}</p>
                   <p className="text-xs text-ink-faint">
                     {formatDate(r.date)} · {r.memberName ?? "—"}
                   </p>

@@ -17,6 +17,7 @@ import {
 } from "react";
 import { formatRM, parseRMInput, senToInput } from "../lib/format";
 import { AlertIcon, CheckIcon, ChevronLeftIcon, InfoIcon, RefreshIcon, XIcon } from "./Icons";
+import { useTranslation } from "react-i18next";
 
 export type Channel = "company" | "insurance" | "tax";
 
@@ -121,8 +122,11 @@ export const statusPill: Record<string, { label: string; tone: PillTone }> = {
 };
 
 export function StatusChip({ status }: { status: string }) {
+  const { t } = useTranslation();
   const s = statusPill[status] ?? { label: status.replace(/_/g, " "), tone: "neutral" as PillTone };
-  return <Pill tone={s.tone}>{s.label}</Pill>;
+  // The pill map keeps English labels as fallback; the i18n file holds the translated ones.
+  const translated = t(`status.${status}`);
+  return <Pill tone={s.tone}>{translated === `status.${status}` ? s.label : translated}</Pill>;
 }
 
 /* ---------- Channel colour identity: insurance sky, company emerald, tax violet, you slate ---------- */
