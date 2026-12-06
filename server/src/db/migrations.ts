@@ -433,6 +433,14 @@ const migrations: Migration[] = [
     name: "v3 audit: paper-receipt 'later' state for R1 findings",
     up: migration9,
   },
+  {
+    version: 10,
+    name: "signed rounding adjustment on receipts",
+    up: (db) => {
+      const columns = db.prepare("PRAGMA table_info(receipts)").all() as { name: string }[];
+      if (!columns.some((c) => c.name === "rounding_sen")) db.exec("ALTER TABLE receipts ADD COLUMN rounding_sen INTEGER");
+    },
+  },
 ];
 
 function tableExists(db: Database.Database, name: string): boolean {

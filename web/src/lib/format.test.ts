@@ -17,10 +17,14 @@ describe("money formatting", () => {
     expect(parseRMInput("")).toBeNull();
     expect(() => parseRMInput("abc")).toThrow();
     expect(() => parseRMInput("1.234")).toThrow();
+    expect(() => parseRMInput("-0.02")).toThrow();
+    expect(parseRMInput("-0.02", true)).toBe(-2);
   });
 
   it("round-trips through the input format", () => {
     expect(parseRMInput(senToInput(48000))).toBe(48000);
+    expect(senToInput(-2)).toBe("-0.02");
+    expect(parseRMInput(senToInput(-2), true)).toBe(-2);
   });
 });
 

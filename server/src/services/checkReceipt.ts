@@ -28,6 +28,7 @@ import {
   memberView,
   receiptDateIssues,
   reviewIssues,
+  totalExplained,
   type LineItemRow,
   type ReceiptRow,
 } from "./receipts.js";
@@ -38,15 +39,28 @@ interface UserRow {
   est_annual_chargeable_income_sen: number;
 }
 
-const engineLineItems = (items: LineItemRow[]): EngineInput["receipt"]["lineItems"] => items.map((li) => ({
-  id: li.id,
-  description: li.description,
-  quantity: li.quantity,
-  unitPriceSen: li.unit_price_sen,
-  amountSen: li.amount_sen,
-  expenseType: li.expense_type,
-  flags: JSON.parse(li.flags_json),
-}));
+/**
+ * Line items as the engine sees them: what was actually paid for each. A gap between the items
+ * and the total that the receipt's discount, tax and rounding explain is spread over the items
+ * in proportion, so claims and relief use the amount paid and the items add up to the total.
+ */
+// ponytail: a bill-level discount or tax is split pro rata; a discount printed against one item
+// is spread too. Store a per-item discount if a payer ever needs the exact split.
+const engineLineItems = (items: LineItemRow[], r: ReceiptRow): EngineInput["receipt"]["lineItems"] => {
+  const amounts = items.map((li) => li.amount_sen);
+  const sum = amounts.reduce((a, b) => a + b, 0);
+  const gap = r.total_sen - sum;
+  const shift = gap !== 0 && totalExplained(r, sum) ? allocate(Math.abs(gap), amounts) : amounts.map(() => 0);
+  return items.map((li, i) => ({
+    id: li.id,
+    description: li.description,
+    quantity: li.quantity,
+    unitPriceSen: li.unit_price_sen,
+    amountSen: li.amount_sen + Math.sign(gap) * shift[i],
+    expenseType: li.expense_type,
+    flags: JSON.parse(li.flags_json),
+  }));
+};
 
 /** Recover a claim's original payments using the policy and check saved on that claim. */
 function insuranceAllocations(claim: {
@@ -59,7 +73,7 @@ function insuranceAllocations(claim: {
   const r = getReceiptRow(claim.receipt_id)!;
   const receipt = {
     documentType: r.document_type as EngineInput["receipt"]["documentType"],
-    lineItems: engineLineItems(getLineItems(claim.receipt_id)),
+    lineItems: engineLineItems(getLineItems(claim.receipt_id), r),
   };
   return (JSON.parse(check.result_json) as CheckResult).lineItems.flatMap((li) => {
     const item = receipt.lineItems.find((it) => it.id === li.lineItemId);
@@ -218,7 +232,7 @@ export function buildEngineInput(r: ReceiptRow, items: LineItemRow[]): EngineInp
       diagnosis: r.diagnosis,
       totalSen: r.total_sen,
       preApprovalConfirmed: r.pre_approval_confirmed === 1,
-      lineItems: engineLineItems(items),
+      lineItems: engineLineItems(items, r),
     },
     member: {
       id: member.id,

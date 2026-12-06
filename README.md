@@ -33,6 +33,24 @@ Open http://localhost:5173.
 
 **Works offline.** Without an API key (or with ILMU AI unreachable) the header shows "Offline demo mode" and every example receipt and demo policy file still works: their saved readings are matched by the file's SHA-256, so even a renamed example works. Other files then fail with a clear message and can be entered manually.
 
+## Deploy to Railway
+
+Deploy the repository as one service with **Root Directory `/`**. Railway detects
+the root `Dockerfile`, builds the frontend and backend, and runs both on one URL.
+Clear any custom build/start command left over from a previous deployment.
+
+Attach a persistent volume at `/data` so receipts and the SQLite database survive
+redeploys. The Dockerfile sets the database and upload paths to this directory.
+Set `ILMU_API_KEY` in Railway's Variables for real receipt and policy extraction;
+without it, only the bundled examples have offline readings. Do not upload `.env`.
+
+Set the healthcheck path to `/api/health`, then generate a public domain under
+Settings → Networking. Railway supplies `PORT`; the server listens on it.
+Database migrations run at startup, after the volume is mounted.
+
+This is still a shared-account demo: public users need separate accounts and
+data isolation before uploading personal documents.
+
 ## Commands
 
 | Where | Command | What it does |

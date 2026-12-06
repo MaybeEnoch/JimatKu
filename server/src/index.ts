@@ -10,6 +10,6 @@ failInterruptedJobs();
 failInterruptedReceipts();
 
 const port = env.PORT;
-createApp().listen(port, () => {
+createApp().listen(port, "0.0.0.0", () => {
   console.log(`JimatKu server listening on http://localhost:${port}`);
 });

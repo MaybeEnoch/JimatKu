@@ -135,6 +135,7 @@ export interface ReceiptHeader {
   subtotalSen: number | null;
   taxSen: number | null;
   discountSen: number | null;
+  roundingSen: number | null;
   totalSen: number | null;
   paymentMethod: string | null;
   overallConfidence: number | null;

@@ -291,10 +291,12 @@ type MoneyInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "on
   valueSen: number | null | undefined;
   onChangeSen: (sen: number | null) => void;
   invalid?: boolean;
+  /** Allow a negative amount, such as a rounding adjustment. */
+  signed?: boolean;
 };
 
 /** Accepts "1,234.50"; reports sen on blur (and on every valid keystroke). */
-export function MoneyInput({ valueSen, onChangeSen, invalid, className = "", ...rest }: MoneyInputProps) {
+export function MoneyInput({ valueSen, onChangeSen, invalid, signed = false, className = "", ...rest }: MoneyInputProps) {
   const [text, setText] = useState(senToInput(valueSen));
   const [bad, setBad] = useState(false);
   const focused = useRef(false);
@@ -312,7 +314,7 @@ export function MoneyInput({ valueSen, onChangeSen, invalid, className = "", ...
         onChange={(e) => {
           setText(e.target.value);
           try {
-            onChangeSen(parseRMInput(e.target.value));
+            onChangeSen(parseRMInput(e.target.value, signed));
             setBad(false);
           } catch {
             setBad(true);

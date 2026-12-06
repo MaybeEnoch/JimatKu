@@ -1,7 +1,8 @@
 /**
  * Clean up a receipt extraction (from ILMU AI or the offline example data) into a valid
- * ExtractedReceipt: money strings to sen, impossible dates to null with a warning, and the
- * line amount recomputed only when it is missing.
+ * ExtractedReceipt: money strings to sen, impossible dates to null with a warning, the line
+ * amount recomputed only when it is missing, and discount or rounding lines (negative
+ * amounts) moved out of the items into discountSen / roundingSen.
  */
 import { extractedReceiptSchema } from "../config/policySchemas.js";
 import { EXPENSE_TYPES, type ExtractedReceipt } from "../config/policyTypes.js";
@@ -22,6 +23,22 @@ function toSen(v: unknown): number | null {
   }
 }
 
+/** Like toSen, but keeps a sign: -2, "-0.02", "RM -0.02", "0.02-" and "(0.02)" are all -2 sen. */
+function toSignedSen(v: unknown): number | null {
+  if (typeof v === "number" && Number.isInteger(v)) return v; // already sen
+  if (typeof v === "number") {
+    const sen = toSen(String(Math.abs(v))); // RM as a decimal number
+    return sen == null ? null : v < 0 ? -sen : sen;
+  }
+  if (typeof v !== "string") return toSen(v);
+  const s = v.trim().replace(/^RM\s*/i, "");
+  const neg = /^-|-$|^\(.*\)$/.test(s);
+  const sen = toSen(s.replace(/^-\s*(RM\s*)?/i, "").replace(/\s*-$/, "").replace(/^\((.*)\)$/, "$1"));
+  return sen == null ? null : neg ? -sen : sen;
+}
+
+const ROUNDING = /round/i;
+
 /** Throws (so chatJson asks the model once more) when the reply is not a receipt-shaped object. */
 export function parseReceiptExtraction(raw: unknown): ExtractedReceipt {
   if (!isObj(raw) || !Array.isArray(raw.lineItems)) throw new Error("not a receipt extraction");
@@ -35,11 +52,34 @@ export function parseReceiptExtraction(raw: unknown): ExtractedReceipt {
       r[key] = null;
     }
   }
-  for (const key of ["subtotalSen", "taxSen", "discountSen"]) r[key] = toSen(r[key]);
+  for (const key of ["subtotalSen", "taxSen"]) r[key] = toSen(r[key]);
+  const discount = toSignedSen(r.discountSen);
+  const discountField = discount == null ? null : Math.abs(discount); // printed as "-5.00" or "5.00"
+  const roundingField = toSignedSen(r.roundingSen);
+  let discountLines: number | null = null;
+  let roundingLines: number | null = null;
   r.totalSen = toSen(r.totalSen);
   if (r.totalSen == null) throw new Error("no total on the receipt");
 
-  r.lineItems = (r.lineItems as unknown[]).filter(isObj).map((li) => {
+  // A negative line is a discount or a rounding adjustment the model listed as an item.
+  const items = (r.lineItems as unknown[]).filter(isObj).filter((li) => {
+    const amount = toSignedSen(li.amountSen) ?? toSignedSen(li.unitPriceSen);
+    if (amount == null || amount >= 0) return true;
+    if (ROUNDING.test(String(li.description ?? ""))) roundingLines = (roundingLines ?? 0) + amount;
+    else discountLines = (discountLines ?? 0) - amount;
+    return false;
+  });
+  // The model may report the same amount both ways; the field it filled in wins.
+  const discountSen = discountField ?? discountLines;
+  let roundingSen = roundingField ?? roundingLines;
+  if (roundingSen != null && Math.abs(roundingSen) > 99) {
+    warnings.push(`The rounding adjustment ${roundingSen / 100} looks wrong`);
+    roundingSen = null;
+  }
+  r.discountSen = discountSen;
+  r.roundingSen = roundingSen;
+
+  r.lineItems = items.map((li) => {
     const quantity = Number.isInteger(li.quantity) && (li.quantity as number) > 0 ? (li.quantity as number) : 1;
     const unit = toSen(li.unitPriceSen);
     let amount = toSen(li.amountSen);
