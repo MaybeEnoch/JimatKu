@@ -121,12 +121,25 @@ export function buildUsage(
     const period = insurancePeriod(insurance, date).key;
     const rows = db
       .prepare(
-        `SELECT pool_key, benefit_id, member_id, amount_sen, insured_share_sen FROM claims
+        `SELECT receipt_id, check_id, policy_version_id, pool_key, benefit_id, member_id, amount_sen, insured_share_sen FROM claims
           WHERE user_id = ? AND channel = 'insurance' AND period_key = ? AND status IN ${ACTIVE} AND receipt_id <> ?`
       )
-      .all(uid, period, receiptId) as { pool_key: string; benefit_id: string | null; member_id: number | null; amount_sen: number; insured_share_sen: number }[];
+      .all(uid, period, receiptId) as { receipt_id: number; check_id: number | null; policy_version_id: number | null; pool_key: string; benefit_id: string | null; member_id: number | null; amount_sen: number; insured_share_sen: number }[];
     for (const r of rows) {
       u.insurance[r.pool_key] = (u.insurance[r.pool_key] ?? 0) + r.amount_sen;
+      // A claim can consume both an individual benefit limit and a shared limit.
+      // Hospital claims combine benefits, so recover each benefit's actual payment.
+      const allocations = r.benefit_id === "hospitalisation"
+        ? insuranceAllocations(r) ?? []
+        : r.benefit_id ? [{ benefitId: r.benefit_id, amountSen: r.amount_sen }] : [];
+      for (const a of allocations) {
+        const benefit = insurance.benefits.find((b) => b.id === a.benefitId);
+        for (const id of new Set([a.benefitId, benefit?.limitGroupId])) {
+          if (!id) continue;
+          const pool = `insurance:${id}:member:${r.member_id}`;
+          if (pool !== r.pool_key) u.insurance[pool] = (u.insurance[pool] ?? 0) + a.amountSen;
+        }
+      }
       if (r.member_id === memberId) {
         u.insuranceOverallUsed += r.amount_sen;
         if (r.benefit_id === "hospitalisation") u.coInsuranceUsed += r.insured_share_sen;

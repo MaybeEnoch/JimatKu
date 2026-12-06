@@ -126,8 +126,12 @@ export function runInsurance(
       ledger.pay("insurance", [a.lineItemId], a.amountSen);
       ledger.insuranceBenefitIds.set(a.lineItemId, a.benefitId);
       lockedItems.add(a.lineItemId);
-      const pool = `insurance:${a.benefitId}:member:${member.id}`;
-      if (pool !== c.poolKey) addLockedUsage(pool, a.amountSen);
+      const benefit = input.insurance?.config.benefits.find((b) => b.id === a.benefitId);
+      for (const id of new Set([a.benefitId, benefit?.limitGroupId])) {
+        if (!id) continue;
+        const pool = `insurance:${id}:member:${member.id}`;
+        if (pool !== c.poolKey) addLockedUsage(pool, a.amountSen);
+      }
     }
     lockedBenefits.push({
       benefitId: c.benefitId ?? "unknown",
