@@ -54,7 +54,8 @@ Rules:
    - Admission tickets to parks, zoos, museums and attractions are tourist_attraction_entry; parking is parking.
 7. flags (only set a flag when the document supports it; omit it otherwise): prescribed, accidentRelated, cosmetic, seriousDisease (set true or false when a diagnosis is printed: true only for {{SERIOUS_DISEASES}}), learningDisability, panelProvider (true only if the document says panel/GL/cashless), registeredProvider (true when a clinic/dental/KKLIU/KKM/KPM/JKM/MDC registration number is printed).
 8. Check your arithmetic. If the line items do not add up to the total, still copy what is printed and add a warning "Items add up to RM x but total is RM y".
-9. warnings: anything unclear (blurry, cut off, handwritten amounts, multiple receipts in one photo, foreign currency).`;
+9. flags.cancerTreatment: true only when the document explicitly identifies treatment for cancer. A serious disease alone (such as renal failure or a heart attack) does not establish cancer. Omit when unknown.
+10. warnings: anything unclear (blurry, cut off, handwritten amounts, multiple receipts in one photo, foreign currency).`;
 
 export function buildReceiptPrompt(): { system: string; user: string } {
   const types = expenseTypeList.map((t) => `${t.value} (${t.group}: ${t.label})`).join("; ");

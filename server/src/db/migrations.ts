@@ -254,6 +254,33 @@ const migration4 = (db: Database.Database): void => {
   `);
 };
 
+const migration5 = (db: Database.Database): void => {
+  const rows = db.prepare("SELECT * FROM policy_versions WHERE kind = 'insurance' AND status IN ('active','draft')").all() as {
+    id: number; user_id: number; status: string; config_json: string; source: string; document_ids: string;
+  }[];
+  for (const row of rows) {
+    const config = JSON.parse(row.config_json);
+    let changed = false;
+    for (const b of Array.isArray(config.benefits) ? config.benefits : []) {
+      if (b?.id === 'outpatient_cancer' && b.name === 'Outpatient Cancer Treatment' && b.requires?.seriousDisease === true && b.requires.cancerTreatment == null) {
+        delete b.requires.seriousDisease;
+        b.requires.cancerTreatment = true;
+        changed = true;
+      }
+    }
+    if (!changed) continue;
+    if (row.status === 'draft') {
+      db.prepare("UPDATE policy_versions SET config_json = ? WHERE id = ?").run(JSON.stringify(config), row.id);
+    } else {
+      // Preserve the version used by existing submitted claims; correct future checks.
+      const next = (db.prepare("SELECT MAX(version) + 1 AS v FROM policy_versions WHERE user_id = ? AND kind = 'insurance'").get(row.user_id) as { v: number }).v;
+      db.prepare("UPDATE policy_versions SET status = 'archived' WHERE id = ?").run(row.id);
+      db.prepare(`INSERT INTO policy_versions (user_id, kind, version, status, config_json, source, document_ids, activated_at)
+        VALUES (?, 'insurance', ?, 'active', ?, ?, ?, datetime('now'))`).run(row.user_id, next, JSON.stringify(config), row.source, row.document_ids);
+    }
+  }
+};
+
 const migrations: Migration[] = [
   {
     version: 2,
@@ -270,6 +297,7 @@ const migrations: Migration[] = [
     name: "receipt pipeline: per-benefit claims, review flags, extraction progress",
     up: migration4,
   },
+  { version: 5, name: "separate cancer coverage from general serious illnesses", up: migration5 },
 ];
 
 function tableExists(db: Database.Database, name: string): boolean {

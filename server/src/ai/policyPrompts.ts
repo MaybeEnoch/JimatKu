@@ -85,7 +85,8 @@ Rules:
 7. Record co-insurance, deductible, co-payment (panel and non-panel), waiting periods and the claim submission window exactly as stated. Insured persons come only from the policy schedule.
 8. Exclusions: list each general exclusion with the expense types it excludes and any exception (exceptWhen), for example routine dental excluded except accident-related.
 9. Keep benefit items that the documents list but do not cover for this plan as enabled:false.
-10. Do not add commentary outside the JSON.
+10. Cancer-only benefits require cancerTreatment:true, not the general seriousDisease flag, which also includes non-cancer illnesses.
+11. Do not add commentary outside the JSON.
 
 Document ids for citations (the attachments are in this same order):
 {{DOCUMENT_LIST}}
