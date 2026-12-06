@@ -229,6 +229,8 @@ async function main() {
   }
   console.log(`relief records: ${filed} filed, ${kept - filed} kept, rest planned.`);
 
+  await seedLedger();
+
   const summary = await j("GET", "/api/summary?year=2026");
   const rm2 = (sen) => `RM${(sen / 100).toFixed(2)}`;
   console.log("\nSummary:");
@@ -241,6 +243,100 @@ async function main() {
   console.log(`  relief (possible): ${rm2(summary.possibleReliefSen)}`);
   console.log(`  est. tax saved: ${rm2(summary.estTaxSavedSen)}`);
   console.log(`  missing receipts: ${summary.missingReceiptsCount}`);
+}
+
+// ---------------------------------------------------------------------------
+// Accounts, everyday transactions and goals (the Home / Accounts / Dashboard tabs).
+// Dates are relative to today so the demo always looks current; amounts are fixed.
+// ---------------------------------------------------------------------------
+const pad2 = (n) => String(n).padStart(2, "0");
+const isoDay = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+
+async function seedLedger() {
+  const post = (path, body) => j("POST", path, body);
+  await j("PUT", "/api/currencies/USD", { rateToBase: 4.45 });
+
+  const { accounts: existing } = await j("GET", "/api/accounts");
+  const cash = existing.find((a) => a.type === "cash");
+  await j("PATCH", `/api/accounts/${cash.id}`, { openingSen: 18000 });
+  const mk = (body) => post("/api/accounts", body);
+  const maybank = await mk({ name: "Maybank Current", type: "bank", openingSen: 350000, color: "#facc15" });
+  const cimb = await mk({ name: "CIMB Savings", type: "savings", openingSen: 1200000 });
+  const asnb = await mk({ name: "ASNB Amanah Saham", type: "investment", openingSen: 850000 });
+  const tng = await mk({ name: "Touch 'n Go eWallet", type: "prepaid", openingSen: 8540 });
+  const visa = await mk({ name: "Maybank Visa", type: "card", cardKind: "credit", openingSen: -124060, creditLimitSen: 800000 });
+  const debit = await mk({ name: "CIMB Debit", type: "card", cardKind: "debit", openingSen: 450000 });
+  const loan = await mk({ name: "Car loan", type: "outstanding", openingSen: -1840000, note: "Hire purchase, 9 years" });
+  const wise = await mk({ name: "Wise USD", type: "bank", currency: "USD", openingSen: 45000 });
+
+  const trip = await post("/api/groups", { name: "Langkawi trip" });
+  const today = new Date();
+  today.setHours(12, 0, 0, 0);
+  const daysAgo = (n) => {
+    const d = new Date(today);
+    d.setDate(d.getDate() - n);
+    return d;
+  };
+  let seed = 7;
+  const rnd = (n) => {
+    seed = (seed * 9301 + 49297) % 233280;
+    return Math.floor((seed / 233280) * n);
+  };
+
+  const tx = [];
+  const add = (daysBack, type, amountRM, accountId, o = {}) => {
+    if (daysBack < 0) return;
+    tx.push({ type, date: isoDay(daysAgo(daysBack)), amountSen: Math.round(amountRM * 100), accountId, ...o });
+  };
+
+  // Four months back, a day at a time.
+  const SPAN = 125;
+  for (let back = SPAN; back >= 0; back--) {
+    const d = daysAgo(back);
+    const dom = d.getDate();
+    const dow = d.getDay();
+    if (dom === 1) add(back, "income", 7480, maybank.id, { categoryKey: "salary", note: "Salary, Acme Sdn Bhd" });
+    if (dom === 2) add(back, "expense", 1650, maybank.id, { categoryKey: "housing", note: "Rent" });
+    if (dom === 3) add(back, "expense", 189, maybank.id, { categoryKey: "telco_internet", note: "Unifi + mobile" });
+    if (dom === 5) add(back, "expense", 146 + rnd(40), maybank.id, { categoryKey: "utilities", note: "TNB and water" });
+    if (dom === 12) add(back, "transfer", 1280, maybank.id, { toAccountId: loan.id, note: "Car loan instalment" });
+    if (dom === 27) add(back, "transfer", 800, maybank.id, { toAccountId: cimb.id, note: "Monthly saving" });
+    if (dom === 28) add(back, "transfer", 600, maybank.id, { toAccountId: visa.id, note: "Card payment" });
+    if (dom === 15 && back > 20) add(back, "transfer", 200, cimb.id, { toAccountId: asnb.id, note: "ASNB top-up" });
+    if (dow === 0) add(back, "transfer", 90, maybank.id, { toAccountId: tng.id, note: "Top up eWallet" });
+    if (dow === 6) add(back, "expense", 120 + rnd(90), debit.id, { categoryKey: "groceries", note: "Weekly groceries, Jaya Grocer" });
+    if (dow >= 1 && dow <= 5) {
+      add(back, "expense", 8 + rnd(10), tng.id, { categoryKey: "food", note: ["Nasi lemak", "Mee goreng", "Kopi + roti", "Chicken rice", "Lunch at mamak"][rnd(5)] });
+      if (rnd(3) === 0) add(back, "expense", 4 + rnd(9), tng.id, { categoryKey: "transport", note: ["Parking", "Toll", "LRT top-up"][rnd(3)] });
+    }
+    if (dow === 0 && rnd(2) === 0) add(back, "expense", 55 + rnd(120), visa.id, { categoryKey: "food", note: "Family dinner" });
+    if (rnd(14) === 0) add(back, "expense", 40 + rnd(210), visa.id, { categoryKey: "shopping", note: ["Shopee order", "Uniqlo", "Watsons", "Daiso"][rnd(4)] });
+    if (rnd(20) === 0) add(back, "expense", 28 + rnd(60), visa.id, { categoryKey: "entertainment", note: ["Cinema", "Netflix + Spotify", "Bowling"][rnd(3)] });
+    if (rnd(30) === 0) add(back, "income", 80 + rnd(300), maybank.id, { categoryKey: "freelance", note: "Side project" });
+  }
+  // A trip with a group, in USD and RM.
+  add(40, "expense", 620, visa.id, { categoryKey: "travel", note: "Flights to Langkawi", groupId: trip.id });
+  add(39, "expense", 540, visa.id, { categoryKey: "travel", note: "Hotel, 2 nights", groupId: trip.id });
+  add(38, "expense", 96, debit.id, { categoryKey: "food", note: "Seafood dinner", groupId: trip.id });
+  add(37, "expense", 38, cash.id, { categoryKey: "transport", note: "Taxi", groupId: trip.id });
+  add(30, "transfer", 100, maybank.id, { toAccountId: wise.id, note: "To Wise", toAmountSen: 2250 });
+  add(2, "expense", 75, tng.id, { categoryKey: "medical", note: "Pharmacy" });
+
+  let made = 0;
+  for (const body of tx) {
+    await post("/api/transactions", body);
+    made++;
+  }
+  console.log(`ledger: 9 accounts, ${made} transactions, 1 group.`);
+
+  const goal = async (name, targetRM, savedRM, account, months) => {
+    const { goal } = await post("/api/goals", { name, targetSen: targetRM * 100, accountId: account.id, targetDate: isoDay(new Date(today.getFullYear(), today.getMonth() + months, 1)) });
+    if (savedRM) await post(`/api/goals/${goal.id}/contribute`, { amountSen: savedRM * 100 });
+  };
+  await goal("Emergency fund", 20000, 6000, cimb, 14);
+  await goal("Umrah", 15000, 2500, cimb, 20);
+  await goal("New laptop", 4500, 900, maybank, 6);
+  console.log("goals: 3 created.");
 }
 
 main().catch((e) => {

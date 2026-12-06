@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type Database from "better-sqlite3";
 import { companyPolicySchema, insurancePolicySchema } from "../config/policySchemas.js";
 import type { CompanyPolicy, InsurancePolicy } from "../config/policyTypes.js";
+import { ensureLedgerDefaults } from "../finance/defaults.js";
 import { DEFAULT_USER_ID } from "../lib/userContext.js";
 
 export { DEFAULT_USER_ID };
@@ -49,6 +50,7 @@ export function seedDemoProfile(db: Database.Database, id?: number): number {
     );
     insertVersion.run(userId, "company", JSON.stringify(company));
     insertVersion.run(userId, "insurance", JSON.stringify(insurance));
+    ensureLedgerDefaults(db, userId);
     return userId;
   });
 

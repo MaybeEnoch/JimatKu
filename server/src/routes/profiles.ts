@@ -4,6 +4,7 @@ import path from "node:path";
 import { z } from "zod";
 import { db } from "../db/index.js";
 import { seedDemoProfile } from "../db/seed.js";
+import { ensureLedgerDefaults } from "../finance/defaults.js";
 import { env } from "../config/env.js";
 import { cancelQueuedExtractionsFor } from "../ai/extractReceipt.js";
 import { isRealDate } from "../lib/dates.js";
@@ -126,6 +127,7 @@ profilesRouter.post(
       db.prepare(
         `INSERT INTO family_members (user_id, name, relationship, dob, aliases) VALUES (?, ?, 'self', ?, ?)`
       ).run(id, body.name, body.dob, JSON.stringify([body.name.toUpperCase()]));
+      ensureLedgerDefaults(db, id);
       return id;
     });
     const id = create();

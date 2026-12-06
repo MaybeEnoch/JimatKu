@@ -20,7 +20,14 @@ import { eaRouter } from "./routes/ea.js";
 import { cheatsheetRouter } from "./routes/cheatsheet.js";
 import { auditRouter } from "./routes/audit.js";
 import { claimPacksRouter } from "./routes/claimPacks.js";
-import { expensesRouter } from "./routes/expenses.js";
+import { accountsRouter } from "./routes/accounts.js";
+import { categoriesRouter } from "./routes/categories.js";
+import { currenciesRouter } from "./routes/currencies.js";
+import { dataRouter } from "./routes/data.js";
+import { groupsRouter } from "./routes/groups.js";
+import { instalmentsRouter, recurringRouter } from "./routes/recurring.js";
+import { reviewRouter } from "./routes/review.js";
+import { transactionsRouter } from "./routes/transactions.js";
 import { importRouter } from "./routes/importCsv.js";
 import { statementsRouter } from "./routes/statements.js";
 import { budgetsRouter, goalsRouter } from "./routes/money.js";
@@ -30,6 +37,8 @@ import { env, REPO_ROOT } from "./config/env.js";
 export function createApp(): express.Express {
   const app = express();
 
+  // A full ledger export can be several megabytes; every other request body stays small.
+  app.use("/api/data/import", express.json({ limit: "25mb" }));
   app.use(express.json({ limit: "1mb" }));
 
   app.get("/api/health", (_req, res) => {
@@ -59,7 +68,15 @@ export function createApp(): express.Express {
   app.use("/api/claim-packs", claimPacksRouter);
   app.use("/api/import", importRouter);
   app.use("/api/statements", statementsRouter);
-  app.use("/api/expenses", expensesRouter);
+  app.use("/api/accounts", accountsRouter);
+  app.use("/api/categories", categoriesRouter);
+  app.use("/api/groups", groupsRouter);
+  app.use("/api/currencies", currenciesRouter);
+  app.use("/api/data", dataRouter);
+  app.use("/api/recurring", recurringRouter);
+  app.use("/api/instalments", instalmentsRouter);
+  app.use("/api/transactions", transactionsRouter);
+  app.use("/api/review", reviewRouter);
   app.use("/api/budgets", budgetsRouter);
   app.use("/api/goals", goalsRouter);
   if (env.NODE_ENV !== "production") {
