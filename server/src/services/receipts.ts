@@ -128,8 +128,15 @@ export function reviewIssues(r: ReceiptRow, items: LineItemRow[], company: Compa
   });
   if ((r.overall_confidence ?? 1) < 0.8) issues.push({ path: "overallConfidence", message: "Parts of the receipt were hard to read. Please check it." });
   const sum = items.reduce((s, it) => s + it.amount_sen, 0);
-  if (items.length > 0 && sum !== r.total_sen && !r.total_mismatch_accepted) {
-    issues.push({ path: "totalSen", message: `${MISMATCH_PREFIX} ${formatRM(sum)} but the total is ${formatRM(r.total_sen)}.` });
+  if (items.length > 0 && sum !== r.total_sen) {
+    // Accepting the mismatch suppresses this review prompt only; checkReceipt still refuses
+    // to confirm, because money cannot be allocated against amounts the receipt does not
+    // add up to. Reconcile the line items (or the total) so the sum equals the total.
+    if (!r.total_mismatch_accepted) {
+      issues.push({ path: "totalSen", message: `${MISMATCH_PREFIX} ${formatRM(sum)} but the total is ${formatRM(r.total_sen)}.` });
+    } else {
+      issues.push({ path: "totalSen", message: `The items add up to ${formatRM(sum)}, not the printed total ${formatRM(r.total_sen)}. Fix the line items or the total so they match before confirming.` });
+    }
   }
   const rejected = new Set<string>(["not_a_receipt", ...(company?.claimRules.rejectedDocumentTypes ?? [])]);
   if (r.document_type && rejected.has(r.document_type)) {
