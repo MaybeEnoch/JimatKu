@@ -77,6 +77,10 @@ export function getReliefTable(ya: number): ReliefTable | null {
   return reliefTables.get(ya) ?? null;
 }
 
+export function getReliefTables(): ReliefTable[] {
+  return [...reliefTables.values()];
+}
+
 /** Marginal rate percent for a chargeable income, from the relief table's tax bands. */
 export function marginalTaxRatePercent(reliefTable: ReliefTable, chargeableIncomeSen: number): number {
   for (const band of reliefTable.taxBands.bands) {
