@@ -254,6 +254,112 @@ const migration4 = (db: Database.Database): void => {
   `);
 };
 
+const migration5 = (db: Database.Database): void => {
+  // v3 journey: language/tax-year profile, EA records (confirmed numbers only), lesson progress.
+  db.exec(`
+    ALTER TABLE users ADD COLUMN language TEXT NOT NULL DEFAULT 'en'
+      CHECK (language IN ('en','ms','zh'));
+    ALTER TABLE users ADD COLUMN tax_year INTEGER NOT NULL DEFAULT 2026;
+
+    CREATE TABLE ea_records (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      ya INTEGER NOT NULL,
+      source TEXT NOT NULL CHECK (source IN ('sample','manual','ai')),
+      employer_name TEXT,
+      gross_salary_sen INTEGER NOT NULL DEFAULT 0,
+      bonus_sen INTEGER NOT NULL DEFAULT 0,
+      allowances_sen INTEGER NOT NULL DEFAULT 0,
+      other_income_sen INTEGER NOT NULL DEFAULT 0,
+      epf_employee_sen INTEGER NOT NULL DEFAULT 0,
+      socso_sen INTEGER NOT NULL DEFAULT 0,
+      eis_sen INTEGER NOT NULL DEFAULT 0,
+      pcb_paid_sen INTEGER NOT NULL DEFAULT 0,
+      zakat_paid_sen INTEGER NOT NULL DEFAULT 0,
+      confirmed_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE lesson_progress (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      step INTEGER NOT NULL CHECK (step BETWEEN 0 AND 7),
+      completed_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, step)
+    );
+  `);
+};
+
+const migration6 = (db: Database.Database): void => {
+  // v3 Phase 3: pre-filing audit findings (R1-R6) with per-finding dismiss state,
+  // and claim packs (报账): pick receipts, export, track Draft -> Submitted -> Paid.
+  db.exec(`
+    CREATE TABLE audit_findings (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      ya INTEGER NOT NULL,
+      finding_id TEXT NOT NULL,
+      dismissed INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT,
+      PRIMARY KEY (user_id, ya, finding_id)
+    );
+
+    CREATE TABLE claim_packs (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','submitted','paid')),
+      from_date TEXT,
+      to_date TEXT,
+      note TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT
+    );
+
+    CREATE TABLE claim_pack_items (
+      pack_id INTEGER NOT NULL REFERENCES claim_packs(id) ON DELETE CASCADE,
+      receipt_id INTEGER NOT NULL REFERENCES receipts(id) ON DELETE CASCADE,
+      PRIMARY KEY (pack_id, receipt_id)
+    );
+  `);
+};
+
+const migration7 = (db: Database.Database): void => {
+  // v3 Phase 4: money management — bank/e-wallet CSV import batches, category budgets,
+  // savings goals, and a spending category on receipts for statements and insights.
+  db.exec(`
+    CREATE TABLE import_batches (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      source_name TEXT NOT NULL,
+      rows_total INTEGER NOT NULL,
+      rows_imported INTEGER NOT NULL DEFAULT 0,
+      rows_skipped INTEGER NOT NULL DEFAULT 0,
+      column_map TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE budgets (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      category TEXT NOT NULL,
+      limit_sen INTEGER NOT NULL,
+      updated_at TEXT,
+      PRIMARY KEY (user_id, category)
+    );
+
+    CREATE TABLE goals (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      target_sen INTEGER NOT NULL,
+      target_date TEXT,
+      saved_sen INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    ALTER TABLE receipts ADD COLUMN spending_category TEXT;
+    CREATE INDEX receipts_user_category_date_idx ON receipts(user_id, spending_category, receipt_date);
+  `);
+};
+
 const migrations: Migration[] = [
   {
     version: 2,
@@ -269,6 +375,21 @@ const migrations: Migration[] = [
     version: 4,
     name: "receipt pipeline: per-benefit claims, review flags, extraction progress",
     up: migration4,
+  },
+  {
+    version: 5,
+    name: "v3 journey: language, tax year, EA records, lesson progress",
+    up: migration5,
+  },
+  {
+    version: 6,
+    name: "v3 audit findings and claim packs",
+    up: migration6,
+  },
+  {
+    version: 7,
+    name: "v3 money management: import batches, budgets, goals, spending category",
+    up: migration7,
   },
 ];
 

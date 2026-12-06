@@ -1,0 +1,183 @@
+{
+  "$schema": "./lessons.schema.json",
+  "version": 1,
+  "language": "en",
+  "translationNote": "Written first, source of truth for other languages.",
+  "steps": [
+    {
+      "step": 0,
+      "title": "What is income tax?",
+      "minutes": 1,
+      "learnTitle": "Tax in 60 seconds",
+      "learn": [
+        "Income tax is a share of what you earn that goes to the government. It pays for schools, roads, hospitals and more.",
+        "If you have a job in Malaysia, tax is usually already taken from your salary every month. That monthly deduction is called <Term k=\"pcb\"/>.",
+        "Here is the key idea: the year you EARN the money and the year you FILE are different. This is called the <Term k=\"ya\"/>. Income earned in 2026 is filed in 2027.",
+        "Even if you earn little, learning this now takes 20 minutes. Doing it late can cost late fees."
+      ],
+      "why": "Because your first payslip already has tax taken from it — you should know where it goes.",
+      "check": {
+        "kind": "quiz",
+        "question": "Aina earns her salary in 2026. When does she file that income?",
+        "options": [
+          "In 2026, the same year",
+          "In 2027, the year after",
+          "She never files"
+        ],
+        "answerIndex": 1
+      },
+      "action": { "kind": "language" },
+      "facts": ["records_keep_years"],
+      "source_url": "https://www.hasil.gov.my/en/individu/",
+      "last_checked": "2026-12-06"
+    },
+    {
+      "step": 1,
+      "title": "Do I need to file?",
+      "minutes": 2,
+      "learnTitle": "The filing threshold",
+      "learn": [
+        "There is a yearly income line. Earn more than it and you must file. The line lives in the app's config, not in someone's memory.",
+        "If you earn less, you are usually not required to file. But here is the surprise: if <Term k=\"pcb\"/> was taken from your salary anyway, filing is how you get it back.",
+        "So the honest answer can be: Must file, Not required, or Maybe file to get a refund."
+      ],
+      "why": "Because knowing which group you are in takes one number: your yearly income.",
+      "check": {
+        "kind": "threshold",
+        "factId": "filing_threshold",
+        "note": "The threshold comes from config and may be unverified."
+      },
+      "action": { "kind": "income" },
+      "facts": ["filing_threshold"],
+      "source_url": "https://www.hasil.gov.my/en/individu/",
+      "last_checked": "2026-12-06"
+    },
+    {
+      "step": 2,
+      "title": "Get your tax number",
+      "minutes": 2,
+      "learnTitle": "Your TIN",
+      "learn": [
+        "Before you can file, you need a <Term k=\"tin\"/>. It is your personal tax account number with LHDN, the tax office.",
+        "Many people already have one and do not know it: check your payslip or EA form — sometimes the TIN is printed there.",
+        "If you do not have one, you register with LHDN. It is free and can be done online.",
+        "Never share your TIN or login with anyone who calls or messages you. LHDN staff will never ask for your password."
+      ],
+      "why": "Because without a TIN you cannot file, and getting one early avoids filing-day panic.",
+      "check": {
+        "kind": "confirm",
+        "question": "I have my TIN (or I know where to get it)",
+        "factId": "login_method"
+      },
+      "action": { "kind": "checklist", "factId": "login_method" },
+      "facts": ["login_method"],
+      "source_url": "https://www.hasil.gov.my/en/individu/daftar-cukai/",
+      "last_checked": "2026-12-06"
+    },
+    {
+      "step": 3,
+      "title": "Get into the filing portal",
+      "minutes": 2,
+      "learnTitle": "MyTax access",
+      "learn": [
+        "Filing happens online on the official MyTax portal. You log in with a digital certificate (the newer method) — this is stored in config because it can change.",
+        "You will need ready: your <Term k=\"tin\"/>, your IC, and your <Term k=\"ea_form\"/> numbers.",
+        "One rule keeps you safe: the app never asks for your real login, and nobody from LHDN will ever ask you to 'verify' your password over chat or phone."
+      ],
+      "why": "Because login problems are the most common last-minute panic. Solve them before filing week.",
+      "check": {
+        "kind": "confirm",
+        "question": "I can log in to MyTax (or I have started registration)",
+        "factId": "login_method"
+      },
+      "action": { "kind": "checklist", "factId": "login_method" },
+      "facts": ["login_method", "deadline_be_form"],
+      "source_url": "https://mytax.hasil.gov.my/",
+      "last_checked": "2026-12-06"
+    },
+    {
+      "step": 4,
+      "title": "Collect your papers",
+      "minutes": 3,
+      "learnTitle": "The EA form",
+      "learn": [
+        "The <Term k=\"ea_form\"/> is the yearly pay summary your employer must give you (by February/March). It shows your total salary, bonus, allowances, EPF, SOCSO, and how much PCB was taken.",
+        "It is the single most useful paper for filing: almost every number on the tax form comes from it.",
+        "Keep every <Term k=\"receipt\"/> for things you might claim — medical, dental, education, internet bills.",
+        "Special feature: you can upload the EA form here and the app will explain every number in plain words and fill the calculator. It never stores your IC or full name."
+      ],
+      "why": "Because hunting for papers on filing day is the classic first-timer disaster.",
+      "check": {
+        "kind": "confirm",
+        "question": "I know where my EA form and receipts are"
+      },
+      "action": { "kind": "ea" },
+      "facts": ["records_keep_years"],
+      "source_url": "https://www.hasil.gov.my/en/individu/",
+      "last_checked": "2026-12-06"
+    },
+    {
+      "step": 5,
+      "title": "Find your reliefs",
+      "minutes": 4,
+      "learnTitle": "What a relief is",
+      "learn": [
+        "A <Term k=\"relief\"/> is an amount the law lets you subtract from your income, so tax is computed on a smaller number.",
+        "The self relief (RM9,000) is automatic — nobody can miss it. But reliefs for medical, dental, education, internet, sports and more need <Term k=\"receipt\"/>s.",
+        "One big rule: money your company paid back (<Term k=\"reimbursement\"/>) cannot be claimed again as relief. The waterfall handles that for you.",
+        "This is where the receipt camera from before becomes powerful: snap a receipt, and the app checks company benefits → insurance → tax relief, in that order."
+      ],
+      "why": "Because missed reliefs are the most common way first-timers overpay.",
+      "check": {
+        "kind": "confirm",
+        "question": "I have snapped or noted my receipts for this year"
+      },
+      "action": { "kind": "waterfall" },
+      "facts": ["relief_self", "relief_dental_sublimit", "reimbursed_excluded_from_relief"],
+      "source_url": "https://www.hasil.gov.my/en/individu/pelepasan-cukai/",
+      "last_checked": "2026-12-06"
+    },
+    {
+      "step": 6,
+      "title": "Estimate and prepare",
+      "minutes": 3,
+      "learnTitle": "Pay or refund?",
+      "learn": [
+        "The app estimates: income → minus reliefs → <Term k=\"chargeable_income\"/> → tax by band → minus <Term k=\"rebate\"/> if eligible → minus <Term k=\"pcb\"/> already paid → refund or <Term k=\"balance_to_pay\"/>.",
+        "You will see it as a chart, and you will see what changes when a relief is added.",
+        "If everything checks out, the pre-filing check gives a green tick. Then you copy the numbers onto the real form on filing day.",
+        "This screen is an estimate, not tax advice — always check with LHDN."
+      ],
+      "why": "Because 'Do I pay or get money back?' is the question every first-timer actually has.",
+      "check": {
+        "kind": "prefiling"
+      },
+      "action": { "kind": "estimate" },
+      "facts": ["tax_bands", "rebate_individual", "deadline_be_form"],
+      "source_url": "https://www.hasil.gov.my/en/individu/tax-rate/",
+      "last_checked": "2026-12-06"
+    },
+    {
+      "step": 7,
+      "title": "After you submit",
+      "minutes": 2,
+      "learnTitle": "You filed. Now what?",
+      "learn": [
+        "Keep your records. The general rule is 7 years of receipts and forms, stored somewhere safe.",
+        "If a <Term k=\"refund\"/> is due, it arrives in your bank account after processing — no need to call anyone in the first weeks.",
+        "Made a mistake? Filed something wrong? Amendments are allowed after submission. Fix it calmly, do not panic.",
+        "Next year's plan: the habits you built here (snap receipts, check the statement) make next year take half the time."
+      ],
+      "why": "Because the story does not end at the submit button.",
+      "check": {
+        "kind": "confirm",
+        "question": "I saved my year summary and know where my records are"
+      },
+      "action": { "kind": "summary" },
+      "facts": ["records_keep_years", "form_name_employee"],
+      "source": "proposal",
+      "source_url": "https://www.hasil.gov.my/en/individu/",
+      "last_checked": "2026-12-06"
+    }
+  ]
+}

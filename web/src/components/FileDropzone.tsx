@@ -10,6 +10,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { formatBytes } from "../lib/format";
 import { CameraIcon, CloudUploadIcon, RefreshIcon, XIcon } from "./Icons";
 import { CountUp, useToast } from "./ui";
+import { useTranslation } from "react-i18next";
 
 export type DropPhase = "queued" | "uploading" | "processing" | "done" | "failed";
 
@@ -95,11 +96,13 @@ export default function FileDropzone({
   enablePaste,
   enableCamera,
   disabled,
-  label = "Drag files here, paste, or browse",
+  label,
   children,
 }: Props) {
   const reduce = useReducedMotion();
+  const { t } = useTranslation();
   const toast = useToast();
+  const dropLabel = label ?? t("dropzone.label");
   const inputRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const descId = useId();
@@ -113,7 +116,7 @@ export default function FileDropzone({
     if (files.length === 0) return;
     const room = maxFiles - items.filter((i) => !i.invalid).length;
     if (files.length > room) {
-      toast.error(room <= 0 ? `You can add up to ${maxFiles} files at once.` : `Only ${room} more file${room === 1 ? "" : "s"} fit (max ${maxFiles}).`);
+      toast.error(room <= 0 ? t("dropzone.maxFiles", { count: maxFiles }) : room === 1 ? t("dropzone.roomFiles", { room, count: maxFiles }) : t("dropzone.roomFilesPlural", { room, count: maxFiles }));
     }
     const { accepted, rejected } = validateFiles(files.slice(0, Math.max(0, room)), accept, maxSizeBytes);
     onFilesAdded(accepted, rejected, origin);
@@ -217,9 +220,9 @@ export default function FileDropzone({
         >
           {dragging ? <CloudUploadIcon className="h-7 w-7" /> : <CameraIcon className="h-7 w-7" />}
         </motion.div>
-        <p className="mt-3 text-sm font-semibold text-ink">{dragging ? `Drop to add ${dragCount || ""} file${dragCount === 1 ? "" : "s"}` : label}</p>
+        <p className="mt-3 text-sm font-semibold text-ink">{dragging ? t("dropzone.dropToAdd", { count: dragCount || "" }) : dropLabel}</p>
         <p id={descId} className="mt-1 text-xs text-ink-faint">
-          {typeList} · up to {maxFiles} files · {formatBytes(maxSizeBytes)} each
+          {typeList} · {t("dropzone.fileTypes", { count: maxFiles })} · {formatBytes(maxSizeBytes)} each
         </p>
       </motion.button>
       <input
@@ -243,7 +246,7 @@ export default function FileDropzone({
                 onClick={() => cameraRef.current?.click()}
                 disabled={disabled}
               >
-                <CameraIcon className="h-5 w-5" /> Take photo
+                <CameraIcon className="h-5 w-5" /> {t("dropzone.takePhoto")}
               </button>
               <input
                 ref={cameraRef}

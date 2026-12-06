@@ -1,19 +1,13 @@
 import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { api } from "../api/client";
 import { Button, EmptyState, ErrorBanner, PageHeader, SkeletonList, StatusChip } from "../components/ui";
 import { useAppState, useLoad } from "../lib/appState";
 import { formatDate, formatRM } from "../lib/format";
 import { navigate } from "../lib/router";
 
-const FILTERS = [
-  { key: "", label: "All", missing: false },
-  { key: "needs_review,ready", label: "Needs review", missing: false },
-  { key: "checked", label: "Checked", missing: false },
-  { key: "failed", label: "Failed", missing: false },
-  { key: "", label: "Missing receipt", missing: true },
-];
-
 export default function ReceiptsPage() {
+  const { t } = useTranslation();
   const { profile } = useAppState();
   const [status, setStatus] = useState("");
   const [missing, setMissing] = useState(false);
@@ -25,6 +19,14 @@ export default function ReceiptsPage() {
     [status, missing, memberId, from, to]
   );
 
+  const filters = [
+    { key: "", label: t("receiptsPage.all"), missing: false },
+    { key: "needs_review,ready", label: t("receiptsPage.needsReview"), missing: false },
+    { key: "checked", label: t("receiptsPage.checked"), missing: false },
+    { key: "failed", label: t("receiptsPage.failed"), missing: false },
+    { key: "", label: t("receiptsPage.missingReceipt"), missing: true },
+  ];
+
   const active = (f: { key: string; missing: boolean }) => (missing ? f.missing : !f.missing && status === f.key);
   const pick = (f: { key: string; missing: boolean }) => {
     setMissing(f.missing);
@@ -33,9 +35,9 @@ export default function ReceiptsPage() {
 
   return (
     <div>
-      <PageHeader title="Receipts" subtitle="Every receipt and what each channel pays." actions={<Button onClick={() => navigate("/snap")}>Snap receipts</Button>} />
+      <PageHeader title={t("receiptsPage.title")} subtitle={t("receiptsPage.subtitle")} actions={<Button onClick={() => navigate("/snap")}>{t("receiptsPage.snapReceipts")}</Button>} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        {FILTERS.map((f) => (
+        {filters.map((f) => (
           <button
             key={f.label}
             onClick={() => pick(f)}
@@ -45,16 +47,16 @@ export default function ReceiptsPage() {
             {f.label}
           </button>
         ))}
-        <select aria-label="Family member" className="input-base w-auto py-1.5" value={memberId} onChange={(e) => setMemberId(e.target.value ? Number(e.target.value) : "")}>
-          <option value="">Everyone</option>
+        <select aria-label={t("receiptsPage.everyone")} className="input-base w-auto py-1.5" value={memberId} onChange={(e) => setMemberId(e.target.value ? Number(e.target.value) : "")}>
+          <option value="">{t("receiptsPage.everyone")}</option>
           {profile?.members.map((m) => (
             <option key={m.id} value={m.id}>
               {m.name}
             </option>
           ))}
         </select>
-        <input aria-label="From date" type="date" className="input-base w-auto py-1.5" value={from} onChange={(e) => setFrom(e.target.value)} />
-        <input aria-label="To date" type="date" className="input-base w-auto py-1.5" value={to} onChange={(e) => setTo(e.target.value)} />
+        <input aria-label={t("receiptsPage.fromDate")} type="date" className="input-base w-auto py-1.5" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <input aria-label={t("receiptsPage.toDate")} type="date" className="input-base w-auto py-1.5" value={to} onChange={(e) => setTo(e.target.value)} />
       </div>
       {error ? (
         <ErrorBanner message={error} onRetry={refresh} />
@@ -62,19 +64,15 @@ export default function ReceiptsPage() {
         <SkeletonList rows={5} />
       ) : !data || data.receipts.length === 0 ? (
         <EmptyState
-          title={missing ? "Nothing waiting for a receipt" : "No receipts here"}
-          body={
-            missing
-              ? "Every hand-added entry has its receipt attached. Possible relief becomes confirmed when a receipt is attached."
-              : "Upload receipts on the Snap page, or try the example receipts."
-          }
-          action={<Button onClick={() => navigate("/snap")}>Snap receipts</Button>}
+          title={missing ? t("receiptsPage.emptyMissingTitle") : t("receiptsPage.emptyTitle")}
+          body={missing ? t("receiptsPage.emptyMissingBody") : t("receiptsPage.emptyBody")}
+          action={<Button onClick={() => navigate("/snap")}>{t("receiptsPage.snapReceipts")}</Button>}
         />
       ) : (
         <ul className="card divide-y divide-stone-100">
           {data.receipts.map((r) => (
             <li key={r.id}>
-              <a href={`#/receipts/${r.id}`} className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-stone-50">
+              <a href={`#/receipts/${r.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-stone-50">
                 <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-stone-100">
                   {r.fileUrl && !(r.fileName ?? "").toLowerCase().endsWith(".pdf") ? (
                     <img src={r.fileUrl} alt="" loading="lazy" className="h-full w-full object-cover object-top" />
@@ -83,26 +81,29 @@ export default function ReceiptsPage() {
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{r.merchantName ?? r.fileName ?? `Receipt #${r.id}`}</p>
+                  <p className="truncate text-sm font-semibold">{r.merchantName ?? r.fileName ?? t("receiptsPage.receiptNo", { id: r.id })}</p>
                   <p className="text-xs text-ink-faint">
                     {formatDate(r.date)} · {r.memberName ?? "—"} · {formatRM(r.totalSen)}
                   </p>
-                </div>
-                {r.reliefStatus === "possible" && (
-                  <span className="chip border border-violet-200 bg-violet-50 text-violet-700" title="Counts as possible relief until a receipt is attached">
-                    Possible · needs receipt
-                  </span>
-                )}
-                {r.summary ? (
-                  <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
-                    <span className="chip bg-sky-50 text-sky-700">Ins {formatRM(r.summary.insuranceSen)}</span>
-                    <span className="chip bg-emerald-50 text-emerald-700">Co {formatRM(r.summary.companySen)}</span>
-                    <span className="chip bg-violet-50 text-violet-700">Tax {formatRM(r.summary.reliefSen)}</span>
-                    <span className="chip bg-slate-100 text-slate-700">You {formatRM(r.summary.outOfPocketSen)}</span>
+                  {/* channel chips + status on their own line: no more ragged wrapping next to the title */}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    {r.reliefStatus === "possible" && (
+                      <span className="chip border border-violet-200 bg-violet-50 text-violet-700" title={t("dash.possibleTitle")}>
+                        {t("receiptsPage.possibleNeedsReceipt")}
+                      </span>
+                    )}
+                    {r.summary ? (
+                      <>
+                        <span className="chip bg-sky-50 text-sky-700">{t("channel.insurance")} {formatRM(r.summary.insuranceSen)}</span>
+                        <span className="chip bg-emerald-50 text-emerald-700">{t("channel.company")} {formatRM(r.summary.companySen)}</span>
+                        <span className="chip bg-violet-50 text-violet-700">{t("channel.tax")} {formatRM(r.summary.reliefSen)}</span>
+                        <span className="chip bg-slate-100 text-slate-700">{t("channel.you")} {formatRM(r.summary.outOfPocketSen)}</span>
+                      </>
+                    ) : null}
+                    {r.reliefStatus === "possible" && <span className="chip bg-brand-600 text-white">{t("receiptsPage.addReceipt")}</span>}
+                    <StatusChip status={r.status} />
                   </div>
-                ) : null}
-                {r.reliefStatus === "possible" && <span className="chip bg-brand-600 text-white">Add receipt →</span>}
-                <StatusChip status={r.status} />
+                </div>
               </a>
             </li>
           ))}
@@ -114,6 +115,7 @@ export default function ReceiptsPage() {
 
 /** Unused for now — kept for the detail page attach flow. */
 export function AttachButton({ receiptId, onAttached }: { receiptId: number; onAttached: () => void }) {
+  const { t } = useTranslation();
   const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -142,7 +144,7 @@ export function AttachButton({ receiptId, onAttached }: { receiptId: number; onA
         onChange={(e) => attach(e.target.files?.[0] ?? null)}
       />
       <Button onClick={() => fileInput.current?.click()} disabled={busy}>
-        {busy ? "Attaching…" : "Add receipt"}
+        {busy ? t("receiptsPage.attaching") : t("receiptsPage.addReceipt")}
       </Button>
       {error && <p className="mt-1 text-xs text-rose-600">{error}</p>}
     </div>
