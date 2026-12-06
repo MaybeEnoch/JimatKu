@@ -7,8 +7,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { api } from "../api/client";
+import type { EaRecord } from "../api/client";
 import { Button, ErrorBanner, Pill } from "../components/ui";
 import { Term } from "../components/Term";
+import EaDecoder from "../components/EaDecoder";
+import PayOrRefund from "../components/PayOrRefund";
+import CheatSheet from "../components/CheatSheet";
 import { lessonsFor, JOURNEY_TOTAL, type Lesson } from "../content/lessons";
 import { useAppState } from "../lib/appState";
 import { navigate } from "../lib/router";
@@ -53,10 +57,14 @@ export default function JourneyPage({ step: stepParam }: { step?: number }) {
   const [incomeInput, setIncomeInput] = useState("");
   // Classification, not the translated string, so a language switch re-renders it correctly.
   const [thresholdResult, setThresholdResult] = useState<{ kind: "must_file" | "borderline" | "not_required"; incomeSen: number; thresholdSen: number } | null>(null);
+  const [ea, setEa] = useState<EaRecord | null>(null);
+  /** Bumps the estimate/cheatsheet when the EA record changes. */
+  const [eaVersion, setEaVersion] = useState(0);
 
   useEffect(() => {
     api.progress().then(setProgress).catch((e: Error) => setProgressError(e.message));
     api.taxFacts().then(setFacts).catch(() => setFacts(null));
+    api.ea().then((r) => setEa(r.ea)).catch(() => setEa(null));
   }, [version]);
 
   const current = stepParam ?? progress?.nextStep ?? 0;
@@ -143,7 +151,21 @@ export default function JourneyPage({ step: stepParam }: { step?: number }) {
         </p>
       </div>
 
-      <DoSection lesson={lesson} t={t} {...{ incomeInput, setIncomeInput, thresholdResult, checkThreshold, facts }} />
+      <DoSection
+        lesson={lesson}
+        t={t}
+        incomeInput={incomeInput}
+        setIncomeInput={setIncomeInput}
+        thresholdResult={thresholdResult}
+        checkThreshold={checkThreshold}
+        facts={facts}
+        ea={ea}
+        eaVersion={eaVersion}
+        onEaSaved={() => {
+          api.ea().then((r) => setEa(r.ea)).catch(() => {});
+          setEaVersion((v) => v + 1);
+        }}
+      />
 
       <CheckSection lesson={lesson} t={t} quizAnswer={quizAnswer} setQuizAnswer={setQuizAnswer} markComplete={markComplete} stepDone={stepDone} />
 
@@ -237,7 +259,7 @@ function Overview({ t, lessonFile, progress, completedSteps, facts }: {
   );
 }
 
-function DoSection({ lesson, t, incomeInput, setIncomeInput, thresholdResult, checkThreshold, facts }: {
+function DoSection({ lesson, t, incomeInput, setIncomeInput, thresholdResult, checkThreshold, facts, ea, eaVersion, onEaSaved }: {
   lesson: Lesson;
   t: TFunction;
   incomeInput: string;
@@ -245,7 +267,58 @@ function DoSection({ lesson, t, incomeInput, setIncomeInput, thresholdResult, ch
   thresholdResult: { kind: "must_file" | "borderline" | "not_required"; incomeSen: number; thresholdSen: number } | null;
   checkThreshold: () => void;
   facts: FactsResponse | null;
+  ea: EaRecord | null;
+  eaVersion: number;
+  onEaSaved: () => void;
 }) {
+  const { t: tt } = useTranslation();
+
+  // Step 4: the EA decoder (upload / sample / manual → confirm).
+  if (lesson.action.kind === "ea") {
+    return (
+      <EaDecoder
+        saved={ea ? { employerName: ea.employerName, grossSalarySen: ea.grossSalarySen, pcbPaidSen: ea.pcbPaidSen, source: ea.source } : null}
+        onSaved={onEaSaved}
+      />
+    );
+  }
+
+  // Step 6: the "Pay or refund?" estimate with the band chart and what-changed panel.
+  if (lesson.action.kind === "estimate") {
+    return (
+      <div className="space-y-4">
+        <PayOrRefund refreshKey={eaVersion} />
+        <CheatSheet refreshKey={eaVersion} />
+      </div>
+    );
+  }
+
+  // Step 5: snap receipts — the existing waterfall lives on the Snap tab.
+  if (lesson.action.kind === "waterfall") {
+    return (
+      <div className="card p-5">
+        <h3 className="label-base">DO</h3>
+        <p className="text-sm text-ink-soft">{tt("journey.waterfallHint")}</p>
+        <Button className="mt-3 w-full" onClick={() => navigate("/snap")}>
+          📷 {tt("journey.goSnap")}
+        </Button>
+      </div>
+    );
+  }
+
+  // Step 7: the year summary lives on the dashboard.
+  if (lesson.action.kind === "summary") {
+    return (
+      <div className="card p-5">
+        <h3 className="label-base">DO</h3>
+        <p className="text-sm text-ink-soft">{tt("journey.summaryHint")}</p>
+        <Button className="mt-3 w-full" onClick={() => navigate("/dashboard")}>
+          📊 {tt("journey.goDashboard")}
+        </Button>
+      </div>
+    );
+  }
+
   if (lesson.action.kind === "income") {
     return (
       <div className="card p-5">

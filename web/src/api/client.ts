@@ -97,6 +97,73 @@ export interface TaxEstimateResponse {
   disclaimer: string;
 }
 
+// ---------------------------------------------------------------------------
+// v3 EA decoder
+// ---------------------------------------------------------------------------
+
+export interface EaExtractionInput {
+  employerName: string;
+  grossSalarySen: number;
+  bonusSen?: number;
+  allowancesSen?: number;
+  otherIncomeSen?: number;
+  epfEmployeeSen?: number;
+  socsoSen?: number;
+  eisSen?: number;
+  pcbPaidSen?: number;
+  zakatPaidSen?: number;
+}
+
+export interface EaExtraction extends Required<EaExtractionInput> {
+  confidence: Record<string, number>;
+  warnings: string[];
+}
+
+export interface EaParseResponse {
+  extraction: EaExtraction;
+  source: "ai" | "sample";
+  model: string | null;
+  privacy: { imageStored: boolean; personalData: string };
+}
+
+export interface EaRecord {
+  id: number;
+  ya: number;
+  source: "sample" | "manual" | "ai";
+  employerName: string | null;
+  grossSalarySen: number;
+  bonusSen: number;
+  allowancesSen: number;
+  otherIncomeSen: number;
+  epfEmployeeSen: number;
+  socsoSen: number;
+  eisSen: number;
+  pcbPaidSen: number;
+  zakatPaidSen: number;
+  confirmedAt: string | null;
+  createdAt: string;
+}
+
+export interface EaResponse {
+  ea: EaRecord | null;
+}
+
+// ---------------------------------------------------------------------------
+// v3 cheat sheet
+// ---------------------------------------------------------------------------
+
+export interface CheatsheetResponse {
+  ya: number;
+  hasEa: boolean;
+  employerName: string | null;
+  items: { id: string; valueSen: number; formField: string | null }[];
+  outcome: "refund" | "balanced" | "pay";
+  amountSen: number;
+  estimate: TaxEstimateResponse["result"];
+  practiceMode: string;
+  disclaimer: string;
+}
+
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
@@ -334,6 +401,18 @@ export const api = {
   completeStep: (step: number) => post<ProgressResponse>("/api/progress", { step }),
   taxFacts: () => get<TaxFactsResponse>("/api/tax/facts"),
   taxEstimate: (body: TaxEstimateInput) => post<TaxEstimateResponse>("/api/tax/estimate", body),
+  cheatsheet: () => get<CheatsheetResponse>("/api/tax/cheatsheet"),
+
+  // v3 EA decoder
+  ea: () => get<EaResponse>("/api/ea"),
+  eaParse: (file: File) => {
+    const form = new FormData();
+    form.append("file", file, file.name);
+    return post<EaParseResponse>("/api/ea/parse", form);
+  },
+  eaConfirm: (ya: number, extraction: EaExtractionInput) => post<EaResponse>("/api/ea/confirm", { ya, extraction }),
+  eaManual: (ya: number, extraction: EaExtractionInput) => post<EaResponse>("/api/ea/manual", { ya, extraction }),
+  eaDelete: () => del<{ status: "ok" }>("/api/ea"),
 };
 
 export type { BatchUploadResponse };
