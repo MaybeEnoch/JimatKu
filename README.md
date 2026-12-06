@@ -2,6 +2,8 @@
 
 Malaysian employees leave money on the table because the rules are spread across three places: the company handbook, the medical insurance policy and LHDN's tax relief list. JimatKu reads all three for you. Upload your handbook and insurance policy once, then snap your receipts: JimatKu works out what insurance pays, what your company reimburses, what you pay yourself, how much of that is LHDN tax relief, and the deadline for each claim.
 
+**Live demo:** https://jimatku-production.up.railway.app/ (one shared demo account, so don't upload personal documents).
+
 **Headline demo:** a RM480 dental receipt for Aina. Insurance pays RM0 (routine dental is excluded), the company pays RM300 (the family dental limit), Aina pays RM180, and that RM180 is tax relief under medical expenses, about RM34.20 less tax at her 19% rate. Claim from HR by 15 Jan 2027.
 
 ## Features
@@ -35,7 +37,8 @@ Open http://localhost:5173.
 
 ## Deploy to Railway
 
-Deploy the repository as one service with **Root Directory `/`**. Railway detects
+The live demo runs at https://jimatku-production.up.railway.app/. To deploy your own copy,
+deploy the repository as one service with **Root Directory `/`**. Railway detects
 the root `Dockerfile`, builds the frontend and backend, and runs both on one URL.
 Clear any custom build/start command left over from a previous deployment.
 
@@ -47,6 +50,11 @@ without it, only the bundled examples have offline readings. Do not upload `.env
 Set the healthcheck path to `/api/health`, then generate a public domain under
 Settings → Networking. Railway supplies `PORT`; the server listens on it.
 Database migrations run at startup, after the volume is mounted.
+
+If the link does not open, check the service's deploy logs for the line
+`JimatKu server listening on ...`, make sure a public domain is generated, and
+remove any custom `PORT` variable so Railway's own value is used. The web app uses
+hash routes (`/#/account`), so the server needs no extra page fallback.
 
 This is still a shared-account demo: public users need separate accounts and
 data isolation before uploading personal documents.
