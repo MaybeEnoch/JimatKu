@@ -294,6 +294,8 @@ export interface ExtractedReceipt {
   subtotalSen: number | null;
   taxSen: number | null;
   discountSen: number | null;
+  /** Signed rounding adjustment as printed: -2 for "Rounding -0.02". */
+  roundingSen?: number | null;
   totalSen: number;
   paymentMethod: string | null;
   overallConfidence: number;

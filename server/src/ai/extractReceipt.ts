@@ -34,11 +34,12 @@ const HUMAN: Record<string, string> = {
 // ---------------------------------------------------------------------------
 
 const SYSTEM = `You extract data from Malaysian receipts, tax invoices and hospital bills for an expense-claims app. Return JSON only, one object with exactly these keys:
-documentType, merchant {name, registrationNo, address}, receiptNo, date, dischargeDate, patientName, payerName, diagnosis, currency, lineItems[], subtotalSen, taxSen, discountSen, totalSen, paymentMethod, overallConfidence, warnings[].
+documentType, merchant {name, registrationNo, address}, receiptNo, date, dischargeDate, patientName, payerName, diagnosis, currency, lineItems[], subtotalSen, taxSen, discountSen, roundingSen, totalSen, paymentMethod, overallConfidence, warnings[].
 
 Rules:
 1. Copy text exactly as printed. Do not invent anything. Use null when a field is not on the document.
 2. Money in integer sen (RM12.30 -> 1230). Each line item: description, quantity (integer, default 1), unitPriceSen, amountSen (= the line total as printed), expenseType, flags, confidence (0-1).
+   Bill-level amounts are never line items: discountSen = every discount, voucher or rebate taken off, added together, as a positive number; taxSen = SST, service tax or service charge added on top of the items (also fill it when the receipt says the tax is already included); roundingSen = the rounding adjustment exactly as printed, NEGATIVE when rounded down ("Rounding Adj -0.02" -> -2, "Rounding 0.01" -> 1).
 3. Dates: Malaysian receipts print DD/MM/YYYY. Return YYYY-MM-DD. For hospital bills, date = admission date and dischargeDate = discharge date.
 4. documentType: one of receipt, tax_invoice, official_receipt, hospital_bill, quotation, payment_slip, not_a_receipt.
 5. patientName: the patient/child/member/customer the service was for, if printed. payerName: "Paid by" if printed.
@@ -53,7 +54,7 @@ Rules:
    - Kindergarten/childcare tuition, meals and activity fees are childcare_fee.
    - Admission tickets to parks, zoos, museums and attractions are tourist_attraction_entry; parking is parking.
 7. flags (only set a flag when the document supports it; omit it otherwise): prescribed, accidentRelated, cosmetic, seriousDisease (set true or false when a diagnosis is printed: true only for {{SERIOUS_DISEASES}}), learningDisability, panelProvider (true only if the document says panel/GL/cashless), registeredProvider (true when a clinic/dental/KKLIU/KKM/KPM/JKM/MDC registration number is printed).
-8. Check your arithmetic. If the line items do not add up to the total, still copy what is printed and add a warning "Items add up to RM x but total is RM y".
+8. Check your arithmetic: items - discountSen + taxSen + roundingSen should equal totalSen (leave taxSen out of that sum when it is already included in the prices). If it does not, still copy what is printed and add a warning "Items add up to RM x but total is RM y".
 9. flags.cancerTreatment: true only when the document explicitly identifies treatment for cancer. A serious disease alone (such as renal failure or a heart attack) does not establish cancer. Omit when unknown.
 10. warnings: anything unclear (blurry, cut off, handwritten amounts, multiple receipts in one photo, foreign currency).`;
 

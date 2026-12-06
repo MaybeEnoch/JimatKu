@@ -8,7 +8,7 @@ import { AppError, badRequest, conflict, notFound } from "../lib/errors.js";
 import { deleteFileIfUnreferenced, fileUrl, saveFile, sniffMime, upload } from "../lib/files.js";
 import { isRealDate, today } from "../lib/dates.js";
 import { EXPENSE_TYPES, type CompanyPolicy } from "../config/policyTypes.js";
-import { documentTypeSchema, lineItemFlagsSchema } from "../config/policySchemas.js";
+import { documentTypeSchema, lineItemFlagsSchema, roundingSen } from "../config/policySchemas.js";
 import { enqueueExtraction } from "../ai/extractReceipt.js";
 import { checkReceipt, currentCheck } from "../services/checkReceipt.js";
 import { getActiveVersion } from "../services/policyStore.js";
@@ -334,6 +334,7 @@ const patchSchema = z
     subtotalSen: sen.nullable().optional(),
     taxSen: sen.nullable().optional(),
     discountSen: sen.nullable().optional(),
+    roundingSen: roundingSen.nullable().optional(),
     totalSen: sen.optional(),
     paymentMethod: z.string().trim().max(100).nullable().optional(),
     preApprovalConfirmed: z.boolean().optional(),
@@ -357,6 +358,7 @@ const HEADER_COLUMNS: Record<string, string> = {
   subtotalSen: "subtotal_sen",
   taxSen: "tax_sen",
   discountSen: "discount_sen",
+  roundingSen: "rounding_sen",
   totalSen: "total_sen",
   paymentMethod: "payment_method",
 };

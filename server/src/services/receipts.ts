@@ -34,6 +34,7 @@ export interface ReceiptRow {
   subtotal_sen: number | null;
   tax_sen: number | null;
   discount_sen: number | null;
+  rounding_sen: number | null;
   total_sen: number;
   payment_method: string | null;
   overall_confidence: number | null;
@@ -132,6 +133,19 @@ export function receiptDateIssues(r: Pick<ReceiptRow, "receipt_date" | "discharg
   return issues;
 }
 
+/**
+ * Whether the receipt's own printed amounts explain the gap between its items and its total:
+ * total = items - discount + tax + rounding. Either the discount or the tax may already be
+ * inside the item prices ("SST included", net prices), so each may also be left out.
+ */
+export function totalExplained(r: Pick<ReceiptRow, "total_sen" | "discount_sen" | "tax_sen" | "rounding_sen">, itemsSumSen: number): boolean {
+  const gap = r.total_sen - itemsSumSen;
+  const rounding = r.rounding_sen ?? 0;
+  const discount = r.discount_sen ?? 0;
+  const tax = r.tax_sen ?? 0;
+  return gap === 0 || [rounding, rounding - discount, rounding + tax, rounding - discount + tax].includes(gap);
+}
+
 export function reviewIssues(r: ReceiptRow, items: LineItemRow[], company: CompanyPolicy | null): ReviewIssue[] {
   const issues: ReviewIssue[] = [];
   const member = getMember(r.patient_member_id);
@@ -143,14 +157,14 @@ export function reviewIssues(r: ReceiptRow, items: LineItemRow[], company: Compa
   });
   if ((r.overall_confidence ?? 1) < 0.8) issues.push({ path: "overallConfidence", message: "Parts of the receipt were hard to read. Please check it." });
   const sum = items.reduce((s, it) => s + it.amount_sen, 0);
-  if (items.length > 0 && sum !== r.total_sen) {
+  if (items.length > 0 && !totalExplained(r, sum)) {
     // Accepting the mismatch suppresses this review prompt only; checkReceipt still refuses
     // to confirm, because money cannot be allocated against amounts the receipt does not
     // add up to. Reconcile the line items (or the total) so the sum equals the total.
     if (!r.total_mismatch_accepted) {
       issues.push({ path: "totalSen", message: `${MISMATCH_PREFIX} ${formatRM(sum)} but the total is ${formatRM(r.total_sen)}.` });
     } else {
-      issues.push({ path: "totalSen", message: `The items add up to ${formatRM(sum)}, not the printed total ${formatRM(r.total_sen)}. Fix the line items or the total so they match before confirming.` });
+      issues.push({ path: "totalSen", message: `The items add up to ${formatRM(sum)}, not the printed total ${formatRM(r.total_sen)}. Fix the line items, the total, or the discount, tax and rounding so they match before confirming.` });
     }
   }
   const rejected = new Set<string>(["not_a_receipt", ...(company?.claimRules.rejectedDocumentTypes ?? [])]);
@@ -243,7 +257,7 @@ export function saveExtraction(
     db.prepare(
       `UPDATE receipts SET document_type = ?, merchant_name = ?, merchant_reg_no = ?, merchant_address = ?, receipt_no = ?,
               receipt_date = ?, discharge_date = ?, patient_member_id = ?, patient_name_printed = ?, payer_name = ?, diagnosis = ?,
-              subtotal_sen = ?, tax_sen = ?, discount_sen = ?, total_sen = ?, payment_method = ?, overall_confidence = ?,
+              subtotal_sen = ?, tax_sen = ?, discount_sen = ?, rounding_sen = ?, total_sen = ?, payment_method = ?, overall_confidence = ?,
               extraction_json = ?, extraction_source = ?, ai_model = ?, warnings_json = ?, error_code = NULL, error_message = NULL,
               warnings_acknowledged = 0, total_mismatch_accepted = 0, user_edited_fields = '[]', current_check_id = NULL,
               stage = 'Ready for review', progress = 100, updated_at = datetime('now')
@@ -263,6 +277,7 @@ export function saveExtraction(
       e.subtotalSen,
       e.taxSen,
       e.discountSen,
+      e.roundingSen ?? null,
       e.totalSen,
       e.paymentMethod,
       e.overallConfidence,
@@ -341,6 +356,7 @@ export function receiptHeaderView(r: ReceiptRow) {
     subtotalSen: r.subtotal_sen,
     taxSen: r.tax_sen,
     discountSen: r.discount_sen,
+    roundingSen: r.rounding_sen,
     totalSen: r.total_sen,
     paymentMethod: r.payment_method,
     overallConfidence: r.overall_confidence,

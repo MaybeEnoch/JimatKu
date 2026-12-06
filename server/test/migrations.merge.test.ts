@@ -11,7 +11,7 @@ it.each(["fresh", "main", "LYF"])("keeps both branches' changes when upgrading a
     const receiptId = db.prepare("INSERT INTO receipts (user_id, merchant_name, total_sen) VALUES (1, 'Keep this receipt', 1234)").run().lastInsertRowid;
     db.prepare("INSERT INTO claims (user_id, receipt_id, channel, period_key, pool_key, amount_sen) VALUES (1, ?, 'company', '2026', 'dental', 1234)").run(receiptId);
     if (branch === "main") {
-      db.prepare("DELETE FROM schema_version WHERE version = 8").run();
+      db.prepare("DELETE FROM schema_version WHERE version >= 8").run();
       const row = db.prepare("SELECT id, config_json FROM policy_versions WHERE kind = 'insurance' AND status = 'active'").get() as { id: number; config_json: string };
       const config = JSON.parse(row.config_json);
       config.benefits.find((b: { id: string }) => b.id === "outpatient_cancer").requires = { seriousDisease: true };
@@ -30,7 +30,7 @@ it.each(["fresh", "main", "LYF"])("keeps both branches' changes when upgrading a
     }
     runMigrations(db);
     runMigrations(db);
-    expect(db.prepare("SELECT MAX(version) AS v FROM schema_version").get()).toEqual({ v: 8 });
+    expect(db.prepare("SELECT MAX(version) AS v FROM schema_version").get()).toEqual({ v: 9 });
     for (const table of ["ea_records", "lesson_progress", "audit_findings", "claim_packs", "claim_pack_items", "import_batches", "budgets", "goals"]) {
       expect(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)).toBeTruthy();
     }

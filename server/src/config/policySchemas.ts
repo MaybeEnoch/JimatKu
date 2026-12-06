@@ -90,6 +90,8 @@ const frequencyRuleSchema = z.object({
 });
 
 const senAmount = z.number().int().min(0);
+/** A receipt's rounding adjustment: signed, and under RM1 either way. */
+export const roundingSen = z.number().int().min(-99).max(99);
 
 export const companyBenefitSchema = provenanceSchema.extend({
   id: z.string().min(1),
@@ -375,6 +377,7 @@ export const extractedReceiptSchema = z.object({
   subtotalSen: senAmount.nullable(),
   taxSen: senAmount.nullable(),
   discountSen: senAmount.nullable(),
+  roundingSen: roundingSen.nullable().optional(),
   totalSen: senAmount,
   paymentMethod: z.string().nullable(),
   overallConfidence: z.number().min(0).max(1),

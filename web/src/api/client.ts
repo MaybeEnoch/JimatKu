@@ -440,6 +440,9 @@ export interface ReceiptPatch {
   patientMemberId?: number | null;
   payerName?: string | null;
   diagnosis?: string | null;
+  discountSen?: number | null;
+  taxSen?: number | null;
+  roundingSen?: number | null;
   totalSen?: number;
   preApprovalConfirmed?: boolean;
   totalMismatchAccepted?: boolean;
