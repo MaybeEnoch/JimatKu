@@ -1,0 +1,182 @@
+{
+  "$schema": "./lessons.schema.json",
+  "version": 1,
+  "language": "ms",
+  "translationNote": "AI drafted, reviewed on [date pending — native review needed].",
+  "steps": [
+    {
+      "step": 0,
+      "title": "Apa itu cukai pendapatan?",
+      "minutes": 1,
+      "learnTitle": "Cukai dalam 60 saat",
+      "learn": [
+        "Cukai pendapatan ialah sebahagian daripada pendapatan anda yang diserahkan kepada kerajaan. Ia membiayai sekolah, jalan raya, hospital dan banyak lagi.",
+        "Jika anda bekerja di Malaysia, cukai biasanya telah dipotong daripada gaji anda setiap bulan. Potongan bulanan itu dipanggil <Term k=\"pcb\"/>.",
+        "Ini idea paling penting: tahun anda MENDAPATKAN wang dan tahun anda MENGFAILKAN adalah berbeza. Ia dipanggil <Term k=\"ya\"/>. Pendapatan tahun 2026 difailkan pada 2027.",
+        "Walaupun pendapatan anda kecil, belajar ini sekarang hanya ambil 20 minit. Lewat boleh kena denda."
+      ],
+      "why": "Sebab slip gaji pertama anda sudah ada potongan cukai — anda patut tahu ke mana ia pergi.",
+      "check": {
+        "kind": "quiz",
+        "question": "Aina mendapat gaji pada tahun 2026. Bilakah dia perlu fail pendapatan itu?",
+        "options": [
+          "Pada 2026, tahun yang sama",
+          "Pada 2027, tahun berikutnya",
+          "Dia tidak pernah fail"
+        ],
+        "answerIndex": 1
+      },
+      "action": { "kind": "language" },
+      "facts": ["records_keep_years"],
+      "source_url": "https://www.hasil.gov.my/en/individu/",
+      "last_checked": "2026-12-06"
+    },
+    {
+      "step": 1,
+      "title": "Adakah saya perlu fail?",
+      "minutes": 2,
+      "learnTitle": "Had pendapatan untuk fail",
+      "learn": [
+        "Ada satu garis pendapatan tahunan. Pendapatan melebihi garis itu wajib fail. Nilainya disimpan dalam konfigurasi aplikasi, bukan ingatan seseorang.",
+        "Jika pendapatan anda kurang, anda biasanya tidak wajib fail. Tetapi ini yang mengejutkan: jika <Term k=\"pcb\"/> tetap dipotong daripada gaji anda, fail adalah cara anda dapatkannya semula.",
+        "Jawapan jujurnya boleh jadi: Wajib fail, Tidak wajib, atau Mungkin fail untuk dapat bayaran balik."
+      ],
+      "why": "Sebab mengetahui kumpulan anda hanya perlukan satu nombor: pendapatan tahunan.",
+      "check": {
+        "kind": "threshold",
+        "factId": "filing_threshold",
+        "note": "Nilai had datang daripada konfigurasi dan mungkin belum disahkan."
+      },
+      "action": { "kind": "income" },
+      "facts": ["filing_threshold"],
+      "source_url": "https://www.hasil.gov.my/en/individu/",
+      "last_checked": "2026-12-06"
+    },
+    {
+      "step": 2,
+      "title": "Dapatkan nombor cukai anda",
+      "minutes": 2,
+      "learnTitle": "TIN anda",
+      "learn": [
+        "Sebelum fail, anda perlukan <Term k=\"tin\"/>. Ia nombor akaun cukai peribadi anda dengan LHDN, pejabat cukai.",
+        "Ramai orang sudah ada tanpa sedar: semak slip gaji atau borang EA — kadangkala TIN tercetak di situ.",
+        "Jika tiada, anda boleh daftar dengan LHDN. Percuma dan boleh dibuat dalam talian.",
+        "Jangan sesekali berkongsi TIN atau log masuk dengan sesiapa yang menghubungi anda. Kakitangan LHDN tidak akan minta kata laluan anda."
+      ],
+      "why": "Sebab tanpa TIN anda tidak boleh fail, dan daftar awal mengelak panik pada hari fail.",
+      "check": {
+        "kind": "confirm",
+        "question": "Saya ada TIN (atau tahu di mana untuk dapatkannya)",
+        "factId": "login_method"
+      },
+      "action": { "kind": "checklist", "factId": "login_method" },
+      "facts": ["login_method"],
+      "source_url": "https://www.hasil.gov.my/en/individu/daftar-cukai/",
+      "last_checked": "2026-12-06"
+    },
+    {
+      "step": 3,
+      "title": "Masuk portal e-Filing",
+      "minutes": 2,
+      "learnTitle": "Akses MyTax",
+      "learn": [
+        "Fail dibuat dalam talian di portal rasmi MyTax. Anda log masuk dengan sijil digital (kaedah baharu) — ini disimpan dalam konfigurasi kerana boleh berubah.",
+        "Sediakan: <Term k=\"tin\"/>, IC anda, dan nombor <Term k=\"ea_form\"/> anda.",
+        "Satu peraturan keselamatan: aplikasi ini tidak pernah minta log masuk sebenar anda, dan LHDN tidak akan 'semak' kata laluan anda melalui sembang atau telefon."
+      ],
+      "why": "Sebab masalah log masuk adalah punca panik saat akhir yang paling biasa. Selesaikan sebelum minggu fail.",
+      "check": {
+        "kind": "confirm",
+        "question": "Saya boleh log masuk MyTax (atau sudah mula pendaftaran)",
+        "factId": "login_method"
+      },
+      "action": { "kind": "checklist", "factId": "login_method" },
+      "facts": ["login_method", "deadline_be_form"],
+      "source_url": "https://mytax.hasil.gov.my/",
+      "last_checked": "2026-12-06"
+    },
+    {
+      "step": 4,
+      "title": "Kumpulkan dokumen anda",
+      "minutes": 3,
+      "learnTitle": "Borang EA",
+      "learn": [
+        "<Term k=\"ea_form\"/> ialah ringkasan gaji tahunan yang majikan wajib beri (sekitar Februari/Mac). Ia menunjukkan jumlah gaji, bonus, elaun, EPF, SOCSO, dan berapa PCB telah dipotong.",
+        "Ia dokumen paling berguna untuk fail: hampir setiap nombor dalam borang cukai datang daripadanya.",
+        "Simpan setiap <Term k=\"receipt\"/> untuk perkara yang mungkin dituntut — perubatan, pergigian, pendidikan, bil internet.",
+        "Ciri istimewa: muat naik borang EA di sini dan aplikasi akan terangkan setiap nombor dalam bahasa mudah dan isi kalkulator. Ia tidak menyimpan IC atau nama penuh anda."
+      ],
+      "why": "Sebab mencari dokumen pada hari fail adalah bencana klasik orang baru.",
+      "check": {
+        "kind": "confirm",
+        "question": "Saya tahu di mana borang EA dan resit saya"
+      },
+      "action": { "kind": "ea" },
+      "facts": ["records_keep_years"],
+      "source_url": "https://www.hasil.gov.my/en/individu/",
+      "last_checked": "2026-12-06"
+    },
+    {
+      "step": 5,
+      "title": "Cari pelepasan cukai anda",
+      "minutes": 4,
+      "learnTitle": "Apa itu pelepasan",
+      "learn": [
+        "<Term k=\"relief\"/> ialah jumlah yang dibenarkan oleh undang-undang ditolak daripada pendapatan, supaya cukai dikira atas nombor yang lebih kecil.",
+        "Pelepasan diri (RM9,000) automatik — tiada siapa terlepas. Tetapi pelepasan untuk perubatan, pergigian, pendidikan, internet, sukan dan lain-lain perlukan <Term k=\"receipt\"/>.",
+        "Satu peraturan besar: wang yang syarikat bayar balik (<Term k=\"reimbursement\"/>) tidak boleh dituntut semula sebagai pelepasan. Air terjun (waterfall) uruskan itu untuk anda.",
+        "Di sinilah kamera resit menjadi berguna: tangkap resit, dan aplikasi semak faedah syarikat → insurans → pelepasan cukai, mengikut turutan itu."
+      ],
+      "why": "Sebab pelepasan terlepas adalah cara paling biasa orang baharu bayar lebih.",
+      "check": {
+        "kind": "confirm",
+        "question": "Saya telah tangkap atau catat resit tahun ini"
+      },
+      "action": { "kind": "waterfall" },
+      "facts": ["relief_self", "relief_dental_sublimit", "reimbursed_excluded_from_relief"],
+      "source_url": "https://www.hasil.gov.my/en/individu/pelepasan-cukai/",
+      "last_checked": "2026-12-06"
+    },
+    {
+      "step": 6,
+      "title": "Anggar dan bersedia",
+      "minutes": 3,
+      "learnTitle": "Bayar atau bayaran balik?",
+      "learn": [
+        "Aplikasi ini menganggar: pendapatan → tolak pelepasan → <Term k=\"chargeable_income\"/> → cukai ikut jalur → tolak <Term k=\"rebate\"/> jika layak → tolak <Term k=\"pcb\"/> sudah dibayar → bayaran balik atau <Term k=\"balance_to_pay\"/>.",
+        "Anda akan lihat carta, dan apa yang berubah bila satu pelepasan ditambah.",
+        "Jika semua okay, semakan pra-fail beri tanda hijau. Kemudian anda salin nombor itu ke borang sebenar pada hari fail.",
+        "Skrin ini anggaran, bukan nasihat cukai — sentiasa semak dengan LHDN."
+      ],
+      "why": "Sebab 'Saya bayar atau dapat wang balik?' ialah soalan sebenar setiap pendatang baharu.",
+      "check": {
+        "kind": "prefiling"
+      },
+      "action": { "kind": "estimate" },
+      "facts": ["tax_bands", "rebate_individual", "deadline_be_form"],
+      "source_url": "https://www.hasil.gov.my/en/individu/tax-rate/",
+      "last_checked": "2026-12-06"
+    },
+    {
+      "step": 7,
+      "title": "Selepas anda hantar",
+      "minutes": 2,
+      "learnTitle": "Anda telah fail. Sekarang apa?",
+      "learn": [
+        "Simpan rekod anda. Peraturan umum: 7 tahun resit dan borang, di tempat selamat.",
+        "Jika <Term k=\"refund\"/> wajar, ia masuk ke akaun bank anda selepas diproses — tak perlu hubungi sesiapa pada minggu pertama.",
+        "Buat kesilapan? Pindaan dibenarkan selepas hantar. Baiki dengan tenang, jangan panik.",
+        "Pelan tahun depan: tabiat yang anda bina di sini (tangkap resit, semak penyata) buat tahun depan separuh masa sahaja."
+      ],
+      "why": "Sebab cerita tidak berakhir pada butang hantar.",
+      "check": {
+        "kind": "confirm",
+        "question": "Saya simpan ringkasan tahun saya dan tahu di mana rekod saya"
+      },
+      "action": { "kind": "summary" },
+      "facts": ["records_keep_years", "form_name_employee"],
+      "source_url": "https://www.hasil.gov.my/en/individu/",
+      "last_checked": "2026-12-06"
+    }
+  ]
+}

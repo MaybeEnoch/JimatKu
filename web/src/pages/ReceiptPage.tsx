@@ -29,6 +29,7 @@ const FLAGS = [
   ["accidentRelated", "Accident"],
   ["cosmetic", "Cosmetic"],
   ["seriousDisease", "Serious disease"],
+  ["cancerTreatment", "Cancer treatment"],
   ["panelProvider", "Panel clinic"],
   ["registeredProvider", "Registered provider"],
 ] as const;
@@ -54,6 +55,9 @@ interface Draft {
   patientMemberId: number | null;
   payerName: string;
   diagnosis: string;
+  discountSen: number | null;
+  taxSen: number | null;
+  roundingSen: number | null;
   totalSen: number | null;
   preApprovalConfirmed: boolean;
   totalMismatchAccepted: boolean;
@@ -71,6 +75,9 @@ function draftFrom(r: ReceiptDetail): Draft {
     patientMemberId: r.patientMemberId,
     payerName: r.payerName ?? "",
     diagnosis: r.diagnosis ?? "",
+    discountSen: r.discountSen,
+    taxSen: r.taxSen,
+    roundingSen: r.roundingSen,
     totalSen: r.totalSen,
     preApprovalConfirmed: r.preApprovalConfirmed,
     totalMismatchAccepted: r.totalMismatchAccepted,
@@ -98,6 +105,9 @@ function patchFrom(d: Draft, acknowledgeWarnings: boolean): ReceiptPatch {
     patientMemberId: d.patientMemberId,
     payerName: t(d.payerName),
     diagnosis: t(d.diagnosis),
+    discountSen: d.discountSen,
+    taxSen: d.taxSen,
+    roundingSen: d.roundingSen,
     preApprovalConfirmed: d.preApprovalConfirmed,
     totalMismatchAccepted: d.totalMismatchAccepted,
     lineItems: d.lineItems.map((li) => ({
@@ -360,11 +370,22 @@ function ReviewMode({
   const members = profile?.members ?? [];
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
+  // The AI sometimes lists a discount as an item: move its amount into the Discount field.
+  const itemIsDiscount = (i: number) => {
+    const amount = d.lineItems[i]?.amountSen ?? 0;
+    setD((x) => ({ ...x, discountSen: (x.discountSen ?? 0) + amount, lineItems: x.lineItems.filter((_, j) => j !== i) }));
+    toast.success(`${formatRM(amount)} moved to Discount`);
+  };
   const setItem = (i: number, patch: Partial<ItemDraft>) =>
     setD((x) => ({ ...x, lineItems: x.lineItems.map((li, j) => (j === i ? { ...li, ...patch, userEdited: true, confidence: 1 } : li)) }));
 
   const itemsSum = d.lineItems.reduce((s, li) => s + (li.amountSen ?? 0), 0);
-  const mismatch = d.totalSen != null && d.lineItems.length > 0 && itemsSum !== d.totalSen;
+  // Same rule as the server: total = items - discount + tax + rounding, where the discount or
+  // the tax may already be inside the item prices.
+  const gap = (d.totalSen ?? 0) - itemsSum;
+  const [disc, tax, rnd] = [d.discountSen ?? 0, d.taxSen ?? 0, d.roundingSen ?? 0];
+  const explained = gap === 0 || [rnd, rnd - disc, rnd + tax, rnd - disc + tax].includes(gap);
+  const mismatch = d.totalSen != null && d.lineItems.length > 0 && !explained;
   const errorFor = (path: string) => issues.find((i) => i.path === path)?.message;
   const needsPreApproval = !!errorFor("preApprovalConfirmed") || d.preApprovalConfirmed;
   const printedMatch = receipt.patientNamePrinted
@@ -603,6 +624,13 @@ function ReviewMode({
                         </button>
                       );
                     })}
+                    <button
+                      type="button"
+                      onClick={() => itemIsDiscount(i)}
+                      className="chip border border-dashed border-stone-300 bg-white text-ink-faint"
+                    >
+                      It's a discount
+                    </button>
                   </div>
                 </div>
               );
@@ -615,6 +643,17 @@ function ReviewMode({
             </div>
             <Field label="Printed total" error={errorFor("totalSen") && !d.totalMismatchAccepted ? errorFor("totalSen") : undefined}>
               <MoneyInput valueSen={d.totalSen} onChangeSen={(v) => set("totalSen", v)} />
+            </Field>
+          </div>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <Field label="Discount" hint="Taken off the bill">
+              <MoneyInput valueSen={d.discountSen} onChangeSen={(v) => set("discountSen", v)} />
+            </Field>
+            <Field label="Tax / service charge" hint="SST, added or included">
+              <MoneyInput valueSen={d.taxSen} onChangeSen={(v) => set("taxSen", v)} />
+            </Field>
+            <Field label="Rounding" hint="Negative if rounded down, e.g. -0.02">
+              <MoneyInput signed valueSen={d.roundingSen} onChangeSen={(v) => set("roundingSen", v)} />
             </Field>
           </div>
           {mismatch && (

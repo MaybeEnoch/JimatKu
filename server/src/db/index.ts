@@ -10,11 +10,18 @@ export function openDatabase(dbPath: string = env.JIMATKU_DB_PATH): Database.Dat
   if (instance) return instance;
   const dir = path.dirname(dbPath);
   if (dir && dir !== ".") mkdirSync(dir, { recursive: true });
-  instance = new Database(dbPath);
-  instance.pragma("journal_mode = WAL");
-  instance.pragma("foreign_keys = ON");
-  instance.pragma("busy_timeout = 5000");
-  runMigrations(instance);
+  const db = new Database(dbPath);
+  try {
+    db.pragma("journal_mode = WAL");
+    db.pragma("foreign_keys = ON");
+    db.pragma("busy_timeout = 5000");
+    runMigrations(db);
+  } catch (err) {
+    // A failed open (e.g. a legacy schema) must not leave a half-open singleton behind.
+    db.close();
+    throw err;
+  }
+  instance = db;
   return instance;
 }
 

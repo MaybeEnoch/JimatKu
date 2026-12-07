@@ -18,6 +18,7 @@ import {
 } from "react";
 import { formatRM, parseRMInput, senToInput } from "../lib/format";
 import { AlertIcon, CheckIcon, ChevronLeftIcon, InfoIcon, RefreshIcon, XIcon } from "./Icons";
+import { useTranslation } from "react-i18next";
 
 export type Channel = "company" | "insurance" | "tax";
 
@@ -122,8 +123,11 @@ export const statusPill: Record<string, { label: string; tone: PillTone }> = {
 };
 
 export function StatusChip({ status }: { status: string }) {
+  const { t } = useTranslation();
   const s = statusPill[status] ?? { label: status.replace(/_/g, " "), tone: "neutral" as PillTone };
-  return <Pill tone={s.tone}>{s.label}</Pill>;
+  // The pill map keeps English labels as fallback; the i18n file holds the translated ones.
+  const translated = t(`status.${status}`);
+  return <Pill tone={s.tone}>{translated === `status.${status}` ? s.label : translated}</Pill>;
 }
 
 /* ---------- Channel colour identity: insurance sky, company emerald, tax violet, you slate ---------- */
@@ -288,10 +292,12 @@ type MoneyInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "on
   valueSen: number | null | undefined;
   onChangeSen: (sen: number | null) => void;
   invalid?: boolean;
+  /** Allow a negative amount, such as a rounding adjustment. */
+  signed?: boolean;
 };
 
 /** Accepts "1,234.50"; reports sen on blur (and on every valid keystroke). */
-export function MoneyInput({ valueSen, onChangeSen, invalid, className = "", ...rest }: MoneyInputProps) {
+export function MoneyInput({ valueSen, onChangeSen, invalid, signed = false, className = "", ...rest }: MoneyInputProps) {
   const [text, setText] = useState(senToInput(valueSen));
   const [bad, setBad] = useState(false);
   const focused = useRef(false);
@@ -309,7 +315,7 @@ export function MoneyInput({ valueSen, onChangeSen, invalid, className = "", ...
         onChange={(e) => {
           setText(e.target.value);
           try {
-            onChangeSen(parseRMInput(e.target.value));
+            onChangeSen(parseRMInput(e.target.value, signed));
             setBad(false);
           } catch {
             setBad(true);

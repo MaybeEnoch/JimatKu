@@ -135,6 +135,7 @@ export interface ReceiptHeader {
   subtotalSen: number | null;
   taxSen: number | null;
   discountSen: number | null;
+  roundingSen: number | null;
   totalSen: number | null;
   paymentMethod: string | null;
   overallConfidence: number | null;
@@ -356,6 +357,9 @@ export interface UserProfile {
   estAnnualChargeableIncomeSen: number;
   taxResident: boolean;
   marginalTaxRatePercent: number | null;
+  /** UI language, remembered per user (v3). */
+  language: "en" | "ms" | "zh";
+  taxYear: number;
 }
 
 export interface Member {

@@ -5,7 +5,7 @@ import { today } from "../lib/dates.js";
 import { formatRM } from "../lib/money.js";
 import { matchMember, normalizeName } from "../domain/matchMember.js";
 import { MEDICAL_EXPENSE_TYPES } from "../engine/types.js";
-import type { CompanyPolicy, ExpenseType, ExtractedReceipt, LineItemFlags, Relationship } from "../config/policyTypes.js";
+import type { CompanyPolicy, ExpenseType, ExtractedReceipt, InsurancePolicy, LineItemFlags, Relationship } from "../config/policyTypes.js";
 import { getActiveVersion } from "./policyStore.js";
 
 export const OFFLINE_DEMO_WARNING = "Offline demo result (ILMU AI not reachable)";
@@ -34,6 +34,7 @@ export interface ReceiptRow {
   subtotal_sen: number | null;
   tax_sen: number | null;
   discount_sen: number | null;
+  rounding_sen: number | null;
   total_sen: number;
   payment_method: string | null;
   overall_confidence: number | null;
@@ -91,6 +92,12 @@ export function getMember(id: number | null): MemberRow | null {
   return (db.prepare("SELECT * FROM family_members WHERE id = ? AND user_id = ?").get(id, DEFAULT_USER_ID) as MemberRow | undefined) ?? null;
 }
 
+/** All family entries for one insured person, including archived entries with older claims. */
+export function insuranceMemberIds(policy: InsurancePolicy, insured: InsurancePolicy["insuredPersons"][number]): number[] {
+  const members = db.prepare("SELECT * FROM family_members WHERE user_id = ?").all(DEFAULT_USER_ID) as MemberRow[];
+  return members.filter((m) => policy.insuredPersons.find((p) => matchMember(p.name, [memberView(m)])) === insured).map((m) => m.id);
+}
+
 export function getReceiptRow(id: number): ReceiptRow | null {
   return (db.prepare("SELECT * FROM receipts WHERE id = ? AND user_id = ?").get(id, DEFAULT_USER_ID) as ReceiptRow | undefined) ?? null;
 }
@@ -117,19 +124,48 @@ export interface ReviewIssue {
   message: string;
 }
 
+export function receiptDateIssues(r: Pick<ReceiptRow, "receipt_date" | "discharge_date">): ReviewIssue[] {
+  const issues: ReviewIssue[] = [];
+  const now = today();
+  if (!r.receipt_date) issues.push({ path: "date", message: "The receipt date is missing." });
+  else if (r.receipt_date > now) issues.push({ path: "date", message: "The receipt date cannot be in the future." });
+  if (r.discharge_date && r.discharge_date > now) issues.push({ path: "dischargeDate", message: "The discharge date cannot be in the future." });
+  return issues;
+}
+
+/**
+ * Whether the receipt's own printed amounts explain the gap between its items and its total:
+ * total = items - discount + tax + rounding. Either the discount or the tax may already be
+ * inside the item prices ("SST included", net prices), so each may also be left out.
+ */
+export function totalExplained(r: Pick<ReceiptRow, "total_sen" | "discount_sen" | "tax_sen" | "rounding_sen">, itemsSumSen: number): boolean {
+  const gap = r.total_sen - itemsSumSen;
+  const rounding = r.rounding_sen ?? 0;
+  const discount = r.discount_sen ?? 0;
+  const tax = r.tax_sen ?? 0;
+  return gap === 0 || [rounding, rounding - discount, rounding + tax, rounding - discount + tax].includes(gap);
+}
+
 export function reviewIssues(r: ReceiptRow, items: LineItemRow[], company: CompanyPolicy | null): ReviewIssue[] {
   const issues: ReviewIssue[] = [];
   const member = getMember(r.patient_member_id);
   if (!member || member.archived) issues.push({ path: "patientMemberId", message: "Who was this for?" });
-  if (!r.receipt_date) issues.push({ path: "date", message: "The receipt date is missing." });
+  issues.push(...receiptDateIssues(r));
   if (items.length === 0) issues.push({ path: "lineItems", message: "Add at least one item." });
   items.forEach((it, i) => {
     if ((it.confidence ?? 1) < 0.7) issues.push({ path: `lineItems.${i}`, message: `Please check "${it.description}".` });
   });
   if ((r.overall_confidence ?? 1) < 0.8) issues.push({ path: "overallConfidence", message: "Parts of the receipt were hard to read. Please check it." });
   const sum = items.reduce((s, it) => s + it.amount_sen, 0);
-  if (items.length > 0 && sum !== r.total_sen && !r.total_mismatch_accepted) {
-    issues.push({ path: "totalSen", message: `${MISMATCH_PREFIX} ${formatRM(sum)} but the total is ${formatRM(r.total_sen)}.` });
+  if (items.length > 0 && !totalExplained(r, sum)) {
+    // Accepting the mismatch suppresses this review prompt only; checkReceipt still refuses
+    // to confirm, because money cannot be allocated against amounts the receipt does not
+    // add up to. Reconcile the line items (or the total) so the sum equals the total.
+    if (!r.total_mismatch_accepted) {
+      issues.push({ path: "totalSen", message: `${MISMATCH_PREFIX} ${formatRM(sum)} but the total is ${formatRM(r.total_sen)}.` });
+    } else {
+      issues.push({ path: "totalSen", message: `The items add up to ${formatRM(sum)}, not the printed total ${formatRM(r.total_sen)}. Fix the line items, the total, or the discount, tax and rounding so they match before confirming.` });
+    }
   }
   const rejected = new Set<string>(["not_a_receipt", ...(company?.claimRules.rejectedDocumentTypes ?? [])]);
   if (r.document_type && rejected.has(r.document_type)) {
@@ -195,6 +231,12 @@ export function saveExtraction(
 ): ReceiptStatus {
   const members = activeMembers();
   const tx = db.transaction((): ReceiptStatus => {
+    // The extraction must still belong to this entry: after a reset (or any replacement),
+    // the same id can hold a different receipt, and a stale job must not overwrite it.
+    const current = getReceiptRow(receiptId);
+    if (!current || current.status !== "extracting") {
+      throw new Error(`receipt ${receiptId} is no longer being read; discarding the extraction`);
+    }
     const warnings = [...e.warnings];
     if (source === "fallback" && !warnings.includes(OFFLINE_DEMO_WARNING)) warnings.push(OFFLINE_DEMO_WARNING);
     const now = today();
@@ -215,7 +257,7 @@ export function saveExtraction(
     db.prepare(
       `UPDATE receipts SET document_type = ?, merchant_name = ?, merchant_reg_no = ?, merchant_address = ?, receipt_no = ?,
               receipt_date = ?, discharge_date = ?, patient_member_id = ?, patient_name_printed = ?, payer_name = ?, diagnosis = ?,
-              subtotal_sen = ?, tax_sen = ?, discount_sen = ?, total_sen = ?, payment_method = ?, overall_confidence = ?,
+              subtotal_sen = ?, tax_sen = ?, discount_sen = ?, rounding_sen = ?, total_sen = ?, payment_method = ?, overall_confidence = ?,
               extraction_json = ?, extraction_source = ?, ai_model = ?, warnings_json = ?, error_code = NULL, error_message = NULL,
               warnings_acknowledged = 0, total_mismatch_accepted = 0, user_edited_fields = '[]', current_check_id = NULL,
               stage = 'Ready for review', progress = 100, updated_at = datetime('now')
@@ -235,6 +277,7 @@ export function saveExtraction(
       e.subtotalSen,
       e.taxSen,
       e.discountSen,
+      e.roundingSen ?? null,
       e.totalSen,
       e.paymentMethod,
       e.overallConfidence,
@@ -313,6 +356,7 @@ export function receiptHeaderView(r: ReceiptRow) {
     subtotalSen: r.subtotal_sen,
     taxSen: r.tax_sen,
     discountSen: r.discount_sen,
+    roundingSen: r.rounding_sen,
     totalSen: r.total_sen,
     paymentMethod: r.payment_method,
     overallConfidence: r.overall_confidence,

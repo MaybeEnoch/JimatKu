@@ -2,7 +2,7 @@ import type { ReliefItem, ReliefPool } from "../config/reliefs.js";
 import type { LineItemFlags } from "../config/policyTypes.js";
 import { ageOn } from "../lib/dates.js";
 import { formatRM } from "../lib/money.js";
-import type { Ledger } from "./allocate.js";
+import { allocate, type Ledger } from "./allocate.js";
 import type { EngineInput, EngineLineItem, PlannedRelief, TaxItem, TaxOutcome } from "./types.js";
 
 type Match =
@@ -101,10 +101,23 @@ export function runTax(input: EngineInput, ledger: Ledger): { outcome: TaxOutcom
 
   // Kept/filed relief records are fixed: count them first.
   const lockedCodes = new Set<string>();
+  const conflicts: NonNullable<TaxOutcome["lockedReliefConflicts"]> = [];
   for (const lr of input.lockedReliefs) {
     const pool = table.pools.find((p) => p.code === lr.poolCode);
     const item = pool?.items.find((i) => i.code === lr.itemCode);
     if (!pool || !item) continue;
+    const eligible = input.receipt.lineItems.filter((line) => {
+      const match = findRelief(input, line);
+      return match?.ok && match.pool.code === lr.poolCode && match.item.code === lr.itemCode;
+    });
+    const available = eligible.reduce((sum, line) => sum + ledger.left(line.id), 0);
+    if (lr.amountSen > available) {
+      conflicts.push({ poolCode: lr.poolCode, itemCode: lr.itemCode, reliefSen: lr.amountSen, availableSen: available });
+    } else {
+      const parts = allocate(lr.amountSen, eligible.map((line) => ledger.left(line.id)));
+      eligible.forEach((line, i) => ledger.relief.set(line.id, parts[i]));
+      ledger.takeRelief(lr.amountSen);
+    }
     lockedCodes.add(item.code);
     bump(pool.code, lr.amountSen);
     bump(`${pool.code}:${item.code}`, lr.amountSen);
@@ -141,7 +154,7 @@ export function runTax(input: EngineInput, ledger: Ledger): { outcome: TaxOutcom
     }
     const poolRoom = Math.max(0, pool.limitSen - get(pool.code));
     const subRoom = item.subLimitSen == null ? Number.MAX_SAFE_INTEGER : Math.max(0, item.subLimitSen - get(`${pool.code}:${item.code}`));
-    const amount = Math.min(net, poolRoom, subRoom);
+    const amount = ledger.takeRelief(Math.min(net, poolRoom, subRoom));
     if (amount < net) anyCapped = true;
     if (amount > 0) anyPositive = true;
     bump(pool.code, amount);
@@ -187,5 +200,5 @@ export function runTax(input: EngineInput, ledger: Ledger): { outcome: TaxOutcom
   const reliefs: PlannedRelief[] = list
     .filter((i) => !i.locked && i.reliefSen > 0)
     .map((i) => ({ ya, poolCode: i.poolCode, itemCode: i.itemCode, amountSen: i.reliefSen }));
-  return { outcome: { status, reliefSen, estTaxSavedSen, reason, items: list, ...base }, reliefs };
+  return { outcome: { status, reliefSen, estTaxSavedSen, reason, items: list, ...base, ...(conflicts.length ? { lockedReliefConflicts: conflicts } : {}) }, reliefs };
 }

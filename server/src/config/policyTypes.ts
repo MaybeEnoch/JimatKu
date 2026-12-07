@@ -88,6 +88,7 @@ export interface LineItemFlags {
   accidentRelated?: boolean; // treatment of an accidental injury
   cosmetic?: boolean;
   seriousDisease?: boolean; // diagnosis is on the LHDN serious-disease list
+  cancerTreatment?: boolean; // document explicitly identifies treatment for cancer
   learningDisability?: boolean;
   panelProvider?: boolean; // treated at a panel clinic/hospital (cashless)
   registeredProvider?: boolean; // provider registration number visible on the document
@@ -293,6 +294,8 @@ export interface ExtractedReceipt {
   subtotalSen: number | null;
   taxSen: number | null;
   discountSen: number | null;
+  /** Signed rounding adjustment as printed: -2 for "Rounding -0.02". */
+  roundingSen?: number | null;
   totalSen: number;
   paymentMethod: string | null;
   overallConfidence: number;

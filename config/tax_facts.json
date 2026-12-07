@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "taxYear": 2026,
+  "note": "Every value that can change or that is unverified lives here. The UI shows 'Last checked [date] · Source' and a 'Check with LHDN' note when verified is false. Do not invent new facts: add them as verified:false and tell the team.",
+  "facts": {
+    "filing_threshold": {
+      "label": "Yearly income above which you must file",
+      "value": 34000,
+      "unit": "RM/year",
+      "source_url": "https://www.hasil.gov.my/en/individu/",
+      "last_checked": "2026-12-06",
+      "verified": false,
+      "note": "Several guides say RM34,000 a year after EPF. One source says RM37,333 for YA2025. Verify at hasil.gov.my."
+    },
+    "tax_bands": {
+      "label": "Resident individual tax rates (seed table)",
+      "value": [
+        { "fromSen": 0, "toSen": 500000, "ratePercent": 0 },
+        { "fromSen": 500001, "toSen": 2000000, "ratePercent": 1 },
+        { "fromSen": 2000001, "toSen": 3500000, "ratePercent": 3 },
+        { "fromSen": 3500001, "toSen": 5000000, "ratePercent": 6 },
+        { "fromSen": 5000001, "toSen": 7000000, "ratePercent": 11 },
+        { "fromSen": 7000001, "toSen": 10000000, "ratePercent": 19 },
+        { "fromSen": 10000001, "toSen": 40000000, "ratePercent": 25 },
+        { "fromSen": 40000001, "toSen": 60000000, "ratePercent": 26 },
+        { "fromSen": 60000001, "toSen": 200000000, "ratePercent": 28 },
+        { "fromSen": 200000001, "toSen": null, "ratePercent": 30 }
+      ],
+      "source_url": "https://www.hasil.gov.my/en/individu/tax-rate/",
+      "last_checked": "2026-12-06",
+      "verified": false,
+      "note": "Seed table only. Budget 2027 proposes changes for YA2027 only. Verify YA2026 rates."
+    },
+    "relief_self": {
+      "label": "Self and dependent relatives relief (automatic)",
+      "value": 9000,
+      "unit": "RM",
+      "source_url": "https://www.hasil.gov.my/en/individu/pelepasan-cukai/",
+      "last_checked": "2026-12-06",
+      "verified": false,
+      "note": "Seed value from earlier years."
+    },
+    "relief_epf_cap": {
+      "label": "EPF relief cap (within combined life insurance + EPF)",
+      "value": 4000,
+      "unit": "RM",
+      "source_url": "https://www.hasil.gov.my/en/individu/pelepasan-cukai/",
+      "last_checked": "2026-12-06",
+      "verified": false,
+      "note": "Seed value. Life insurance/takaful + EPF combined cap is RM7,000."
+    },
+    "relief_life_epf_combined_cap": {
+      "label": "Combined life insurance/takaful + EPF cap",
+      "value": 7000,
+      "unit": "RM",
+      "source_url": "https://www.hasil.gov.my/en/individu/pelepasan-cukai/",
+      "last_checked": "2026-12-06",
+      "verified": false,
+      "note": "Seed value."
+    },
+    "relief_socso_eis_cap": {
+      "label": "SOCSO/EIS relief cap",
+      "value": 350,
+      "unit": "RM",
+      "source_url": "https://www.hasil.gov.my/en/individu/pelepasan-cukai/",
+      "last_checked": "2026-12-06",
+      "verified": false,
+      "note": "Seed value."
+    },
+    "relief_dental_sublimit": {
+      "label": "Dental examination and treatment sub-limit",
+      "value": 1000,
+      "unit": "RM",
+      "source_url": "https://www.hasil.gov.my/en/individu/pelepasan-cukai/",
+      "last_checked": "2026-12-06",
+      "verified": false,
+      "note": "Seed value. Cosmetic dentistry is not eligible."
+    },
+    "relief_medical_pool": {
+      "label": "Medical expenses (self, spouse, child) pool limit",
+      "value": 10000,
+      "unit": "RM",
+      "source_url": "https://www.hasil.gov.my/en/individu/pelepasan-cukai/",
+      "last_checked": "2026-12-06",
+      "verified": false,
+      "note": "Seed value; the dental sub-limit sits inside this pool."
+    },
+    "rebate_individual": {
+      "label": "Individual rebate when chargeable income is low",
+      "value": 400,
+      "unit": "RM",
+      "maxChargeableSen": 3500000,
+      "source_url": "https://www.hasil.gov.my/en/individu/",
+      "last_checked": "2026-12-06",
+      "verified": false,
+      "note": "Seed. Applied when chargeable income is at most RM35,000 (resident)."
+    },
+    "deadline_be_form": {
+      "label": "Filing deadline for the YA2026 BE/BN form",
+      "value": "2027-04-30",
+      "source_url": "https://www.hasil.gov.my/en/individu/",
+      "last_checked": "2026-12-06",
+      "verified": false,
+      "note": "YA2025 was extended from 30 Apr to 15 May 2026. YA2026 not confirmed."
+    },
+    "form_name_employee": {
+      "label": "Form name for employees with employment income only",
+      "value": "BE",
+      "source_url": "https://www.hasil.gov.my/en/individu/",
+      "last_checked": "2026-12-06",
+      "verified": false,
+      "note": "Guides say Form BE. 2026 news says 'BN' for YA2025. Verify."
+    },
+    "login_method": {
+      "label": "MyTax login method",
+      "value": "Digital certificate",
+      "source_url": "https://mytax.hasil.gov.my/",
+      "last_checked": "2026-12-06",
+      "verified": false,
+      "note": "Older guides: PIN. Newer: digital certificate. Verify."
+    },
+    "reimbursed_excluded_from_relief": {
+      "label": "A reimbursed amount cannot also be claimed as tax relief",
+      "value": true,
+      "source_url": "https://www.hasil.gov.my/en/individu/pelepasan-cukai/",
+      "last_checked": "2026-12-06",
+      "verified": false,
+      "note": "Assumption the whole waterfall is built on. Verify."
+    },
+    "records_keep_years": {
+      "label": "How long to keep records after filing",
+      "value": 7,
+      "unit": "years",
+      "source_url": "https://www.hasil.gov.my/en/individu/",
+      "last_checked": "2026-12-06",
+      "verified": false,
+      "note": "Common guidance; verify."
+    }
+  }
+}

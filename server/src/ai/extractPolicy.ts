@@ -193,10 +193,18 @@ export async function runPolicyExtraction(kind: PolicyKind, jobId: string): Prom
     | undefined;
   if (!job) return;
   db.prepare("UPDATE extraction_jobs SET status = 'running', started_at = datetime('now') WHERE id = ?").run(jobId);
+  // A reset deletes the job row; a completion arriving after it must not write anything.
+  const jobAlive = (): boolean => {
+    const row = db.prepare("SELECT status FROM extraction_jobs WHERE id = ?").get(jobId) as { status: string } | undefined;
+    return row !== undefined;
+  };
+  const guardedStage = (stage: string, progress: number): void => {
+    if (jobAlive()) setStage(jobId, stage, progress);
+  };
 
   try {
     // 1. Preparing documents
-    setStage(jobId, "Preparing documents", 10);
+    guardedStage("Preparing documents", 10);
     const ids = JSON.parse(job.input_ids) as string[];
     if (ids.length === 0 || ids.length > MAX_POLICY_DOCUMENTS) throw new JobError("too_many_documents");
     const rows = ids.map((id) => getDocumentRow(kind, id));
@@ -212,7 +220,7 @@ export async function runPolicyExtraction(kind: PolicyKind, jobId: string): Prom
     let aiModel: string | null = null;
     try {
       const attachments = loadAttachments(sorted);
-      setStage(jobId, `Reading ${docs.length} document${docs.length === 1 ? "" : "s"} with ILMU AI`, 30);
+      guardedStage(`Reading ${docs.length} document${docs.length === 1 ? "" : "s"} with ILMU AI`, 30);
       const { system, user } = buildPolicyPrompts(kind, docs, today());
       const res = await withTimeout(
         chatJson(
@@ -240,18 +248,19 @@ export async function runPolicyExtraction(kind: PolicyKind, jobId: string): Prom
       raw = fallback;
       usedFallback = true;
     }
-    setStage(jobId, `Reading ${docs.length} document${docs.length === 1 ? "" : "s"} with ILMU AI`, 70);
+    guardedStage(`Reading ${docs.length} document${docs.length === 1 ? "" : "s"} with ILMU AI`, 70);
 
     // 3. Checking the rules
-    setStage(jobId, "Checking the rules", 80);
+    guardedStage("Checking the rules", 80);
     const normalized = normalizePolicy(kind, raw, docs);
 
     // 4. Comparing with your current settings
-    setStage(jobId, "Comparing with your current settings", 90);
+    guardedStage("Comparing with your current settings", 90);
     const active = getActiveVersion(kind);
     const diff = diffPolicies(kind, active?.config ?? null, normalized.config);
 
     // 5. Done
+    if (!jobAlive()) return; // the job was reset away: stop without writing its result
     const draft = insertDraftVersion(kind, normalized.config, usedFallback ? "fallback" : "ai", {
       documentIds: docs.map((d) => d.id),
       aiModel,
@@ -270,11 +279,11 @@ export async function runPolicyExtraction(kind: PolicyKind, jobId: string): Prom
               result_json = ?, finished_at = datetime('now') WHERE id = ?`
     ).run(usedFallback ? 1 : 0, JSON.stringify(result), jobId);
   } catch (err) {
-    if (err instanceof JobError) failJob(jobId, err.code);
-    else if (err instanceof AppError) failJob(jobId, err.code, err.message);
-    else {
+    if (err instanceof JobError || err instanceof AppError) {
+      if (jobAlive()) failJob(jobId, err.code, err instanceof AppError ? err.message : undefined);
+    } else {
       console.error("[extract] job failed", err);
-      failJob(jobId, "internal_error");
+      if (jobAlive()) failJob(jobId, "internal_error");
     }
   }
 }

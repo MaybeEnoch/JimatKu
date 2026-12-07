@@ -28,6 +28,7 @@ export const lineItemFlagsSchema = z.object({
   accidentRelated: z.boolean().optional(),
   cosmetic: z.boolean().optional(),
   seriousDisease: z.boolean().optional(),
+  cancerTreatment: z.boolean().optional(),
   learningDisability: z.boolean().optional(),
   panelProvider: z.boolean().optional(),
   registeredProvider: z.boolean().optional(),
@@ -89,6 +90,8 @@ const frequencyRuleSchema = z.object({
 });
 
 const senAmount = z.number().int().min(0);
+/** A receipt's rounding adjustment: signed, and under RM1 either way. */
+export const roundingSen = z.number().int().min(-99).max(99);
 
 export const companyBenefitSchema = provenanceSchema.extend({
   id: z.string().min(1),
@@ -323,6 +326,10 @@ export const insurancePolicySchema = insurancePolicyObject.superRefine((p, ctx) 
   const itemIds = new Set<string>();
   p.benefits.forEach((b, i) => {
     if (itemIds.has(b.id)) issue(["benefits", i, "id"], `duplicate benefit id '${b.id}'`);
+    // Do not let restoring a legacy demo policy reintroduce its broad cancer rule.
+    if (b.id === "outpatient_cancer" && b.name === "Outpatient Cancer Treatment" && b.requires?.seriousDisease && !b.requires.cancerTreatment) {
+      issue(["benefits", i, "requires"], "Cancer coverage requires cancerTreatment, not the general seriousDisease flag");
+    }
     itemIds.add(b.id);
     if (b.limitGroupId && !groupIds.has(b.limitGroupId)) {
       issue(["benefits", i, "limitGroupId"], `no shared limit group '${b.limitGroupId}'`);
@@ -370,6 +377,7 @@ export const extractedReceiptSchema = z.object({
   subtotalSen: senAmount.nullable(),
   taxSen: senAmount.nullable(),
   discountSen: senAmount.nullable(),
+  roundingSen: roundingSen.nullable().optional(),
   totalSen: senAmount,
   paymentMethod: z.string().nullable(),
   overallConfidence: z.number().min(0).max(1),

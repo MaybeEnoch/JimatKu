@@ -147,6 +147,7 @@ const FLAG_OPTIONS = opts(
   ["accidentRelated", "Accident-related"],
   ["cosmetic", "Cosmetic"],
   ["seriousDisease", "Serious disease"],
+  ["cancerTreatment", "Cancer treatment"],
   ["learningDisability", "Learning disability"],
   ["panelProvider", "Panel provider"],
   ["registeredProvider", "Registered provider"]

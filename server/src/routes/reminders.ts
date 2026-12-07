@@ -3,7 +3,7 @@ import { db } from "../db/index.js";
 import { DEFAULT_USER_ID } from "../db/seed.js";
 import { addDays, diffDays, today } from "../lib/dates.js";
 import { formatRM } from "../lib/money.js";
-import { getReliefTable } from "../config/reliefs.js";
+import { getReliefTables } from "../config/reliefs.js";
 import type { CompanyPolicy } from "../config/policyTypes.js";
 import { getActiveVersion } from "../services/policyStore.js";
 import { companyBalances, taxBalances } from "../services/balances.js";
@@ -78,9 +78,8 @@ export function buildReminders(): Reminder[] {
   }
 
   // Tax: spend-by date and filing dates, from the relief table
-  const ya = Number(now.slice(0, 4));
-  const table = getReliefTable(ya);
-  if (table) {
+  for (const table of getReliefTables()) {
+    const ya = table.yearOfAssessment;
     const deadline = String(table.filing.expenseDeadline ?? "");
     if (deadline) {
       const days = diffDays(deadline, now);

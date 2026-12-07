@@ -18,7 +18,8 @@ export function companyPoolKey(b: CompanyBenefit, memberId: number): string {
 export function proratedLimit(limitSen: number | null, policy: CompanyPolicy, employmentStart: string | null): number | null {
   if (limitSen == null || policy.eligibility.proration !== "full_months_remaining_div_12" || !employmentStart) return limitSen;
   const { start, end } = policy.benefitYear;
-  if (employmentStart <= start || employmentStart > end) return limitSen;
+  if (employmentStart > end) return 0;
+  if (employmentStart <= start) return limitSen;
   const [sy, sm, sd] = employmentStart.split("-").map(Number);
   const [ey, em] = end.split("-").map(Number);
   // full months: the start month counts only when employment starts on its 1st
@@ -41,12 +42,8 @@ export function runCompany(input: EngineInput, ledger: Ledger): { outcome: Chann
   const { receipt, member, today, usage, profile } = input;
   const rel = member.relationship;
 
-  if (receipt.date < policy.benefitYear.start || receipt.date > policy.benefitYear.end) {
-    return none(
-      "out_of_period",
-      `This receipt is from ${receipt.date.slice(0, 4)}; JimatKu only has the ${policy.benefitYear.start}..${policy.benefitYear.end} benefit year`
-    );
-  }
+  const outOfPeriod = receipt.date < policy.benefitYear.start || receipt.date > policy.benefitYear.end;
+  const beforeEmployment = profile.employmentStartDate != null && receipt.date < profile.employmentStartDate;
   const periodKey = companyPeriodKey(policy);
   const monthKey = receipt.date.slice(0, 7);
   const deadline = minDate(addDays(receipt.date, policy.claimRules.submissionWindowDays), policy.claimRules.yearEndCutoff ?? "9999-12-31");
@@ -54,7 +51,7 @@ export function runCompany(input: EngineInput, ledger: Ledger): { outcome: Chann
   const passed = deadline < today;
 
   const rule = policy.eligibility.rules.find((r) => r.employmentType === profile.employmentType);
-  const eligibleIds = rule ? rule.eligibleBenefitIds : "all";
+  const eligibleIds = rule ? rule.eligibleBenefitIds : [];
   const isEligible = (b: CompanyBenefit) => eligibleIds === "all" || eligibleIds.includes(b.id);
 
   const citations: SourceCitation[] = [];
@@ -81,12 +78,26 @@ export function runCompany(input: EngineInput, ledger: Ledger): { outcome: Chann
   const claims: PlannedClaim[] = [];
   const lockedIds = new Set<string>();
 
-  // Locked claims keep their amount and are not recomputed.
+  // Locked claims keep their amount and are not recomputed. Their amounts were reserved
+  // up front in runCheck; booking them here hands the reservations back so the per-item
+  // ledger and the payer budget stay in sync.
+  const lockedTotal = input.lockedClaims
+    .filter((x) => x.channel === "company")
+    .reduce((s, x) => s + x.amountSen, 0);
   for (const c of input.lockedClaims.filter((x) => x.channel === "company")) {
+    ledger.release(c.amountSen, c.allocations);
     const b = policy.benefits.find((x) => x.id === c.benefitId);
     const covered = receipt.lineItems.filter((it) => ledger.left(it.id) > 0 && (!b || b.coveredExpenseTypes.includes(it.expenseType)));
     const ids = (covered.length ? covered : receipt.lineItems.filter((it) => ledger.left(it.id) > 0)).map((it) => it.id);
-    ledger.pay("company", ids, c.amountSen);
+    if (c.allocations) {
+      for (const a of c.allocations) {
+        ledger.pay("company", [a.lineItemId], a.amountSen);
+        ledger.companyBenefitIds.set(a.lineItemId, a.benefitId);
+      }
+    } else {
+      ledger.pay("company", ids, c.amountSen);
+      for (const id of ids) ledger.companyBenefitIds.set(id, c.benefitId ?? "unknown");
+    }
     if (b) {
       lockedIds.add(b.id);
       add(companyPoolKey(b, member.id), c.amountSen);
@@ -96,11 +107,24 @@ export function runCompany(input: EngineInput, ledger: Ledger): { outcome: Chann
       benefitId: c.benefitId ?? "unknown",
       benefitName: b?.name ?? c.benefitId ?? "Benefit",
       amountSen: c.amountSen,
-      limitSen: b ? limitOf(b) : null,
-      remainingAfterSen: b && limitOf(b) != null ? annualRoom(b) : null,
+      limitSen: !outOfPeriod && b ? limitOf(b) : null,
+      remainingAfterSen: !outOfPeriod && b && limitOf(b) != null ? annualRoom(b) : null,
       poolKey: c.poolKey,
       locked: true,
     });
+  }
+
+  // A newer handbook cannot remove commitments already made under an older year.
+  // Only new claims are subject to the active benefit period and employment dates.
+  if (outOfPeriod || beforeEmployment) {
+    if (lockedTotal > 0) {
+      return none("locked", `Submitted or paid company claims: ${formatRM(lockedTotal)}`, { amountSen: lockedTotal, perBenefit });
+    }
+    if (beforeEmployment) return none("not_covered", `This expense predates your employment start date (${profile.employmentStartDate})`);
+    return none(
+      "out_of_period",
+      `This receipt is from ${receipt.date.slice(0, 4)}; JimatKu only has the ${policy.benefitYear.start}..${policy.benefitYear.end} benefit year`
+    );
   }
 
   function check(b: CompanyBenefit, item: EngineLineItem): Miss | null {
@@ -211,7 +235,13 @@ export function runCompany(input: EngineInput, ledger: Ledger): { outcome: Chann
     add(pool, cap);
     add(`${pool}|${monthKey}`, cap);
     if (cap <= 0) continue;
-    if (!passed) ledger.pay("company", items.map((it) => it.id), cap);
+    if (!passed) {
+      const parts = ledger.pay("company", items.map((it) => it.id), cap);
+      cap = parts.reduce((s, n) => s + n, 0);
+      items.forEach((it, i) => {
+        if (parts[i] > 0) ledger.companyBenefitIds.set(it.id, b.id);
+      });
+    }
     if (cap < sum) items.forEach((it) => ledger.note(it.id, `Company: ${b.name} pays up to its limit`));
     amountSen += cap;
     const limit = limitOf(b);

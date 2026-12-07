@@ -2,16 +2,27 @@ import type Database from "better-sqlite3";
 
 type Migration = { version: number; name: string; up: (db: Database.Database) => void };
 
+/** Tables of the legacy v1 schema (pre-versioned, from the first prototype). */
+const LEGACY_V1_TABLES = ["claims", "receipts", "relief_rules", "insurance", "benefits", "users"];
+
+/** The v1 schema cannot be migrated into the current one, so opening a v1 database must
+ *  fail loudly instead of dropping the user's data. */
+class LegacySchemaError extends Error {
+  constructor(path: string) {
+    super(
+      `database ${path} uses the old v1 prototype schema, which cannot be upgraded automatically. ` +
+        `Back it up and delete it (or move it away) to start fresh with the demo data. ` +
+        `No data has been changed.`
+    );
+    this.name = "LegacySchemaError";
+  }
+}
+
 const migration2 = (db: Database.Database): void => {
-  // Drop the legacy v1 tables if they exist.
-  db.exec(`
-    DROP TABLE IF EXISTS claims;
-    DROP TABLE IF EXISTS receipts;
-    DROP TABLE IF EXISTS relief_rules;
-    DROP TABLE IF EXISTS insurance;
-    DROP TABLE IF EXISTS benefits;
-    DROP TABLE IF EXISTS users;
-  `);
+  // Any legacy v1 table present means this file holds data from the first prototype;
+  // refuse rather than drop it silently (see LegacySchemaError).
+  const present = LEGACY_V1_TABLES.filter((t) => tableExists(db, t));
+  if (present.length > 0) throw new LegacySchemaError(db.name);
 
   db.exec(`
     CREATE TABLE users (
@@ -243,6 +254,148 @@ const migration4 = (db: Database.Database): void => {
   `);
 };
 
+const migration5 = (db: Database.Database): void => {
+  // v3 journey: language/tax-year profile, EA records (confirmed numbers only), lesson progress.
+  db.exec(`
+    ALTER TABLE users ADD COLUMN language TEXT NOT NULL DEFAULT 'en'
+      CHECK (language IN ('en','ms','zh'));
+    ALTER TABLE users ADD COLUMN tax_year INTEGER NOT NULL DEFAULT 2026;
+
+    CREATE TABLE ea_records (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      ya INTEGER NOT NULL,
+      source TEXT NOT NULL CHECK (source IN ('sample','manual','ai')),
+      employer_name TEXT,
+      gross_salary_sen INTEGER NOT NULL DEFAULT 0,
+      bonus_sen INTEGER NOT NULL DEFAULT 0,
+      allowances_sen INTEGER NOT NULL DEFAULT 0,
+      other_income_sen INTEGER NOT NULL DEFAULT 0,
+      epf_employee_sen INTEGER NOT NULL DEFAULT 0,
+      socso_sen INTEGER NOT NULL DEFAULT 0,
+      eis_sen INTEGER NOT NULL DEFAULT 0,
+      pcb_paid_sen INTEGER NOT NULL DEFAULT 0,
+      zakat_paid_sen INTEGER NOT NULL DEFAULT 0,
+      confirmed_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE lesson_progress (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      step INTEGER NOT NULL CHECK (step BETWEEN 0 AND 7),
+      completed_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, step)
+    );
+  `);
+};
+
+const migration6 = (db: Database.Database): void => {
+  // v3 Phase 3: pre-filing audit findings (R1-R6) with per-finding dismiss state,
+  // and claim packs (报账): pick receipts, export, track Draft -> Submitted -> Paid.
+  db.exec(`
+    CREATE TABLE audit_findings (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      ya INTEGER NOT NULL,
+      finding_id TEXT NOT NULL,
+      dismissed INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT,
+      PRIMARY KEY (user_id, ya, finding_id)
+    );
+
+    CREATE TABLE claim_packs (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','submitted','paid')),
+      from_date TEXT,
+      to_date TEXT,
+      note TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT
+    );
+
+    CREATE TABLE claim_pack_items (
+      pack_id INTEGER NOT NULL REFERENCES claim_packs(id) ON DELETE CASCADE,
+      receipt_id INTEGER NOT NULL REFERENCES receipts(id) ON DELETE CASCADE,
+      PRIMARY KEY (pack_id, receipt_id)
+    );
+  `);
+};
+
+const migration7 = (db: Database.Database): void => {
+  // v3 Phase 4: money management — bank/e-wallet CSV import batches, category budgets,
+  // savings goals, and a spending category on receipts for statements and insights.
+  db.exec(`
+    CREATE TABLE import_batches (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      source_name TEXT NOT NULL,
+      rows_total INTEGER NOT NULL,
+      rows_imported INTEGER NOT NULL DEFAULT 0,
+      rows_skipped INTEGER NOT NULL DEFAULT 0,
+      column_map TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE budgets (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      category TEXT NOT NULL,
+      limit_sen INTEGER NOT NULL,
+      updated_at TEXT,
+      PRIMARY KEY (user_id, category)
+    );
+
+    CREATE TABLE goals (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      target_sen INTEGER NOT NULL,
+      target_date TEXT,
+      saved_sen INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    ALTER TABLE receipts ADD COLUMN spending_category TEXT;
+    CREATE INDEX receipts_user_category_date_idx ON receipts(user_id, spending_category, receipt_date);
+  `);
+};
+
+const migration9 = (db: Database.Database): void => {
+  // v3 audit: 'later' = "I have the paper receipt, I'll upload it later" (pending, not high).
+  // Idempotent: re-running after a branch-merge must not fail on the existing column.
+  const cols = db.prepare("PRAGMA table_info(audit_findings)").all() as { name: string }[];
+  if (!cols.some((c) => c.name === "later")) {
+    db.exec(`ALTER TABLE audit_findings ADD COLUMN later INTEGER NOT NULL DEFAULT 0`);
+  }
+};
+
+const migration8 = (db: Database.Database): void => {
+  const rows = db.prepare("SELECT * FROM policy_versions WHERE kind = 'insurance' AND status IN ('active','draft')").all() as {
+    id: number; user_id: number; status: string; config_json: string; source: string; document_ids: string;
+  }[];
+  for (const row of rows) {
+    const config = JSON.parse(row.config_json);
+    let changed = false;
+    for (const b of Array.isArray(config.benefits) ? config.benefits : []) {
+      if (b?.id === 'outpatient_cancer' && b.name === 'Outpatient Cancer Treatment' && b.requires?.seriousDisease === true && b.requires.cancerTreatment == null) {
+        delete b.requires.seriousDisease;
+        b.requires.cancerTreatment = true;
+        changed = true;
+      }
+    }
+    if (!changed) continue;
+    if (row.status === 'draft') {
+      db.prepare("UPDATE policy_versions SET config_json = ? WHERE id = ?").run(JSON.stringify(config), row.id);
+    } else {
+      // Preserve the version used by existing submitted claims; correct future checks.
+      const next = (db.prepare("SELECT MAX(version) + 1 AS v FROM policy_versions WHERE user_id = ? AND kind = 'insurance'").get(row.user_id) as { v: number }).v;
+      db.prepare("UPDATE policy_versions SET status = 'archived' WHERE id = ?").run(row.id);
+      db.prepare(`INSERT INTO policy_versions (user_id, kind, version, status, config_json, source, document_ids, activated_at)
+        VALUES (?, 'insurance', ?, 'active', ?, ?, ?, datetime('now'))`).run(row.user_id, next, JSON.stringify(config), row.source, row.document_ids);
+    }
+  }
+};
+
 const migrations: Migration[] = [
   {
     version: 2,
@@ -259,16 +412,63 @@ const migrations: Migration[] = [
     name: "receipt pipeline: per-benefit claims, review flags, extraction progress",
     up: migration4,
   },
+  {
+    version: 5,
+    name: "v3 journey: language, tax year, EA records, lesson progress",
+    up: migration5,
+  },
+  {
+    version: 6,
+    name: "v3 audit findings and claim packs",
+    up: migration6,
+  },
+  {
+    version: 7,
+    name: "v3 money management: import batches, budgets, goals, spending category",
+    up: migration7,
+  },
+  { version: 8, name: "separate cancer coverage from general serious illnesses", up: migration8 },
+  {
+    version: 9,
+    name: "v3 audit: paper-receipt 'later' state for R1 findings",
+    up: migration9,
+  },
+  {
+    version: 10,
+    name: "signed rounding adjustment on receipts",
+    up: (db) => {
+      const columns = db.prepare("PRAGMA table_info(receipts)").all() as { name: string }[];
+      if (!columns.some((c) => c.name === "rounding_sen")) db.exec("ALTER TABLE receipts ADD COLUMN rounding_sen INTEGER");
+    },
+  },
 ];
+
+function tableExists(db: Database.Database, name: string): boolean {
+  return (db.prepare("SELECT 1 AS one FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) ?? false) !== false;
+}
 
 export function runMigrations(db: Database.Database): void {
   db.exec("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime('now')))");
   const current = (db.prepare("SELECT COALESCE(MAX(version), 0) AS v FROM schema_version").get() as { v: number }).v;
+  // LYF previously used version 5 for the cancer correction, while main used it
+  // for the journey tables. Those databases still need main's version 5 schema.
+  const userColumns = db.prepare("PRAGMA table_info(users)").all() as { name: string }[];
+  if (current === 5 && !userColumns.some((c) => c.name === "language")) {
+    db.transaction(() => migration5(db))();
+  }
   for (const m of migrations) {
     if (m.version <= current) continue;
-    db.transaction(() => {
-      m.up(db);
-      db.prepare("INSERT INTO schema_version (version) VALUES (?)").run(m.version);
-    })();
+    try {
+      db.transaction(() => {
+        m.up(db);
+        db.prepare("INSERT INTO schema_version (version) VALUES (?)").run(m.version);
+      })();
+    } catch (err) {
+      if (err instanceof LegacySchemaError) {
+        // Surface it as a clear startup failure, never a silent data drop.
+        console.error(`[db] ${err.message}`);
+      }
+      throw err;
+    }
   }
 }

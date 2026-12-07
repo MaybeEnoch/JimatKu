@@ -15,19 +15,21 @@ export function formatRMShort(sen: number | null | undefined): string {
   return sen % 100 === 0 ? `RM${(sen / 100).toLocaleString("en-US")}` : formatRM(sen);
 }
 
-/** "1,234.5" -> 123450. Returns null for empty input; throws on anything that is not money. */
-export function parseRMInput(input: string): number | null {
+/** "1,234.5" -> 123450. Returns null for empty input; throws on anything that is not money. `signed` allows "-0.02". */
+export function parseRMInput(input: string, signed = false): number | null {
   const s = input.trim().replace(/^RM\s*/i, "").replace(/,/g, "");
   if (s === "") return null;
-  const m = /^(\d+)(?:\.(\d{0,2}))?$/.exec(s);
-  if (!m) throw new Error(`"${input}" is not an amount`);
-  return Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0"));
+  const m = /^(-)?(\d+)(?:\.(\d{0,2}))?$/.exec(s);
+  if (!m || (m[1] && !signed)) throw new Error(`"${input}" is not an amount`);
+  const sen = Number(m[2]) * 100 + Number((m[3] ?? "").padEnd(2, "0"));
+  return m[1] ? -sen : sen;
 }
 
 /** Sen to the plain input string "1234.50" (no thousands separator, for editing). */
 export function senToInput(sen: number | null | undefined): string {
   if (sen == null) return "";
-  return `${Math.floor(sen / 100)}.${String(sen % 100).padStart(2, "0")}`;
+  const abs = Math.abs(sen);
+  return `${sen < 0 ? "-" : ""}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, "0")}`;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

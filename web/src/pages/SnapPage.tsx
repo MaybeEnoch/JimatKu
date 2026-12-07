@@ -7,6 +7,8 @@ import ExamplesGallery from "../components/ExamplesGallery";
 import FileDropzone, { kindOf, type DropItem, type Rejected } from "../components/FileDropzone";
 import { SparkleIcon } from "../components/Icons";
 import { Button, StatusChip, useToast } from "../components/ui";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { useAppState } from "../lib/appState";
 import { formatRM } from "../lib/format";
 import { navigate } from "../lib/router";
@@ -23,12 +25,12 @@ let snapCache: SnapItem[] = [];
 const newKey = () => `f${Date.now().toString(36)}${(keySeq++).toString(36)}`;
 
 /** Map a batch item from the API onto a card. */
-function applyBatchItem(item: SnapItem, b: BatchItem): SnapItem {
+function applyBatchItem(item: SnapItem, b: BatchItem, t: TFunction): SnapItem {
   const status = b.status;
   if (status === "uploaded" || status === "extracting") {
-    return { ...item, status, phase: "processing", stage: b.stage ?? "Reading receipt", progress: b.progress ?? 20 };
+    return { ...item, status, phase: "processing", stage: b.stage ?? t("snap.reading"), progress: b.progress ?? 20 };
   }
-  if (status === "failed") return { ...item, status, phase: "failed", error: b.error?.message ?? "Could not read this receipt" };
+  if (status === "failed") return { ...item, status, phase: "failed", error: b.error?.message ?? t("snap.readFailed") };
   const detail = [b.merchantName, b.totalSen != null ? formatRM(b.totalSen) : null].filter(Boolean).join(" · ");
   return {
     ...item,
@@ -36,12 +38,13 @@ function applyBatchItem(item: SnapItem, b: BatchItem): SnapItem {
     phase: "done",
     progress: 100,
     detail: detail || null,
-    badge: status === "needs_review" ? "Needs your check" : null,
-    link: item.receiptId ? { label: status === "checked" ? "See result" : "Open", href: `#/receipts/${item.receiptId}` } : null,
+    badge: status === "needs_review" ? t("snap.needsCheck") : null,
+    link: item.receiptId ? { label: status === "checked" ? t("snap.seeResult") : t("snap.open"), href: `#/receipts/${item.receiptId}` } : null,
   };
 }
 
 export default function SnapPage() {
+  const { t } = useTranslation();
   const toast = useToast();
   const { version } = useAppState();
   const [items, setItems] = useState<SnapItem[]>(() => snapCache);
@@ -86,12 +89,12 @@ export default function SnapPage() {
                 ...i,
                 phase: "done",
                 progress: 100,
-                badge: "Already uploaded",
+                badge: t("snap.alreadyUploaded"),
                 receiptId: r.duplicateOf,
-                link: r.duplicateOf ? { label: `Open receipt #${r.duplicateOf}`, href: `#/receipts/${r.duplicateOf}` } : null,
+                link: r.duplicateOf ? { label: t("snap.openReceipt", { id: r.duplicateOf }), href: `#/receipts/${r.duplicateOf}` } : null,
               };
             }
-            return { ...i, receiptId: r.receiptId, batchId: res.batchId, status: r.status, phase: "processing", stage: "Reading receipt", progress: 15 };
+            return { ...i, receiptId: r.receiptId, batchId: res.batchId, status: r.status, phase: "processing", stage: t("snap.reading"), progress: 15 };
           })
         );
       } catch (e) {
@@ -141,7 +144,7 @@ export default function SnapPage() {
             list.map((i) => {
               if (i.batchId !== batchId || i.receiptId == null) return i;
               const b = res.items.find((x) => x.receiptId === i.receiptId);
-              return b ? applyBatchItem(i, b) : i;
+              return b ? applyBatchItem(i, b, t) : i;
             })
           );
         } catch {
@@ -173,7 +176,7 @@ export default function SnapPage() {
     }
     try {
       await api.retryReceipt(item.receiptId);
-      update(key, (i) => ({ ...i, phase: "processing", stage: "Reading receipt", progress: 15, error: null }));
+      update(key, (i) => ({ ...i, phase: "processing", stage: t("snap.reading"), progress: 15, error: null }));
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -193,11 +196,11 @@ export default function SnapPage() {
       const res = await api.confirmAll(readyIds);
       setResults(res);
       const ok = res.results.filter((r) => r.ok).length;
-      toast.success(`${ok} receipt${ok === 1 ? "" : "s"} checked`);
+      toast.success(ok === 1 ? t("snap.checkedOne") : t("snap.checkedN", { count: ok }));
       setItems((list) =>
         list.map((i) => {
           const r = res.results.find((x) => x.receiptId === i.receiptId && x.ok);
-          return r ? { ...i, status: "checked", link: { label: "See result", href: `#/receipts/${i.receiptId}` } } : i;
+          return r ? { ...i, status: "checked", link: { label: t("snap.seeResult"), href: `#/receipts/${i.receiptId}` } } : i;
         })
       );
     } catch (e) {
@@ -209,7 +212,7 @@ export default function SnapPage() {
 
   const exampleButton = (
     <Button variant="secondary" onClick={() => setGallery(true)}>
-      <SparkleIcon className="h-4 w-4 text-amber-500" /> Try example receipts
+      <SparkleIcon className="h-4 w-4 text-amber-500" /> {t("snap.tryExamples")}
     </Button>
   );
 
@@ -217,9 +220,9 @@ export default function SnapPage() {
     <div>
       <section className="card overflow-hidden">
         <div className="border-b border-stone-100 p-5">
-          <h2 className="text-lg font-bold text-ink">Snap your receipts</h2>
+          <h2 className="text-lg font-bold text-ink">{t("snap.title")}</h2>
           <p className="mt-0.5 text-sm text-ink-soft">
-            Upload one or many. We check your company benefits, insurance and LHDN tax relief for each, all at once.
+            {t("snap.subtitle")}
           </p>
         </div>
         <div className="p-5">
@@ -247,10 +250,10 @@ export default function SnapPage() {
                 }
               }}
             >
-              Enter a receipt manually
+              {t("snap.manual")}
             </Button>
           </FileDropzone>
-          {items.length === 0 && <p className="mt-3 text-center text-xs text-ink-faint">No receipt handy? Use our sample receipts.</p>}
+          {items.length === 0 && <p className="mt-3 text-center text-xs text-ink-faint">{t("snap.noReceiptHint")}</p>}
         </div>
       </section>
 
@@ -259,12 +262,12 @@ export default function SnapPage() {
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="sticky bottom-24 z-10 mt-5 flex flex-wrap justify-center gap-2 sm:bottom-28 md:bottom-4">
             {reviewIds.length > 0 && (
               <Button variant="secondary" onClick={() => navigate(`/receipts/${reviewIds[0]}`)}>
-                Review {reviewIds.length} receipt{reviewIds.length === 1 ? "" : "s"}
+                {reviewIds.length === 1 ? t("snap.reviewOne") : t("snap.reviewN", { count: reviewIds.length })}
               </Button>
             )}
             {readyIds.length > 0 && (
               <Button onClick={confirmAll} busy={confirming}>
-                Confirm all ready ({readyIds.length})
+                {t("snap.confirmAll", { count: readyIds.length })}
               </Button>
             )}
           </motion.div>
