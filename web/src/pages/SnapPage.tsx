@@ -259,7 +259,7 @@ export default function SnapPage() {
 
       <AnimatePresence>
         {(readyIds.length > 0 || reviewIds.length > 0) && (
-          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="sticky bottom-24 z-10 mt-5 flex flex-wrap justify-center gap-2 sm:bottom-28">
+          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="sticky bottom-24 z-10 mt-5 flex flex-wrap justify-center gap-2 sm:bottom-28 md:bottom-4">
             {reviewIds.length > 0 && (
               <Button variant="secondary" onClick={() => navigate(`/receipts/${reviewIds[0]}`)}>
                 {reviewIds.length === 1 ? t("snap.reviewOne") : t("snap.reviewN", { count: reviewIds.length })}

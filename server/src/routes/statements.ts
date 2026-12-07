@@ -8,7 +8,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/index.js";
-import { DEFAULT_USER_ID } from "../db/seed.js";
+import { currentUserId } from "../lib/userContext.js";
 import { getTaxFacts } from "../config/taxFacts.js";
 import { estimateTax } from "../engine/estimateTax.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
@@ -58,7 +58,7 @@ function receiptsBetween(from: string, to: string): ReceiptLite[] {
          FROM receipts WHERE user_id = ? AND receipt_date BETWEEN ? AND ? AND status IN ('needs_review','ready','checked')
         ORDER BY receipt_date`
     )
-    .all(DEFAULT_USER_ID, from, to) as ReceiptLite[];
+    .all(currentUserId(), from, to) as ReceiptLite[];
 }
 
 // GET /api/statements/monthly?m=YYYY-MM
@@ -75,7 +75,7 @@ statementsRouter.get(
     // Income: monthly employment income from the EA record if present (annual / 12).
     const ea = db
       .prepare("SELECT * FROM ea_records WHERE user_id = ? AND ya = ? ORDER BY id DESC LIMIT 1")
-      .get(DEFAULT_USER_ID, ya) as
+      .get(currentUserId(), ya) as
       | {
           gross_salary_sen: number;
           bonus_sen: number;
@@ -115,7 +115,7 @@ statementsRouter.get(
            JOIN receipts r ON r.id = c.receipt_id
           WHERE c.user_id = ? AND r.receipt_date BETWEEN ? AND ?`
       )
-      .all(DEFAULT_USER_ID, from, to) as ClaimLite[];
+      .all(currentUserId(), from, to) as ClaimLite[];
     const claimedSen = claimRows.filter((c) => c.channel === "company" && c.status !== "rejected" && c.status !== "cancelled").reduce((s, c) => s + c.amount_sen, 0);
     const reimbursedSen = claimRows.filter((c) => c.channel === "company" && c.status === "paid").reduce((s, c) => s + c.amount_sen, 0);
     const insuranceSen = claimRows.filter((c) => c.channel === "insurance" && c.status !== "rejected" && c.status !== "cancelled").reduce((s, c) => s + c.amount_sen, 0);
@@ -124,7 +124,7 @@ statementsRouter.get(
         `SELECT COALESCE(SUM(amount_sen), 0) AS s FROM tax_relief_records
           WHERE user_id = ? AND ya = ? AND status IN ('planned','kept','filed')`
       )
-      .get(DEFAULT_USER_ID, ya) as { s: number };
+      .get(currentUserId(), ya) as { s: number };
 
     // ---- Monthly audit: R7 spending spike, R8 repeated charge ----
     const findings: { rule: "R7" | "R8"; severity: "medium" | "low"; category?: string; merchant?: string; values: Record<string, string | number> }[] = [];
@@ -189,7 +189,7 @@ statementsRouter.get(
         .prepare(
           `SELECT COALESCE(SUM(amount_sen), 0) AS s FROM tax_relief_records WHERE user_id = ? AND ya = ? AND status IN ('planned','kept','filed')`
         )
-        .get(DEFAULT_USER_ID, ya) as { s: number };
+        .get(currentUserId(), ya) as { s: number };
       const result = estimateTax(facts, {
         employmentIncomeSen: ea.gross_salary_sen + ea.bonus_sen + ea.allowances_sen + ea.other_income_sen,
         epfSen: ea.epf_employee_sen,

@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { db } from "../db/index.js";
-import { DEFAULT_USER_ID } from "../db/seed.js";
+import { currentUserId } from "../lib/userContext.js";
 import { env } from "../config/env.js";
 import { today } from "../lib/dates.js";
 import { AppError } from "../lib/errors.js";
@@ -98,7 +98,7 @@ interface JobRow {
 export function findRunningJob(kind: PolicyKind): string | null {
   const row = db
     .prepare("SELECT id FROM extraction_jobs WHERE user_id = ? AND kind = ? AND status IN ('queued','running') LIMIT 1")
-    .get(DEFAULT_USER_ID, kind) as { id: string } | undefined;
+    .get(currentUserId(), kind) as { id: string } | undefined;
   return row?.id ?? null;
 }
 
@@ -107,14 +107,14 @@ export function createExtractionJob(kind: PolicyKind, documentIds: string[]): st
   db.prepare(
     `INSERT INTO extraction_jobs (id, user_id, kind, status, stage, progress, input_ids)
      VALUES (?, ?, ?, 'queued', 'Queued', 0, ?)`
-  ).run(id, DEFAULT_USER_ID, kind, JSON.stringify(documentIds));
+  ).run(id, currentUserId(), kind, JSON.stringify(documentIds));
   return id;
 }
 
 export function getJobView(kind: PolicyKind, jobId: string): ExtractionJobView | null {
   const row = db
     .prepare("SELECT * FROM extraction_jobs WHERE id = ? AND user_id = ? AND kind = ?")
-    .get(jobId, DEFAULT_USER_ID, kind) as JobRow | undefined;
+    .get(jobId, currentUserId(), kind) as JobRow | undefined;
   if (!row) return null;
   const view: ExtractionJobView = {
     id: row.id,

@@ -5,7 +5,7 @@
  *   node scripts/smoke.mjs            (or `npm run smoke` in server/)
  *   JIMATKU_URL=http://localhost:4100 node scripts/smoke.mjs
  *
- * WARNING: step 1 resets the server's data (POST /api/dev/reset).
+ * WARNING: step 1 resets the server's data for ALL profiles (POST /api/dev/reset), so only run it against a throwaway server.
  *
  * Plain Node 18+ (global fetch, FormData, Blob); no dependencies. Exits non-zero with a
  * readable message on the first mismatch, and prints "SMOKE OK" when everything matches.

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/index.js";
-import { DEFAULT_USER_ID } from "../db/seed.js";
+import { currentUserId } from "../lib/userContext.js";
 import { today, diffDays } from "../lib/dates.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
 import { badRequest, conflict, notFound } from "../lib/errors.js";
@@ -78,7 +78,7 @@ claimsRouter.get(
         `SELECT c.*, r.merchant_name, r.receipt_date
          FROM claims c
          LEFT JOIN receipts r ON r.id = c.receipt_id
-         WHERE c.user_id = ${DEFAULT_USER_ID}
+         WHERE c.user_id = ${currentUserId()}
            AND c.status IN (${placeholders})
            ${query.channel ? "AND c.channel = ?" : ""}
          ORDER BY c.id DESC`
@@ -139,7 +139,7 @@ claimsRouter.patch(
 
     const claim = db
       .prepare("SELECT * FROM claims WHERE id = ? AND user_id = ?")
-      .get(id, DEFAULT_USER_ID) as ClaimRow | undefined;
+      .get(id, currentUserId()) as ClaimRow | undefined;
     if (!claim) throw notFound("not_found", "claim not found");
 
     const packed = db.prepare(`SELECT p.id FROM claim_packs p JOIN claim_pack_items i ON i.pack_id = p.id
@@ -222,7 +222,7 @@ taxReliefRouter.get(
          WHERE t.user_id = ? AND t.ya = ? AND t.status <> 'cancelled'
          ORDER BY t.id DESC`
       )
-      .all(DEFAULT_USER_ID, ya) as ( {
+      .all(currentUserId(), ya) as ( {
       id: number;
       ya: number;
       pool_code: string;
@@ -270,7 +270,7 @@ taxReliefRouter.patch(
            FROM tax_relief_records t JOIN receipts r ON r.id = t.receipt_id
           WHERE t.id = ? AND t.user_id = ?`
       )
-      .get(id, DEFAULT_USER_ID) as
+      .get(id, currentUserId()) as
       | { id: number; status: string; receipt_id: number; file_id: string | null; pool_code: string; item_code: string; ya: number }
       | undefined;
     if (!record) throw notFound("not_found", "tax relief record not found");

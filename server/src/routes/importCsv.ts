@@ -7,7 +7,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/index.js";
-import { DEFAULT_USER_ID } from "../db/seed.js";
+import { currentUserId } from "../lib/userContext.js";
 import { isRealDate } from "../lib/dates.js";
 import { rmToSen } from "../lib/money.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
@@ -126,7 +126,7 @@ importRouter.post(
         `SELECT receipt_date, total_sen, merchant_name FROM receipts
           WHERE user_id = ? AND status <> 'failed' AND receipt_date IS NOT NULL`
       )
-      .all(DEFAULT_USER_ID) as { receipt_date: string; total_sen: number; merchant_name: string | null }[];
+      .all(currentUserId()) as { receipt_date: string; total_sen: number; merchant_name: string | null }[];
     const existingKeys = new Set(existing.map((e) => `${e.receipt_date}|${e.total_sen}|${(e.merchant_name ?? "").toLowerCase().trim()}`));
 
     const preview = rows.slice(0, 500).map((cells, i) => {
@@ -201,7 +201,7 @@ importRouter.post(
     const inserted = db.transaction(() => {
       const batchInfo = db
         .prepare("INSERT INTO import_batches (user_id, source_name, rows_total, rows_imported, column_map) VALUES (?, ?, ?, ?, '[]')")
-        .run(DEFAULT_USER_ID, body.fileName, body.rows.length, body.rows.length);
+        .run(currentUserId(), body.fileName, body.rows.length, body.rows.length);
       const insert = db.prepare(
         `INSERT INTO receipts (user_id, status, extraction_source, merchant_name, receipt_date, total_sen, spending_category, stage, progress, overall_confidence)
          VALUES (?, 'needs_review', 'manual', ?, ?, ?, ?, 'Ready for review', 100, 1)`
@@ -209,8 +209,8 @@ importRouter.post(
       const ids: number[] = [];
       for (const r of body.rows) {
         if (db.prepare(`SELECT id FROM receipts WHERE user_id = ? AND receipt_date = ? AND total_sen = ?
-          AND lower(trim(merchant_name)) = lower(trim(?)) AND status <> 'failed'`).get(DEFAULT_USER_ID, r.date, r.amountSen, r.description)) continue;
-        const info = insert.run(DEFAULT_USER_ID, r.description, r.date, r.amountSen, r.category);
+          AND lower(trim(merchant_name)) = lower(trim(?)) AND status <> 'failed'`).get(currentUserId(), r.date, r.amountSen, r.description)) continue;
+        const info = insert.run(currentUserId(), r.description, r.date, r.amountSen, r.category);
         ids.push(Number(info.lastInsertRowid));
       }
       db.prepare("UPDATE import_batches SET rows_imported = ? WHERE id = ?").run(ids.length, batchInfo.lastInsertRowid);

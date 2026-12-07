@@ -524,7 +524,7 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
       {/* Sticky footer */}
       <AnimatePresence>
         {draft && (
-          <motion.div initial={{ y: 80 }} animate={{ y: 0 }} exit={{ y: 80 }} className="fixed inset-x-0 bottom-20 z-30 sm:bottom-24">
+          <motion.div initial={{ y: 80 }} animate={{ y: 0 }} exit={{ y: 80 }} className="fixed inset-x-0 bottom-20 z-30 sm:bottom-24 md:bottom-4 md:left-56 lg:left-64">
             <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 lg:max-w-[60vw]">
               <div className="flex flex-wrap items-center justify-end gap-2 rounded-2xl border border-stone-200 bg-white/95 p-3 shadow-card backdrop-blur">
                 {errors.size > 0 && <span className="mr-auto text-sm font-semibold text-rose-600">{errors.size} field{errors.size === 1 ? "" : "s"} to fix</span>}

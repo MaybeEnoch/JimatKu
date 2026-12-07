@@ -4,6 +4,7 @@
  * confidence badge) was added for the Part 4 pages.
  */
 import { AnimatePresence, animate, motion, useReducedMotion } from "framer-motion";
+import { createPortal } from "react-dom";
 import {
   createContext,
   useCallback,
@@ -340,18 +341,20 @@ export function Modal({ open, onClose, title, children, wide, footer }: { open: 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
-  return (
+  // Rendered into <body>: a parent with a backdrop blur or transform (the sticky header, the
+  // animated page wrapper) would otherwise trap the fixed overlay inside itself.
+  return createPortal(
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 backdrop-blur-sm sm:items-center sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={onClose}>
+        <motion.div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 p-4 sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={onClose}>
           <motion.div
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            className={`flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl ${wide ? "sm:max-w-4xl" : "sm:max-w-lg"}`}
-            initial={{ y: 40, opacity: 0, scale: 0.98 }}
+            className={`flex max-h-[90vh] w-full flex-col overflow-hidden rounded-3xl bg-white shadow-2xl ${wide ? "max-w-4xl" : "max-w-lg"}`}
+            initial={{ y: 12, opacity: 0, scale: 0.96 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: 40, opacity: 0, scale: 0.98 }}
+            exit={{ y: 12, opacity: 0, scale: 0.96 }}
             transition={{ type: "spring", stiffness: 380, damping: 32 }}
             onMouseDown={(e) => e.stopPropagation()}
           >
@@ -366,7 +369,8 @@ export function Modal({ open, onClose, title, children, wide, footer }: { open: 
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
 
@@ -425,7 +429,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={push}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex flex-col items-center gap-2 px-4 sm:bottom-28" aria-live="polite">
+      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex flex-col items-center gap-2 px-4 sm:bottom-28 md:bottom-6 md:left-56 lg:left-64" aria-live="polite">
         <AnimatePresence>
           {toasts.map((t) => (
             <motion.div

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { db } from "../db/index.js";
-import { DEFAULT_USER_ID } from "../db/seed.js";
+import { currentUserId } from "../lib/userContext.js";
 import { fileUrl } from "../lib/files.js";
 import { today } from "../lib/dates.js";
 import { formatRM } from "../lib/money.js";
@@ -66,21 +66,21 @@ function toVersion(row: VersionRow): PolicyVersion {
 export function getActiveVersion(kind: PolicyKind): PolicyVersion | null {
   const row = db
     .prepare("SELECT * FROM policy_versions WHERE user_id = ? AND kind = ? AND status = 'active'")
-    .get(DEFAULT_USER_ID, kind) as VersionRow | undefined;
+    .get(currentUserId(), kind) as VersionRow | undefined;
   return row ? toVersion(row) : null;
 }
 
 export function getVersion(kind: PolicyKind, id: number): PolicyVersion | null {
   const row = db
     .prepare("SELECT * FROM policy_versions WHERE user_id = ? AND kind = ? AND id = ?")
-    .get(DEFAULT_USER_ID, kind, id) as VersionRow | undefined;
+    .get(currentUserId(), kind, id) as VersionRow | undefined;
   return row ? toVersion(row) : null;
 }
 
 export function listVersions(kind: PolicyKind): PolicyVersion[] {
   const rows = db
     .prepare("SELECT * FROM policy_versions WHERE user_id = ? AND kind = ? ORDER BY version DESC")
-    .all(DEFAULT_USER_ID, kind) as VersionRow[];
+    .all(currentUserId(), kind) as VersionRow[];
   return rows.map(toVersion);
 }
 
@@ -93,7 +93,7 @@ export function insertDraftVersion(
   const next = (
     db
       .prepare("SELECT COALESCE(MAX(version), 0) + 1 AS v FROM policy_versions WHERE user_id = ? AND kind = ?")
-      .get(DEFAULT_USER_ID, kind) as { v: number }
+      .get(currentUserId(), kind) as { v: number }
   ).v;
   const info = db
     .prepare(
@@ -101,7 +101,7 @@ export function insertDraftVersion(
        VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?)`
     )
     .run(
-      DEFAULT_USER_ID,
+      currentUserId(),
       kind,
       next,
       JSON.stringify(config),
@@ -117,7 +117,7 @@ export function updateDraftConfig(id: number, config: PolicyConfig): void {
   db.prepare("UPDATE policy_versions SET config_json = ? WHERE id = ? AND user_id = ? AND status = 'draft'").run(
     JSON.stringify(config),
     id,
-    DEFAULT_USER_ID
+    currentUserId()
   );
 }
 
@@ -137,7 +137,7 @@ export function activateVersion(kind: PolicyKind, id: number): { pendingReceipts
             `SELECT COUNT(DISTINCT receipt_id) AS n FROM claims
               WHERE user_id = ? AND status = 'pending' AND policy_version_id = ?`
           )
-          .get(DEFAULT_USER_ID, old.id) as { n: number }
+          .get(currentUserId(), old.id) as { n: number }
       ).n;
       db.prepare("UPDATE policy_versions SET status = 'archived' WHERE id = ?").run(old.id);
     }
@@ -198,7 +198,7 @@ export function templateConfig(kind: PolicyKind): PolicyConfig {
   const provenance = { source: [], confidence: 1 };
   if (kind === "company") {
     const employerName =
-      (db.prepare("SELECT employer_name FROM users WHERE id = ?").get(DEFAULT_USER_ID) as
+      (db.prepare("SELECT employer_name FROM users WHERE id = ?").get(currentUserId()) as
         | { employer_name: string | null }
         | undefined)?.employer_name || "My employer";
     const company: CompanyPolicy = {
@@ -226,7 +226,7 @@ export function templateConfig(kind: PolicyKind): PolicyConfig {
     return company;
   }
   const owner =
-    (db.prepare("SELECT name FROM users WHERE id = ?").get(DEFAULT_USER_ID) as { name: string } | undefined)?.name ||
+    (db.prepare("SELECT name FROM users WHERE id = ?").get(currentUserId()) as { name: string } | undefined)?.name ||
     "Policy owner";
   const insurance: InsurancePolicy = {
     schemaVersion: 1,
@@ -282,12 +282,12 @@ const DOC_SELECT = `SELECT d.id, d.kind, d.file_id, d.title, d.issued_on, d.prec
 export function listDocumentRows(kind: PolicyKind): PolicyDocumentRow[] {
   return db
     .prepare(`${DOC_SELECT} WHERE d.user_id = ? AND d.kind = ? ORDER BY d.precedence, d.uploaded_at`)
-    .all(DEFAULT_USER_ID, kind) as PolicyDocumentRow[];
+    .all(currentUserId(), kind) as PolicyDocumentRow[];
 }
 
 export function getDocumentRow(kind: PolicyKind, id: string): PolicyDocumentRow | null {
   return (
-    (db.prepare(`${DOC_SELECT} WHERE d.user_id = ? AND d.kind = ? AND d.id = ?`).get(DEFAULT_USER_ID, kind, id) as
+    (db.prepare(`${DOC_SELECT} WHERE d.user_id = ? AND d.kind = ? AND d.id = ?`).get(currentUserId(), kind, id) as
       | PolicyDocumentRow
       | undefined) ?? null
   );
@@ -297,7 +297,7 @@ export function findDocumentBySha(kind: PolicyKind, sha256: string): PolicyDocum
   return (
     (db
       .prepare(`${DOC_SELECT} WHERE d.user_id = ? AND d.kind = ? AND f.sha256 = ? LIMIT 1`)
-      .get(DEFAULT_USER_ID, kind, sha256) as PolicyDocumentRow | undefined) ?? null
+      .get(currentUserId(), kind, sha256) as PolicyDocumentRow | undefined) ?? null
   );
 }
 

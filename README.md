@@ -33,7 +33,15 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173.
+Open http://localhost:5173. The first screen asks **who's using JimatKu**:
+
+- **Try the Demo** opens a ready-made profile (Aina, her family, the Acme handbook and MyHealth Plus policy). It is built from files in this repository, so everyone gets the same demo.
+- **Create a profile** starts an empty one: name and date of birth, then the Profile page for employer, start date and income, then your own handbook, policy and receipts.
+- The profile button in the header switches profiles; **Delete** on the picker removes a profile and all its data.
+
+Each profile keeps its own receipts, policies, claims and files. Real profiles live only in `server/data/` (gitignored), never in Git. There is no login: anyone who can open the app can open any profile, so keep a real-profile server to yourself.
+
+For a fully loaded demo (about 45 receipts, claims in every state), run `npm run seed:demo` in `server/` with the API running. It resets and fills the Demo profile only.
 
 **Works offline.** Without an API key (or with ILMU AI unreachable) the header shows "Offline demo mode" and every example receipt and demo policy file still works: their saved readings are matched by the file's SHA-256, so even a renamed example works. Other files then fail with a clear message and can be entered manually.
 
@@ -49,6 +57,10 @@ redeploys. The Dockerfile sets the database and upload paths to this directory.
 Set `ILMU_API_KEY` in Railway's Variables for real receipt and policy extraction;
 without it, only the bundled examples have offline readings. Do not upload `.env`.
 
+The Docker image sets `DEMO_ONLY=1`: the public site seeds only the Demo profile and refuses to
+create or delete real profiles, so nobody's real receipts end up on it. Real profiles belong on a
+copy you run yourself (leave `DEMO_ONLY` unset).
+
 Set the healthcheck path to `/api/health`, then generate a public domain under
 Settings → Networking. Railway supplies `PORT`; the server listens on it.
 Database migrations run at startup, after the volume is mounted.
@@ -58,8 +70,7 @@ If the link does not open, check the service's deploy logs for the line
 remove any custom `PORT` variable so Railway's own value is used. The web app uses
 hash routes (`/#/account`), so the server needs no extra page fallback.
 
-This is still a shared-account demo: public users need separate accounts and
-data isolation before uploading personal documents.
+The public site is one shared Demo profile: do not upload personal documents there.
 
 ## Commands
 
@@ -69,8 +80,9 @@ data isolation before uploading personal documents.
 | `web/` | `npm run dev` | Web app (port 5173) |
 | both | `npm run build` | Type-check and build |
 | both | `npm test` | Unit and API tests (the server tests never read `server/.env`) |
-| `server/` | `npm run reset` | Restore the demo data and delete uploaded files |
-| `server/` | `npm run smoke` | End-to-end check against the running server; **resets its data**. Prints `SMOKE OK`. Set `JIMATKU_URL` for another address. |
+| `server/` | `npm run reset` | Delete **every** profile and uploaded file, then re-seed the Demo (as profile 1) |
+| `server/` | `npm run seed:demo` | Fill the Demo profile with a full year of sample data (API must be running) |
+| `server/` | `npm run smoke` | End-to-end check against the running server; **resets all profiles' data**. Prints `SMOKE OK`. Set `JIMATKU_URL` for another address. |
 
 ## Demo
 
@@ -82,7 +94,7 @@ data isolation before uploading personal documents.
 6. Show the laptop: Flexi pays RM800, lifestyle relief is capped at RM2,500, and the sleeve and warranty are excluded.
 7. **Dashboard:** reminders (claim deadlines, spend by 31 Dec), balances (the family dental pool is used up), claims → Mark submitted.
 
-The "Reset demo" button in the header (development builds) restores the starting state.
+The "Reset demo" button in the header (development builds, Demo profile only) restores the Demo's starting state without touching other profiles.
 
 ## Repository
 

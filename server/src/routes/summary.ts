@@ -2,7 +2,7 @@ import { taxSaving } from "../services/taxSavings.js";
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/index.js";
-import { DEFAULT_USER_ID } from "../db/seed.js";
+import { currentUserId } from "../lib/userContext.js";
 import { today } from "../lib/dates.js";
 import type { CheckResult } from "../engine/index.js";
 
@@ -26,7 +26,7 @@ summaryRouter.get("/", (req, res) => {
       `SELECT r.id, r.total_sen, r.file_id, cr.result_json FROM receipts r LEFT JOIN check_results cr ON cr.id = r.current_check_id
         WHERE r.user_id = ? AND r.receipt_date BETWEEN ? AND ? AND r.status IN ('needs_review','ready','checked')`
     )
-    .all(DEFAULT_USER_ID, from, to) as { id: number; total_sen: number; file_id: string | null; result_json: string | null }[];
+    .all(currentUserId(), from, to) as { id: number; total_sen: number; file_id: string | null; result_json: string | null }[];
   let insurancePaysSen = 0;
   let companyPaysSen = 0;
   let outOfPocketSen = 0;
@@ -50,7 +50,7 @@ summaryRouter.get("/", (req, res) => {
       `SELECT t.receipt_id, t.amount_sen, r.file_id FROM tax_relief_records t JOIN receipts r ON r.id = t.receipt_id
         WHERE t.user_id = ? AND t.ya = ? AND t.status <> 'cancelled'`
     )
-    .all(DEFAULT_USER_ID, y) as { receipt_id: number; amount_sen: number; file_id: string | null }[];
+    .all(currentUserId(), y) as { receipt_id: number; amount_sen: number; file_id: string | null }[];
   let reliefSen = 0;
   let possibleReliefSen = 0;
   for (const t of reliefRows) {
@@ -66,9 +66,9 @@ summaryRouter.get("/", (req, res) => {
           `SELECT COALESCE(SUM(c.amount_sen), 0) AS s FROM claims c JOIN receipts r ON r.id = c.receipt_id
             WHERE c.user_id = ? AND c.status IN (${statuses}) AND r.receipt_date BETWEEN ? AND ?`
         )
-        .get(DEFAULT_USER_ID, from, to) as { s: number }
+        .get(currentUserId(), from, to) as { s: number }
     ).s;
-  const needsReviewCount = (db.prepare("SELECT COUNT(*) AS n FROM receipts WHERE user_id = ? AND status = 'needs_review'").get(DEFAULT_USER_ID) as { n: number }).n;
+  const needsReviewCount = (db.prepare("SELECT COUNT(*) AS n FROM receipts WHERE user_id = ? AND status = 'needs_review'").get(currentUserId()) as { n: number }).n;
   res.json({
     year: y,
     receiptsCount: receipts.length,

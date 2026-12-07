@@ -2,7 +2,7 @@ import { Router } from "express";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { db } from "../db/index.js";
-import { DEFAULT_USER_ID } from "../db/seed.js";
+import { currentUserId } from "../lib/userContext.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
 import { AppError, badRequest, conflict, notFound } from "../lib/errors.js";
 import { deleteFileIfUnreferenced, fileUrl, saveFile, sniffMime, upload } from "../lib/files.js";
@@ -143,7 +143,7 @@ receiptsRouter.post(
     const checked = files.map((f) => ({ file: f, mime: sniffMime(f.buffer), sha256: createHash("sha256").update(f.buffer).digest("hex") }));
 
     const batchId = randomBytes(12).toString("hex");
-    db.prepare("INSERT INTO receipt_batches (id, user_id) VALUES (?, ?)").run(batchId, DEFAULT_USER_ID);
+    db.prepare("INSERT INTO receipt_batches (id, user_id) VALUES (?, ?)").run(batchId, currentUserId());
     const items: { receiptId?: number; fileName: string; status: string; fileUrl: string | null; duplicateOf?: number }[] = [];
     const toExtract: number[] = [];
     const savedFiles: string[] = [];
@@ -151,12 +151,12 @@ receiptsRouter.post(
       for (const { file, mime, sha256 } of checked) {
         const existing = db
           .prepare("SELECT id, file_id FROM receipts WHERE user_id = ? AND sha256 = ? ORDER BY id LIMIT 1")
-          .get(DEFAULT_USER_ID, sha256) as { id: number; file_id: string | null } | undefined;
+          .get(currentUserId(), sha256) as { id: number; file_id: string | null } | undefined;
         if (existing) {
           items.push({ fileName: file.originalname, status: "duplicate", fileUrl: existing.file_id ? fileUrl(existing.file_id) : null, duplicateOf: existing.id });
           continue;
         }
-        const saved = saveFile(DEFAULT_USER_ID, file.buffer, file.originalname, mime, "receipt");
+        const saved = saveFile(currentUserId(), file.buffer, file.originalname, mime, "receipt");
         savedFiles.push(saved.id);
         const id = Number(
           db
@@ -164,7 +164,7 @@ receiptsRouter.post(
               `INSERT INTO receipts (user_id, batch_id, file_id, status, sha256, file_name, stage, progress)
                VALUES (?, ?, ?, 'uploaded', ?, ?, 'Uploading', 10)`
             )
-            .run(DEFAULT_USER_ID, batchId, saved.id, sha256, file.originalname).lastInsertRowid
+            .run(currentUserId(), batchId, saved.id, sha256, file.originalname).lastInsertRowid
         );
         toExtract.push(id);
         items.push({ receiptId: id, fileName: file.originalname, status: "uploaded", fileUrl: fileUrl(saved.id) });
@@ -182,8 +182,8 @@ receiptsRouter.post(
 receiptsRouter.get("/batches/:batchId", (req, res) => {
   const rows = db
     .prepare("SELECT * FROM receipts WHERE user_id = ? AND batch_id = ? ORDER BY id")
-    .all(DEFAULT_USER_ID, req.params.batchId) as ReceiptRow[];
-  const batch = db.prepare("SELECT 1 FROM receipt_batches WHERE id = ? AND user_id = ?").get(req.params.batchId, DEFAULT_USER_ID);
+    .all(currentUserId(), req.params.batchId) as ReceiptRow[];
+  const batch = db.prepare("SELECT 1 FROM receipt_batches WHERE id = ? AND user_id = ?").get(req.params.batchId, currentUserId());
   if (!batch) throw notFound("not_found", "batch not found");
   res.json({
     batchId: req.params.batchId,
@@ -215,7 +215,7 @@ receiptsRouter.post("/manual", (req, res) => {
           `INSERT INTO receipts (user_id, status, extraction_source, stage, progress, overall_confidence)
            VALUES (?, 'needs_review', 'manual', 'Ready for review', 100, 1)`
         )
-        .run(DEFAULT_USER_ID).lastInsertRowid
+        .run(currentUserId()).lastInsertRowid
     );
     if (Object.keys(body).length > 0) applyEdits(newId, getReceiptRow(newId)!, body);
     return newId;
@@ -239,7 +239,7 @@ const listSchema = z.object({
 receiptsRouter.get("/", (req, res) => {
   const q = listSchema.parse(req.query);
   const where = ["user_id = ?"];
-  const params: unknown[] = [DEFAULT_USER_ID];
+  const params: unknown[] = [currentUserId()];
   if (q.status) {
     const statuses = q.status.split(",").map((s) => s.trim()).filter(Boolean);
     where.push(`status IN (${statuses.map(() => "?").join(",")})`);
@@ -287,7 +287,7 @@ receiptsRouter.post("/recheck-pending", (_req, res) => {
         WHERE r.user_id = ? AND c.status = 'pending' AND r.status = 'checked'
         ORDER BY r.receipt_date, r.id`
     )
-    .all(DEFAULT_USER_ID) as ReceiptRow[];
+    .all(currentUserId()) as ReceiptRow[];
   const changed: { receiptId: number; before: unknown; after: unknown }[] = [];
   for (const r of rows) {
     const before = summaryOf(r);
@@ -455,11 +455,11 @@ receiptsRouter.post("/:id/attach", upload.single("file"), (req, res) => {
   const sha256 = createHash("sha256").update(file.buffer).digest("hex");
   const existing = db
     .prepare("SELECT id FROM receipts WHERE user_id = ? AND sha256 = ? ORDER BY id LIMIT 1")
-    .get(DEFAULT_USER_ID, sha256) as { id: number } | undefined;
+    .get(currentUserId(), sha256) as { id: number } | undefined;
   if (existing) {
     throw conflict("duplicate", `this file was already uploaded as receipt ${existing.id}`, { duplicateOf: existing.id });
   }
-  const saved = saveFile(DEFAULT_USER_ID, file.buffer, file.originalname, mime, "receipt");
+  const saved = saveFile(currentUserId(), file.buffer, file.originalname, mime, "receipt");
   try {
     db.transaction(() => {
       db.prepare("UPDATE receipts SET file_id = ?, sha256 = ?, file_name = ?, updated_at = datetime('now') WHERE id = ?").run(

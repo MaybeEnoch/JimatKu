@@ -6,7 +6,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/index.js";
-import { DEFAULT_USER_ID } from "../db/seed.js";
+import { currentUserId } from "../lib/userContext.js";
 import { today } from "../lib/dates.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
 import { badRequest, notFound } from "../lib/errors.js";
@@ -56,7 +56,7 @@ const packApi = (p: PackRow, receipts: PackReceiptRow[]) => ({
 });
 
 function getPack(id: number): PackRow | undefined {
-  return db.prepare("SELECT * FROM claim_packs WHERE id = ? AND user_id = ?").get(id, DEFAULT_USER_ID) as PackRow | undefined;
+  return db.prepare("SELECT * FROM claim_packs WHERE id = ? AND user_id = ?").get(id, currentUserId()) as PackRow | undefined;
 }
 
 function packReceipts(packId: number): PackReceiptRow[] {
@@ -76,7 +76,7 @@ claimPacksRouter.get(
   asyncHandler(async (_req, res) => {
     const packs = db
       .prepare("SELECT * FROM claim_packs WHERE user_id = ? ORDER BY id DESC")
-      .all(DEFAULT_USER_ID) as PackRow[];
+      .all(currentUserId()) as PackRow[];
     res.json({ packs: packs.map((p) => packApi(p, packReceipts(p.id))) });
   })
 );
@@ -96,7 +96,7 @@ claimPacksRouter.post(
     const placeholders = body.receiptIds.map(() => "?").join(",");
     const receipts = db
       .prepare(`SELECT id, receipt_date FROM receipts WHERE user_id = ? AND id IN (${placeholders})`)
-      .all(DEFAULT_USER_ID, ...body.receiptIds) as { id: number; receipt_date: string | null }[];
+      .all(currentUserId(), ...body.receiptIds) as { id: number; receipt_date: string | null }[];
     if (receipts.length !== body.receiptIds.length) throw badRequest("receipt_not_found", "one or more receipts do not exist");
     for (const receipt of receipts) validateReceipt(receipt.id);
     const dates = receipts.map((r) => r.receipt_date).filter((d): d is string => d != null).sort();
@@ -106,7 +106,7 @@ claimPacksRouter.post(
     const pack = db.transaction(() => {
       const info = db
         .prepare("INSERT INTO claim_packs (user_id, title, from_date, to_date, note) VALUES (?, ?, ?, ?, ?)")
-        .run(DEFAULT_USER_ID, body.title, fromDate, toDate, body.note ?? null);
+        .run(currentUserId(), body.title, fromDate, toDate, body.note ?? null);
       const insertItem = db.prepare("INSERT INTO claim_pack_items (pack_id, receipt_id) VALUES (?, ?)");
       for (const id of body.receiptIds) insertItem.run(info.lastInsertRowid, id);
       return info.lastInsertRowid as number;
@@ -250,7 +250,7 @@ function escapeHtml(v: string): string {
 }
 
 function validateReceipt(receiptId: number, packId = -1): void {
-  const receipt = db.prepare("SELECT status, file_id FROM receipts WHERE id = ? AND user_id = ?").get(receiptId, DEFAULT_USER_ID) as { status: string; file_id: string | null } | undefined;
+  const receipt = db.prepare("SELECT status, file_id FROM receipts WHERE id = ? AND user_id = ?").get(receiptId, currentUserId()) as { status: string; file_id: string | null } | undefined;
   const claims = db.prepare("SELECT status, amount_sen FROM claims WHERE receipt_id = ? AND channel = 'company' AND status IN ('pending','submitted','paid')").all(receiptId) as { status: string; amount_sen: number }[];
   if (!receipt?.file_id || receipt.status !== "checked" || !claims.length || claims.some(c => c.status !== "pending" || c.amount_sen <= 0))
     throw badRequest("claim_not_ready", "select checked receipts with attached evidence and pending company claims");

@@ -8,7 +8,7 @@ import { getTaxFacts } from "../config/taxFacts.js";
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/index.js";
-import { DEFAULT_USER_ID } from "../db/seed.js";
+import { currentUserId } from "../lib/userContext.js";
 import { today } from "../lib/dates.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
 import { badRequest } from "../lib/errors.js";
@@ -22,7 +22,7 @@ interface ProgressRow {
   completed_at: string;
 }
 
-export function listProgress(userId: number = DEFAULT_USER_ID): { steps: { step: number; completedAt: string }[]; nextStep: number } {
+export function listProgress(userId: number = currentUserId()): { steps: { step: number; completedAt: string }[]; nextStep: number } {
   const rows = db
     .prepare("SELECT step, completed_at FROM lesson_progress WHERE user_id = ? ORDER BY step")
     .all(userId) as ProgressRow[];
@@ -62,7 +62,7 @@ progressRouter.post(
     }
     db.prepare(
       "INSERT INTO lesson_progress (user_id, step, completed_at) VALUES (?, ?, ?) ON CONFLICT(user_id, step) DO NOTHING"
-    ).run(DEFAULT_USER_ID, step, today());
+    ).run(currentUserId(), step, today());
     res.status(201).json(listProgress());
   })
 );
@@ -70,7 +70,7 @@ progressRouter.post(
 progressRouter.delete(
   "/",
   asyncHandler(async (_req, res) => {
-    db.prepare("DELETE FROM lesson_progress WHERE user_id = ?").run(DEFAULT_USER_ID);
+    db.prepare("DELETE FROM lesson_progress WHERE user_id = ?").run(currentUserId());
     res.json({ status: "ok" });
   })
 );
