@@ -4,7 +4,7 @@ import path from "node:path";
 import { z } from "zod";
 import { db } from "../db/index.js";
 import { seedDemoProfile } from "../db/seed.js";
-import { scheduleDemoFill } from "../demo/autoFill.js";
+import { demoFilling, scheduleDemoFill, stopDemoFill } from "../demo/autoFill.js";
 import { ensureLedgerDefaults } from "../finance/defaults.js";
 import { env } from "../config/env.js";
 import { cancelQueuedExtractionsFor } from "../ai/extractReceipt.js";
@@ -99,7 +99,7 @@ const demoOnlyGuard = () => {
 };
 
 profilesRouter.get("/", (_req, res) => {
-  res.json({ profiles: listProfiles(), demoOnly: env.DEMO_ONLY });
+  res.json({ profiles: listProfiles(), demoOnly: env.DEMO_ONLY, demoFilling: demoFilling() });
 });
 
 const createSchema = z.object({
@@ -161,6 +161,7 @@ profilesRouter.post(
     const row = db.prepare("SELECT is_demo FROM users WHERE id = ?").get(id) as { is_demo: number } | undefined;
     if (!row) throw notFound("profile_not_found", "profile not found");
     if (row.is_demo !== 1) throw conflict("not_demo", "only the Demo profile can be reset");
+    stopDemoFill();
     deleteProfile(id);
     const newId = seedDemoProfile(db, id === DEFAULT_USER_ID ? DEFAULT_USER_ID : undefined);
     if (req.query.fill !== "0") scheduleDemoFill(newId);
@@ -176,6 +177,7 @@ profilesRouter.delete(
     const row = db.prepare("SELECT is_demo FROM users WHERE id = ?").get(id) as { is_demo: number } | undefined;
     if (!row) throw notFound("profile_not_found", "profile not found");
     if (row.is_demo !== 1) demoOnlyGuard();
+    else stopDemoFill();
     deleteProfile(id);
     res.status(204).end();
   })

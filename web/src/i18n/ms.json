@@ -32,7 +32,8 @@
     "refresh": "Muat semula",
     "resetDemo": "Set semula demo",
     "resetBody": "Ini memadam semua dalam profil Demo Aina, termasuk apa yang anda tambah, kemudian memuatkan semula data contoh (kira-kira setengah minit). Profil lain tidak terjejas.",
-    "resetDone": "Data demo dipulihkan",
+    "resetDone": "Demo ditetapkan semula. Memuatkan semula data contoh",
+    "demoFilling": "Memuatkan data contoh Aina. Halaman ini dikemas kini sendiri.",
     "aiConnected": "ILMU AI bersambung",
     "aiUnreachable": "ILMU AI tidak dapat dihubungi",
     "offlineMode": "Mod demo luar talian",
@@ -1136,6 +1137,7 @@
   },
   "tour": {
     "start": "Mulakan lawatan",
+    "loading": "Sedang disediakan…",
     "close": "Tamatkan lawatan",
     "skip": "Langkau",
     "back": "Kembali",

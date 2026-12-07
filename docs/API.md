@@ -35,7 +35,7 @@ Receipt and policy reading errors are stored on the receipt or job, not thrown: 
 
 Every endpoint below this section acts for one profile, chosen by the `X-Profile-Id` header or the `jimatku_profile` cookie (the web app sets the cookie). With neither it uses profile 1; an id that does not exist is `404 profile_not_found`, and no profile at all is `409 no_profile`. These endpoints need no profile:
 
-- `GET /api/profiles` -> `{ profiles: [{ id, name, employerName, isDemo, createdAt }], demoOnly }`
+- `GET /api/profiles` -> `{ profiles: [{ id, name, employerName, isDemo, createdAt }], demoOnly, demoFilling }`; `demoFilling` is true while the server adds the Demo's sample data
 - `POST /api/profiles` `{ name, dob, employerName?, employmentType?, employmentStartDate?, estAnnualChargeableIncomeSen? }` -> 201 `{ profile }`: an empty profile with only its owner as the "self" member. `403 profiles_disabled` when `demoOnly`.
 - `POST /api/profiles/demo` -> `{ profile }`: the Demo profile (created on first call, then returned as is).
 - `POST /api/profiles/:id/reset` -> `{ profile }`: Demo only; wipes it back to the starting state. `409 not_demo` otherwise.
@@ -79,7 +79,7 @@ A document is `{ id, kind, fileId, fileName, title, issuedOn, precedence, mime, 
 
 | Method | Path | Body | Response |
 |---|---|---|---|
-| POST | `/api/receipts/batch` | multipart `files` (up to 20) | 202 `{ batchId, items: [{ receiptId, fileName, fileUrl, status }] }`. A file uploaded before gives `status: "duplicate", duplicateOf`. Reading runs in the background, 3 at a time. |
+| POST | `/api/receipts/batch` | multipart `files` (up to 20), `savedReadings=1` to read the bundled examples from their saved results instead of ILMU AI | 202 `{ batchId, items: [{ receiptId, fileName, fileUrl, status }] }`. A file uploaded before gives `status: "duplicate", duplicateOf`. Reading runs in the background, 3 at a time. |
 | GET | `/api/receipts/batches/:batchId` | | `{ batchId, items: [{ receiptId, fileName, fileUrl, status, stage, progress, merchantName, totalSen, warnings, error }] }` |
 | POST | `/api/receipts/manual` | optional: the same fields as PATCH (Quick add) | 201 with the receipt (source `manual`, no file). With no body it is blank, to fill in on the review form; with fields it is filled in one call. 400 `invalid_member` creates nothing. |
 | GET | `/api/receipts` | query `status`, `from`, `to`, `memberId`, `missingReceipt=1` | `{ receipts: [header + reliefStatus + summary] }`, where `summary` = `{ insuranceSen, companySen, outOfPocketSen, reliefSen, estTaxSavedSen }` once checked. `missingReceipt=1` lists only entries whose `reliefStatus` is `possible`. |

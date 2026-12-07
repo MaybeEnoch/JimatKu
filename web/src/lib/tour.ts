@@ -44,6 +44,6 @@ export const TOUR_STEPS: TourStep[] = [
 /** The page of the RM480 dental receipt. A new or reset Demo gets it a few seconds after opening. */
 export async function dentalReceiptPath(): Promise<string | null> {
   const { receipts } = await api.receipts({ status: "checked" });
-  const dental = receipts.find((r) => r.totalSen === 48000 && r.merchantName?.includes("Dental"));
+  const dental = receipts.find((r) => r.totalSen === 48000 && /dental/i.test(r.merchantName ?? ""));
   return dental ? `/receipts/${dental.id}` : null;
 }

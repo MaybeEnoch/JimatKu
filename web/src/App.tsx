@@ -84,7 +84,7 @@ export default function App() {
 
 function Shell() {
   const route = useRoute();
-  const { gate, profile, profileError, reload, activeProfile } = useAppState();
+  const { gate, profile, profileError, reload, activeProfile, demoFilling } = useAppState();
   const active = tabOf(route);
   // The profile picker is a full-width screen of its own, without the navigation.
   const picking = gate === "pick";
@@ -117,6 +117,11 @@ function Shell() {
             )
           ) : (
             <>
+              {demoFilling && (
+                <p role="status" className="mb-4 rounded-2xl bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-800">
+                  {t("header.demoFilling")}
+                </p>
+              )}
               {active === "tax" && <TaxTabs current={taxTabOf(route)} />}
               <AnimatePresence mode="wait">
                 <motion.div key={routeKey(route)} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>

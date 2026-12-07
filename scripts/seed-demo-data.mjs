@@ -129,6 +129,7 @@ async function uploadExamples() {
   for (let i = 0; i < EXAMPLES.length; i += 6) {
     const group = EXAMPLES.slice(i, i + 6);
     const form = new FormData();
+    form.append("savedReadings", "1"); // Same result every time, at once, without using ILMU AI.
     for (const name of group) {
       const bytes = await (await import("node:fs/promises")).readFile(file(name));
       form.append("files", new Blob([bytes]), name);
@@ -140,7 +141,7 @@ async function uploadExamples() {
   }
   console.log(`uploaded ${receiptIds.length} example receipts with files.`);
 
-  // Wait for extraction (offline fallback readings are instant; AI may take longer).
+  // Wait for extraction (saved readings are instant; AI, if DEMO_FALLBACK is off, takes longer).
   const deadline = Date.now() + 120_000;
   for (const id of receiptIds) {
     for (;;) {

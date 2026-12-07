@@ -17,6 +17,8 @@ interface AppState {
   gate: Gate;
   profiles: ProfileSummary[];
   demoOnly: boolean;
+  /** The Demo's sample data is still being added (it was just created or reset). */
+  demoFilling: boolean;
   activeProfile: ProfileSummary | null;
   chooseProfile: (id: number) => void;
   openPicker: () => void;
@@ -33,6 +35,7 @@ const Ctx = createContext<AppState>({
   gate: "loading",
   profiles: [],
   demoOnly: false,
+  demoFilling: false,
   activeProfile: null,
   chooseProfile: () => {},
   openPicker: () => {},
@@ -48,6 +51,7 @@ const Ctx = createContext<AppState>({
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [profiles, setProfiles] = useState<ProfileSummary[] | null>(null);
   const [demoOnly, setDemoOnly] = useState(false);
+  const [demoFilling, setDemoFilling] = useState(false);
   const [activeId, setActiveId] = useState<number | null>(readActiveProfile);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
@@ -60,6 +64,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const res = await api.profiles();
       setProfiles(res.profiles);
       setDemoOnly(res.demoOnly);
+      setDemoFilling(res.demoFilling === true);
       setProfileError(null);
     } catch (e) {
       setProfileError((e as Error).message);
@@ -72,18 +77,23 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     api.aiStatus().then(setAi).catch(() => setAi(null));
   }, [version, refreshProfiles]);
 
-  // Drop a remembered profile that no longer exists; a public demo with only the Demo skips the picker.
+  // While the sample data is being added, keep reloading so it shows up by itself. The last reload is the one that finds it finished.
+  const fillingHere = demoFilling && profiles?.find((p) => p.id === activeId)?.isDemo === true;
+  useEffect(() => {
+    if (!fillingHere) return;
+    const timer = setInterval(() => setVersion((v) => v + 1), 3000);
+    return () => clearInterval(timer);
+  }, [fillingHere]);
+
+  // Drop a remembered profile that no longer exists.
   useEffect(() => {
     if (!profiles) return;
     if (activeId !== null && !profiles.some((p) => p.id === activeId)) {
       writeActiveProfile(null);
       setActiveId(null);
       setProfile(null);
-    } else if (activeId === null && demoOnly && profiles.length === 1) {
-      writeActiveProfile(profiles[0].id);
-      setActiveId(profiles[0].id);
     }
-  }, [profiles, activeId, demoOnly]);
+  }, [profiles, activeId]);
 
   // The open profile's details.
   useEffect(() => {
@@ -144,7 +154,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider
-      value={{ gate, profiles: list, demoOnly, activeProfile, chooseProfile, openPicker, refreshProfiles, profile, profileError, ai, version, reload, setProfile }}
+      value={{ gate, profiles: list, demoOnly, demoFilling: fillingHere, activeProfile, chooseProfile, openPicker, refreshProfiles, profile, profileError, ai, version, reload, setProfile }}
     >
       {children}
     </Ctx.Provider>

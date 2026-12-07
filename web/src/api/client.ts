@@ -666,7 +666,7 @@ export const api = {
   aiStatus: () => get<AiStatus>("/api/ai/status"),
 
   // Profiles: who is using the app. Everything below acts for the one chosen (cookie jimatku_profile).
-  profiles: () => get<{ profiles: ProfileSummary[]; demoOnly: boolean }>("/api/profiles"),
+  profiles: () => get<{ profiles: ProfileSummary[]; demoOnly: boolean; demoFilling?: boolean }>("/api/profiles"),
   createProfile: (body: NewProfile) => post<{ profile: ProfileSummary }>("/api/profiles", body),
   openDemoProfile: () => post<{ profile: ProfileSummary }>("/api/profiles/demo"),
   resetDemoProfile: (id: number) => post<{ profile: ProfileSummary }>(`/api/profiles/${id}/reset`),

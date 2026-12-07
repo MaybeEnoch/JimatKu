@@ -120,7 +120,8 @@ function extractionStillCurrent(receiptId: number, origin: JobOrigin): boolean {
   );
 }
 
-export async function extractReceipt(receiptId: number): Promise<void> {
+/** With `saved`, a bundled example uses its saved reading straight away instead of ILMU AI. */
+export async function extractReceipt(receiptId: number, saved = false): Promise<void> {
   const r = getReceiptRow(receiptId);
   if (!r) return;
   const origin: JobOrigin = { fileId: r.file_id, sha256: r.sha256 };
@@ -142,7 +143,11 @@ export async function extractReceipt(receiptId: number): Promise<void> {
     let extraction: ExtractedReceipt;
     let source: "ai" | "fallback" = "ai";
     let model: string | null = null;
-    try {
+    const ready = saved ? fallbackFor(r.sha256) : null;
+    if (ready) {
+      extraction = ready;
+      source = "fallback";
+    } else try {
       if (!file) throw new IlmuError(404, "file_missing", "file missing");
       let data: Buffer;
       try {
@@ -215,14 +220,14 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 // ---------------------------------------------------------------------------
 
 const MAX_CONCURRENT = 3;
-const queue: { id: number; userId: number }[] = [];
+const queue: { id: number; userId: number; saved: boolean }[] = [];
 let running = 0;
 const idleWaiters: (() => void)[] = [];
 
-export function enqueueExtraction(receiptIds: number[]): void {
+export function enqueueExtraction(receiptIds: number[], saved = false): void {
   // A worker may pick this up while serving another profile's request, so carry the profile along.
   const userId = currentUserId();
-  queue.push(...receiptIds.map((id) => ({ id, userId })));
+  queue.push(...receiptIds.map((id) => ({ id, userId, saved })));
   setImmediate(pump);
 }
 
@@ -240,7 +245,7 @@ function pump(): void {
   while (running < MAX_CONCURRENT && queue.length > 0) {
     const job = queue.shift()!;
     running += 1;
-    runAsUser(job.userId, () => extractReceipt(job.id)).finally(() => {
+    runAsUser(job.userId, () => extractReceipt(job.id, job.saved)).finally(() => {
       running -= 1;
       if (running === 0 && queue.length === 0) idleWaiters.splice(0).forEach((fn) => fn());
       pump();

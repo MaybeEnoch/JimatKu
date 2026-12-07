@@ -174,7 +174,7 @@ receiptsRouter.post(
       for (const f of savedFiles) deleteFileIfUnreferenced(f);
       throw err;
     }
-    enqueueExtraction(toExtract);
+    enqueueExtraction(toExtract, req.body?.savedReadings === "1");
     res.status(202).json({ batchId, items });
   })
 );
