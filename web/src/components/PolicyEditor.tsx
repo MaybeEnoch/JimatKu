@@ -396,7 +396,8 @@ function FieldControl({
             className={cls}
             placeholder="One per line"
             value={Array.isArray(value) ? (value as unknown[]).map((v) => (typeof v === "string" ? v : JSON.stringify(v))).join("\n") : ""}
-            onChange={(e) => onChange(e.target.value.split("\n").map((s) => s.trim()).filter(Boolean))}
+            onChange={(e) => onChange(e.target.value.split("\n"))}
+            onBlur={(e) => onChange(e.target.value.split("\n").map((s) => s.trim()).filter(Boolean))}
           />
         );
         break;
