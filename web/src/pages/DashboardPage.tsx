@@ -2,11 +2,11 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, type Category, type Review } from "../api/client";
 import { ChevronLeftIcon, ChevronRightIcon } from "../components/Icons";
-import { EmptyState, ErrorBanner, Field, SkeletonList } from "../components/ui";
+import { EmptyState, ErrorBanner, SkeletonList } from "../components/ui";
 import { useLoad } from "../lib/appState";
 import { formatDate, formatMoney } from "../lib/format";
 import { categoryLabel } from "../lib/ledger";
-import { PERIODS, rangeFor, shiftAnchor, type Period } from "../lib/period";
+import { rangeFor, shiftAnchor } from "../lib/period";
 import { useLedgerRefs } from "../lib/useLedgerRefs";
 
 /** Palette for category slices: distinct hues that hold up in light and dark. */
@@ -15,38 +15,19 @@ const SLICES = ["bg-brand-500", "bg-amber-500", "bg-sky-500", "bg-rose-500", "bg
 export default function DashboardPage() {
   const { t, i18n } = useTranslation();
   const refs = useLedgerRefs();
-  const [period, setPeriod] = useState<Period>("month");
+  const [period, setPeriod] = useState<"month" | "year">("month");
   const [anchor, setAnchor] = useState(() => new Date());
-  const [custom, setCustom] = useState(() => ({ from: rangeFor("month", new Date()).from, to: rangeFor("month", new Date()).to }));
-  const [cats, setCats] = useState<string[]>([]);
-  const [accs, setAccs] = useState<number[]>([]);
-  const [open, setOpen] = useState(false);
-
-  const range = period === "custom" ? custom : rangeFor(period, anchor);
-  const validRange = range.from <= range.to && range.from.length === 10 && range.to.length === 10;
-  const review = useLoad(() => (validRange ? api.review({ ...range, categories: cats, accounts: accs }) : Promise.resolve(null)), [range.from, range.to, cats.join(","), accs.join(",")]);
+  const range = rangeFor(period, anchor);
+  const review = useLoad(() => api.review(range), [range.from, range.to]);
   const data = review.data;
-  const activeFilters = cats.length + accs.length;
-
-  const pick = (p: Period) => {
-    if (p === "custom") setCustom(rangeFor(period === "custom" ? "month" : period, anchor));
-    setPeriod(p);
-  };
-  const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
   const label = useMemo(() => {
     const loc = i18n.language;
     const f = new Date(`${range.from}T00:00:00`);
-    const to = new Date(`${range.to}T00:00:00`);
-    if (period === "day") return f.toLocaleDateString(loc, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-    if (period === "month") return f.toLocaleDateString(loc, { month: "long", year: "numeric" });
-    if (period === "year") return String(f.getFullYear());
-    const o: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
-    return `${f.toLocaleDateString(loc, o)} – ${to.toLocaleDateString(loc, o)}`;
-  }, [range.from, range.to, period, i18n.language]);
-
-  const expenseCats = refs.categories.filter((c) => c.kind === "expense");
-  const incomeCats = refs.categories.filter((c) => c.kind === "income");
+    return period === "month"
+      ? f.toLocaleDateString(loc, { month: "long", year: "numeric" })
+      : String(f.getFullYear());
+  }, [range.from, period, i18n.language]);
 
   return (
     <div className="space-y-5">
@@ -61,12 +42,12 @@ export default function DashboardPage() {
       </header>
 
       <div className="flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label={t("review.period")}>
-        {PERIODS.map((p) => (
+        {(["month", "year"] as const).map((p) => (
           <button
             key={p}
             role="tab"
             aria-selected={period === p}
-            onClick={() => pick(p)}
+            onClick={() => setPeriod(p)}
             className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${period === p ? "border-brand-600 bg-brand-600 text-white" : "border-stone-200 bg-white text-ink-soft hover:border-brand-300"}`}
           >
             {t(`review.periods.${p}`)}
@@ -74,62 +55,17 @@ export default function DashboardPage() {
         ))}
       </div>
 
-      {period === "custom" ? (
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t("review.from")} htmlFor="rv-from">
-            <input id="rv-from" type="date" className="input-base" value={custom.from} max={custom.to} onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value }))} />
-          </Field>
-          <Field label={t("review.to")} htmlFor="rv-to">
-            <input id="rv-to" type="date" className="input-base" value={custom.to} min={custom.from} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))} />
-          </Field>
-        </div>
-      ) : (
-        <div className="flex items-center justify-between rounded-2xl border border-stone-200 bg-white px-2 py-1.5">
-          <button className="rounded-xl p-2 text-ink-soft hover:bg-brand-50" aria-label={t("review.prev")} onClick={() => setAnchor((a) => shiftAnchor(period, a, -1))}>
-            <ChevronLeftIcon className="h-5 w-5" />
-          </button>
-          <span className="text-sm font-extrabold text-ink" aria-live="polite">{label}</span>
-          <button className="rounded-xl p-2 text-ink-soft hover:bg-brand-50" aria-label={t("review.next")} onClick={() => setAnchor((a) => shiftAnchor(period, a, 1))}>
-            <ChevronRightIcon className="h-5 w-5" />
-          </button>
-        </div>
-      )}
-
-      <section className="card">
-        <button className="flex w-full items-center justify-between px-4 py-3 text-left" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          <span className="text-sm font-bold text-ink">
-            {t("review.filters")}
-            {activeFilters > 0 && <span className="ml-2 rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-bold text-white">{activeFilters}</span>}
-          </span>
-          <span className="text-xs font-semibold text-brand-700">{open ? t("review.hide") : t("review.show")}</span>
+      <div className="flex items-center justify-between rounded-2xl border border-stone-200 bg-white px-2 py-1.5">
+        <button className="rounded-xl p-2 text-ink-soft hover:bg-brand-50" aria-label={t("review.prev")} onClick={() => setAnchor((a) => shiftAnchor(period, a, -1))}>
+          <ChevronLeftIcon className="h-5 w-5" />
         </button>
-        {open && (
-          <div className="space-y-4 border-t border-stone-100 px-4 py-4">
-            <ChipGroup title={t("review.categories")}>
-              {[...expenseCats, ...incomeCats].map((c) => (
-                <Chip key={c.key} on={cats.includes(c.key)} onClick={() => setCats((l) => toggle(l, c.key))}>
-                  {categoryLabel(t, c.key, refs.categories)}
-                </Chip>
-              ))}
-            </ChipGroup>
-            <ChipGroup title={t("review.accounts")}>
-              {refs.accounts.map((a) => (
-                <Chip key={a.id} on={accs.includes(a.id)} onClick={() => setAccs((l) => toggle(l, a.id))}>
-                  {a.name}
-                </Chip>
-              ))}
-            </ChipGroup>
-            {activeFilters > 0 && (
-              <button className="text-xs font-bold text-brand-700 hover:underline" onClick={() => (setCats([]), setAccs([]))}>
-                {t("review.clear")}
-              </button>
-            )}
-          </div>
-        )}
-      </section>
+        <span className="text-sm font-extrabold text-ink" aria-live="polite">{label}</span>
+        <button className="rounded-xl p-2 text-ink-soft hover:bg-brand-50" aria-label={t("review.next")} onClick={() => setAnchor((a) => shiftAnchor(period, a, 1))}>
+          <ChevronRightIcon className="h-5 w-5" />
+        </button>
+      </div>
 
       {review.error && <ErrorBanner message={review.error} onRetry={review.refresh} />}
-      {!validRange && <p className="text-sm font-semibold text-rose-600">{t("review.badRange")}</p>}
       {review.loading && !data && <SkeletonList rows={4} />}
 
       {data && (data.count === 0 ? <EmptyState title={t("review.emptyTitle")} body={t("review.emptyBody")} /> : <Body data={data} categories={refs.categories} />)}
@@ -285,21 +221,3 @@ function Bars({ data }: { data: Review }) {
     </div>
   );
 }
-
-function ChipGroup({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-ink-faint">{title}</p>
-      <div className="flex flex-wrap gap-1.5">{children}</div>
-    </div>
-  );
-}
-
-function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${on ? "border-brand-600 bg-brand-600 text-white" : "border-stone-200 bg-white text-ink-soft hover:border-brand-300"}`}>
-      {children}
-    </button>
-  );
-}
-
