@@ -41,6 +41,7 @@ const userApi = (u: {
   tax_resident: number;
   language: string;
   tax_year: number;
+  created_at: string;
 }) => {
   const table = getReliefTable(2026);
   return {
@@ -52,6 +53,7 @@ const userApi = (u: {
     taxResident: u.tax_resident === 1,
     language: u.language as "en" | "ms" | "zh",
     taxYear: u.tax_year,
+    createdAt: u.created_at,
     marginalTaxRatePercent: table ? marginalTaxRatePercent(table, u.est_annual_chargeable_income_sen) : null,
   };
 };

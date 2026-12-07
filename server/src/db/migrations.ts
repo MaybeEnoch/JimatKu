@@ -396,6 +396,11 @@ const migration8 = (db: Database.Database): void => {
   }
 };
 
+const addIsDemo = (db: Database.Database): void => {
+  const columns = db.prepare("PRAGMA table_info(users)").all() as { name: string }[];
+  if (!columns.some((c) => c.name === "is_demo")) db.exec("ALTER TABLE users ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0");
+};
+
 const migrations: Migration[] = [
   {
     version: 2,
@@ -444,9 +449,155 @@ const migrations: Migration[] = [
   {
     version: 11,
     name: "profiles: mark the built-in demo profile",
+    up: addIsDemo,
+  },
+  {
+    version: 12,
+    name: "money ledger: accounts, categories, groups, transactions, currencies; goals tied to an account",
     up: (db) => {
-      const columns = db.prepare("PRAGMA table_info(users)").all() as { name: string }[];
-      if (!columns.some((c) => c.name === "is_demo")) db.exec("ALTER TABLE users ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0");
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS accounts (
+          id INTEGER PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          name TEXT NOT NULL,
+          type TEXT NOT NULL CHECK (type IN ('cash','bank','card','savings','outstanding','prepaid','investment')),
+          card_kind TEXT CHECK (card_kind IS NULL OR card_kind IN ('credit','debit')),
+          currency TEXT NOT NULL DEFAULT 'MYR',
+          -- Signed: a negative opening balance is money owed (credit card, outstanding balance).
+          opening_sen INTEGER NOT NULL DEFAULT 0,
+          credit_limit_sen INTEGER,
+          color TEXT,
+          note TEXT,
+          archived INTEGER NOT NULL DEFAULT 0,
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS accounts_user_idx ON accounts(user_id, archived, sort_order);
+
+        CREATE TABLE IF NOT EXISTS categories (
+          id INTEGER PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          key TEXT NOT NULL,
+          name TEXT NOT NULL,
+          kind TEXT NOT NULL CHECK (kind IN ('expense','income')),
+          builtin INTEGER NOT NULL DEFAULT 0,
+          archived INTEGER NOT NULL DEFAULT 0,
+          color TEXT,
+          UNIQUE (user_id, key)
+        );
+
+        CREATE TABLE IF NOT EXISTS tx_groups (
+          id INTEGER PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          name TEXT NOT NULL,
+          note TEXT,
+          archived INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS transactions (
+          id INTEGER PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          type TEXT NOT NULL CHECK (type IN ('expense','income','transfer')),
+          date TEXT NOT NULL,
+          amount_sen INTEGER NOT NULL CHECK (amount_sen > 0),
+          -- Expense: paid from this account. Income: received into it. Transfer: the source.
+          account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE RESTRICT,
+          to_account_id INTEGER REFERENCES accounts(id) ON DELETE RESTRICT,
+          -- Only for a transfer between accounts in different currencies: what arrives.
+          to_amount_sen INTEGER CHECK (to_amount_sen IS NULL OR to_amount_sen > 0),
+          category_key TEXT,
+          note TEXT,
+          group_id INTEGER REFERENCES tx_groups(id) ON DELETE SET NULL,
+          member_id INTEGER REFERENCES family_members(id) ON DELETE SET NULL,
+          receipt_id INTEGER REFERENCES receipts(id) ON DELETE SET NULL,
+          recurring_id INTEGER,
+          instalment_id INTEGER,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          CHECK ((type = 'transfer') = (to_account_id IS NOT NULL))
+        );
+        CREATE INDEX IF NOT EXISTS transactions_user_date_idx ON transactions(user_id, date);
+        CREATE INDEX IF NOT EXISTS transactions_account_idx ON transactions(account_id);
+        CREATE INDEX IF NOT EXISTS transactions_to_account_idx ON transactions(to_account_id);
+
+        CREATE TABLE IF NOT EXISTS currencies (
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          code TEXT NOT NULL,
+          -- How many units of the profile's base currency one unit of this currency is worth.
+          rate_to_base REAL NOT NULL CHECK (rate_to_base > 0),
+          PRIMARY KEY (user_id, code)
+        );
+      `);
+      // Databases that already ran a part of this (merged branches, re-runs) keep what they have.
+      const hasColumn = (table: string, column: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === column);
+      if (!hasColumn("users", "base_currency")) db.exec("ALTER TABLE users ADD COLUMN base_currency TEXT NOT NULL DEFAULT 'MYR'");
+      if (!hasColumn("goals", "account_id")) db.exec("ALTER TABLE goals ADD COLUMN account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL");
+
+      // Existing profiles get the built-in categories and a Cash account.
+      const users = db.prepare("SELECT id FROM users").all() as { id: number }[];
+      const insertCat = db.prepare("INSERT OR IGNORE INTO categories (user_id, key, name, kind, builtin) VALUES (?, ?, ?, ?, 1)");
+      const title = (key: string) => key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+      const EXPENSE = ["food", "groceries", "transport", "medical", "housing", "utilities", "telco_internet", "shopping", "entertainment", "education", "family", "travel", "savings", "other"];
+      const INCOME = ["salary", "bonus", "freelance", "investment_income", "gift", "refund", "other_income"];
+      for (const u of users) {
+        for (const key of EXPENSE) insertCat.run(u.id, key, title(key), "expense");
+        for (const key of INCOME) insertCat.run(u.id, key, title(key), "income");
+        if (!db.prepare("SELECT 1 FROM accounts WHERE user_id = ?").get(u.id)) {
+          db.prepare("INSERT INTO accounts (user_id, name, type, sort_order) VALUES (?, 'Cash', 'cash', 0)").run(u.id);
+        }
+      }
+    },
+  },
+  {
+    version: 13,
+    name: "recurring transactions and instalments",
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS recurring_rules (
+          id INTEGER PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          type TEXT NOT NULL CHECK (type IN ('expense','income','transfer')),
+          amount_sen INTEGER NOT NULL CHECK (amount_sen > 0),
+          account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE RESTRICT,
+          to_account_id INTEGER REFERENCES accounts(id) ON DELETE RESTRICT,
+          category_key TEXT,
+          note TEXT,
+          frequency TEXT NOT NULL CHECK (frequency IN ('weekly','monthly','yearly')),
+          start_date TEXT NOT NULL,
+          end_date TEXT,
+          -- Date of the latest occurrence already turned into a transaction.
+          last_date TEXT,
+          active INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          CHECK ((type = 'transfer') = (to_account_id IS NOT NULL))
+        );
+        CREATE INDEX IF NOT EXISTS recurring_rules_user_idx ON recurring_rules(user_id);
+
+        CREATE TABLE IF NOT EXISTS instalment_plans (
+          id INTEGER PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          name TEXT NOT NULL,
+          total_sen INTEGER NOT NULL CHECK (total_sen > 0),
+          months INTEGER NOT NULL CHECK (months BETWEEN 2 AND 120),
+          start_date TEXT NOT NULL,
+          account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE RESTRICT,
+          category_key TEXT,
+          paid_count INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS instalment_plans_user_idx ON instalment_plans(user_id);
+      `);
+    },
+  },
+  {
+    // Two branches shipped a migration 9 (rounding, audit 'later') and two shipped an 11
+    // (profiles, this repair). A database that ran the other one recorded the number and
+    // skipped the column. Both steps are idempotent, so every database ends with both columns.
+    version: 14,
+    name: "repair: audit 'later' and profile 'is_demo' columns skipped by clashing migration numbers",
+    up: (db) => {
+      migration9(db);
+      addIsDemo(db);
     },
   },
 ];

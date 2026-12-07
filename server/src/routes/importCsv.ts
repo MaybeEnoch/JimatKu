@@ -11,7 +11,7 @@ import { currentUserId } from "../lib/userContext.js";
 import { isRealDate } from "../lib/dates.js";
 import { rmToSen } from "../lib/money.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
-import { badRequest, unprocessable } from "../lib/errors.js";
+import { badRequest, notFound, unprocessable } from "../lib/errors.js";
 
 export const importRouter = Router();
 
@@ -128,6 +128,8 @@ importRouter.post(
       )
       .all(currentUserId()) as { receipt_date: string; total_sen: number; merchant_name: string | null }[];
     const existingKeys = new Set(existing.map((e) => `${e.receipt_date}|${e.total_sen}|${(e.merchant_name ?? "").toLowerCase().trim()}`));
+    const ledger = db.prepare("SELECT date, amount_sen, note FROM transactions WHERE user_id = ? AND type = 'expense'").all(currentUserId()) as { date: string; amount_sen: number; note: string | null }[];
+    for (const e of ledger) existingKeys.add(`${e.date}|${e.amount_sen}|${(e.note ?? "").toLowerCase().trim()}`);
 
     const preview = rows.slice(0, 500).map((cells, i) => {
       const date = cells[idx(map.dateColumn)]?.trim() ?? "";
@@ -180,13 +182,15 @@ importRouter.post(
 
 const confirmSchema = z.object({
   fileName: z.string().min(1).max(200),
+  /** Pay the rows from this account: they become transactions. Without it they stay account-less receipts. */
+  accountId: z.number().int().positive().optional(),
   rows: z
     .array(
       z.object({
         date: z.string().refine(isRealDate),
         description: z.string().min(1).max(200),
         amountSen: z.number().int().positive(),
-        category: z.enum(SPENDING_CATEGORIES),
+        category: z.string().min(1).max(60),
       })
     )
     .min(1)
@@ -198,24 +202,45 @@ importRouter.post(
   "/csv/confirm",
   asyncHandler(async (req, res) => {
     const body = confirmSchema.parse(req.body ?? {});
+    const userId = currentUserId();
+    if (body.accountId && !db.prepare("SELECT 1 FROM accounts WHERE id = ? AND user_id = ?").get(body.accountId, userId)) throw notFound("account_not_found", "account not found");
+    const known = new Set((db.prepare("SELECT key FROM categories WHERE user_id = ? AND kind = 'expense'").all(userId) as { key: string }[]).map((c) => c.key));
+    const categoryOf = (key: string) => (known.has(key) ? key : "other");
+    const sameReceipt = db.prepare(`SELECT 1 FROM receipts WHERE user_id = ? AND receipt_date = ? AND total_sen = ?
+      AND lower(trim(merchant_name)) = lower(trim(?)) AND status <> 'failed'`);
+    const sameTx = db.prepare(`SELECT 1 FROM transactions WHERE user_id = ? AND type = 'expense' AND date = ? AND amount_sen = ?
+      AND lower(trim(note)) = lower(trim(?))`);
+    const alreadyRecorded = (r: { date: string; amountSen: number; description: string }) =>
+      [sameReceipt, sameTx].some((q) => q.get(userId, r.date, r.amountSen, r.description) !== undefined);
     const inserted = db.transaction(() => {
       const batchInfo = db
         .prepare("INSERT INTO import_batches (user_id, source_name, rows_total, rows_imported, column_map) VALUES (?, ?, ?, ?, '[]')")
         .run(currentUserId(), body.fileName, body.rows.length, body.rows.length);
+      const setImported = db.prepare("UPDATE import_batches SET rows_imported = ? WHERE id = ?");
+      if (body.accountId) {
+        const addTx = db.prepare("INSERT INTO transactions (user_id, type, date, amount_sen, account_id, category_key, note) VALUES (?, 'expense', ?, ?, ?, ?, ?)");
+        let imported = 0;
+        for (const r of body.rows) {
+          if (alreadyRecorded(r)) continue;
+          addTx.run(userId, r.date, r.amountSen, body.accountId, categoryOf(r.category), r.description);
+          imported += 1;
+        }
+        setImported.run(imported, batchInfo.lastInsertRowid);
+        return { batchId: Number(batchInfo.lastInsertRowid), imported };
+      }
       const insert = db.prepare(
         `INSERT INTO receipts (user_id, status, extraction_source, merchant_name, receipt_date, total_sen, spending_category, stage, progress, overall_confidence)
          VALUES (?, 'needs_review', 'manual', ?, ?, ?, ?, 'Ready for review', 100, 1)`
       );
-      const ids: number[] = [];
+      let imported = 0;
       for (const r of body.rows) {
-        if (db.prepare(`SELECT id FROM receipts WHERE user_id = ? AND receipt_date = ? AND total_sen = ?
-          AND lower(trim(merchant_name)) = lower(trim(?)) AND status <> 'failed'`).get(currentUserId(), r.date, r.amountSen, r.description)) continue;
-        const info = insert.run(currentUserId(), r.description, r.date, r.amountSen, r.category);
-        ids.push(Number(info.lastInsertRowid));
+        if (alreadyRecorded(r)) continue;
+        insert.run(userId, r.description, r.date, r.amountSen, categoryOf(r.category));
+        imported += 1;
       }
-      db.prepare("UPDATE import_batches SET rows_imported = ? WHERE id = ?").run(ids.length, batchInfo.lastInsertRowid);
-      return { batchId: Number(batchInfo.lastInsertRowid), ids };
+      setImported.run(imported, batchInfo.lastInsertRowid);
+      return { batchId: Number(batchInfo.lastInsertRowid), imported };
     })();
-    res.status(201).json({ batchId: inserted.batchId, imported: inserted.ids.length });
+    res.status(201).json({ batchId: inserted.batchId, imported: inserted.imported });
   })
 );

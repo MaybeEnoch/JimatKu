@@ -70,7 +70,7 @@ export default function ProfilePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader back={{ href: "#/account", label: "Account" }} title="Profile" subtitle="Your employment and family decide which benefits and reliefs apply." />
+      <PageHeader back={{ href: "#/settings", label: "Settings" }} title="Profile" subtitle="Your employment and family decide which benefits and reliefs apply." />
       <div className="card grid gap-4 p-5 sm:grid-cols-2">
         <Field label="Name" htmlFor="name">
           <input id="name" className="input-base" value={user.name} onChange={(e) => setUser({ ...user, name: e.target.value })} />

@@ -45,7 +45,11 @@
     "dashboard": "Dashboard",
     "receipts": "Receipts",
     "account": "Account",
-    "journey": "Journey"
+    "journey": "Journey",
+    "home": "Home",
+    "accounts": "Accounts",
+    "tax": "Tax",
+    "settings": "Settings"
   },
   "journey": {
     "title": "Your first tax year",
@@ -346,7 +350,14 @@
     "travel": "Travel",
     "savings": "Savings",
     "other": "Other",
-    "uncategorised": "Uncategorised"
+    "uncategorised": "Uncategorised",
+    "salary": "Salary",
+    "bonus": "Bonus",
+    "freelance": "Freelance",
+    "investment_income": "Investment income",
+    "gift": "Gift",
+    "refund": "Refund",
+    "other_income": "Other income"
   },
   "statement": {
     "title": "Monthly statement",
@@ -389,14 +400,56 @@
     "done": "Imported {{count}} entries",
     "amountSign": "Expense amount convention",
     "positiveExpenses": "Expenses are positive",
-    "negativeExpenses": "Expenses are negative"
+    "negativeExpenses": "Expenses are negative",
+    "account": "Account the rows were paid from",
+    "accountHint": "The rows become expenses on this account.",
+    "file": "Choose a CSV file",
+    "seeHome": "See them on Home"
   },
   "budgets": {
-    "title": "Monthly budgets"
+    "title": "Monthly budgets",
+    "hint": "Set a monthly limit per category. The bar turns amber at 80% and red at 100%.",
+    "emptyTitle": "No budgets yet",
+    "emptyBody": "Pick a category and a monthly limit to start.",
+    "add": "Add a budget",
+    "limit": "Monthly limit",
+    "needLimit": "Enter a limit above zero.",
+    "saved": "Budget saved",
+    "deleted": "Budget removed",
+    "over": "{{amount}} over",
+    "left": "{{amount}} left"
   },
   "goals": {
     "title": "Savings goals",
-    "namePlaceholder": "Goal name"
+    "namePlaceholder": "e.g. Emergency fund",
+    "name": "Goal name",
+    "target": "Target amount",
+    "targetDate": "Target date (optional)",
+    "account": "Keep it in",
+    "accountHint": "The account where the money is kept. It stays there; the goal just earmarks it.",
+    "noAccount": "No account",
+    "inAccount": "In {{account}}",
+    "by": "by {{date}}",
+    "of": "of {{target}}",
+    "reached": "Reached",
+    "add": "New goal",
+    "created": "Goal created",
+    "deleted": "Goal deleted",
+    "emptyTitle": "No goals yet",
+    "emptyBody": "Set a goal and put money away for it in one of your accounts.",
+    "putAway": "Put away",
+    "takeBack": "Take back",
+    "putAwayTitle": "Put money away for {{name}}",
+    "takeBackTitle": "Take money back from {{name}}",
+    "putAwayDone": "Money put away",
+    "tookBackDone": "Money taken back",
+    "stays": "The money stays in {{account}}; it is just reserved for this goal.",
+    "notEnough": "There is not enough free money in that account.",
+    "belowZero": "That is more than you have put away.",
+    "needName": "Give the goal a name.",
+    "needTarget": "Enter a target above zero.",
+    "deleteTitle": "Delete this goal?",
+    "deleteBody": "{{name}} will be removed. The money stays in your account."
   },
   "dash": {
     "leftToClaim": "Left to claim",
@@ -591,5 +644,438 @@
     "roomFilesPlural": "Only {{room}} more files fit (max {{count}}).",
     "fileTypes": "up to {{count}} files",
     "dropToAdd": "Drop to add {{count}} files"
+  },
+  "tax": {
+    "journey": "Journey",
+    "overall": "Overall",
+    "receipts": "Receipts"
+  },
+  "theme": {
+    "title": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "switchToDark": "Switch to dark theme",
+    "switchToLight": "Switch to light theme"
+  },
+  "settings": {
+    "tracking": "Tracking",
+    "trackingValue": "{{span}} · since {{since}}",
+    "duration": {
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "months_one": "{{count}} month",
+      "months_other": "{{count}} months",
+      "years_one": "{{count}} year",
+      "years_other": "{{count}} years"
+    },
+    "groups": {
+      "manage": "Manage",
+      "data": "Data",
+      "help": "Help & About"
+    },
+    "comingSoon": "{{name}} is on its way.",
+    "cards": {
+      "accounts": {
+        "title": "Accounts",
+        "hint": "Cash, banks, cards, savings and more"
+      },
+      "family": {
+        "title": "Family",
+        "hint": "Who you track and claim for"
+      },
+      "groups": {
+        "title": "Groups",
+        "hint": "Trips, events and projects"
+      },
+      "receipts": {
+        "title": "Receipts",
+        "hint": "Receipts for tax and claims"
+      },
+      "budget": {
+        "title": "Budget",
+        "hint": "Monthly limits per category"
+      },
+      "currencies": {
+        "title": "Currencies",
+        "hint": "Other currencies and rates"
+      },
+      "categories": {
+        "title": "Categories",
+        "hint": "Your spending and income labels"
+      },
+      "recurring": {
+        "title": "Recurring transactions",
+        "hint": "Rent, salary, subscriptions"
+      },
+      "instalments": {
+        "title": "Instalments",
+        "hint": "Pay-over-time purchases"
+      },
+      "claim-back": {
+        "title": "Claim back",
+        "hint": "Packs to claim from your company"
+      },
+      "statement-import": {
+        "title": "Statement import",
+        "hint": "Bring in a bank or e-wallet CSV"
+      },
+      "data": {
+        "title": "Data management",
+        "hint": "Export or import your data"
+      },
+      "tutorials": {
+        "title": "Tutorials",
+        "hint": "How to get the most from JimatKu"
+      },
+      "whats-new": {
+        "title": "What's new",
+        "hint": "Latest changes"
+      }
+    }
+  },
+  "money": {
+    "type": {
+      "expense": "Expense",
+      "income": "Income",
+      "transfer": "Transfer"
+    },
+    "accountType": {
+      "cash": "Cash",
+      "bank": "Bank account",
+      "card": "Card",
+      "savings": "Savings",
+      "outstanding": "Outstanding balance",
+      "prepaid": "Top-up / prepaid",
+      "investment": "Investment"
+    },
+    "accountTypePlural": {
+      "cash": "Cash",
+      "bank": "Bank accounts",
+      "card": "Cards",
+      "savings": "Savings",
+      "outstanding": "Outstanding balances",
+      "prepaid": "Top-up / prepaid",
+      "investment": "Investments"
+    },
+    "cardKind": {
+      "credit": "Credit card",
+      "debit": "Debit card"
+    },
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "account": {
+      "addTitle": "Add an account",
+      "editTitle": "Edit account",
+      "name": "Name",
+      "namePlaceholder": "e.g. Maybank Savings",
+      "needName": "Give the account a name.",
+      "type": "Type",
+      "cardKind": "Card type",
+      "currency": "Currency",
+      "opening": "Balance today",
+      "openingHint": "What is in it right now. Change it any time.",
+      "owed": "Amount owed",
+      "owedHint": "How much you owe right now.",
+      "limit": "Credit limit",
+      "note": "Note (optional)",
+      "added": "Account added",
+      "saved": "Account updated",
+      "deleted": "Account deleted",
+      "deleteTitle": "Delete this account?",
+      "deleteBody": "{{name}} will be removed. This cannot be undone.",
+      "inUseTitle": "This account has transactions",
+      "inUseBody": "It cannot be deleted without losing history. Archive it instead? It disappears from your lists but its past entries stay.",
+      "archive": "Archive"
+    },
+    "tx": {
+      "type": "Type",
+      "addTitle": "Add a transaction",
+      "editTitle": "Edit transaction",
+      "amount": "Amount",
+      "date": "Date",
+      "paidFrom": "Paid from",
+      "intoAccount": "Received into",
+      "fromAccount": "From account",
+      "toAccount": "To account",
+      "choose": "Choose…",
+      "category": "Category",
+      "autoCategory": "Pick for me",
+      "note": "Note",
+      "notePlaceholder": "e.g. Lunch at the mamak",
+      "group": "Group",
+      "noGroup": "No group",
+      "arrives": "Amount received ({{currency}})",
+      "arrivesHint": "Leave empty to convert at your saved rate.",
+      "needAmount": "Enter an amount greater than zero.",
+      "needAccount": "Choose an account.",
+      "needToAccount": "Choose the account it goes to.",
+      "added": "Added",
+      "saved": "Updated",
+      "deleted": "Deleted",
+      "deleteTitle": "Delete this transaction?",
+      "deleteBody": "Account balances will update straight away."
+    },
+    "pay": {
+      "title": "Pay this receipt from an account",
+      "body": "{{merchant}} · {{amount}}. Choose the account it was paid from so your balances stay right.",
+      "thisReceipt": "This receipt",
+      "confirm": "Add to account",
+      "done": "Receipt added to the account"
+    }
+  },
+  "home": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "thisMonth": "This month",
+    "spent": "Spent",
+    "earned": "Earned",
+    "net": "Net",
+    "search": "Search transactions",
+    "filter": "Filter by type",
+    "all": "All",
+    "noMatch": "Nothing matches.",
+    "emptyTitle": "No transactions yet",
+    "emptyBody": "Tap the + button to scan a receipt or add your first expense.",
+    "emptyNoAccount": "Add an account in the Accounts tab first, then tap + to log spending.",
+    "daySpent": "Spent {{amount}}",
+    "showMore": "Show {{count}} more",
+    "from": "from {{account}}",
+    "into": "into {{account}}",
+    "receipt": "Receipt",
+    "assign": "Assign account",
+    "menu": {
+      "open": "Add",
+      "close": "Close menu",
+      "scan": "Scan a receipt",
+      "expense": "Add expense",
+      "income": "Add income",
+      "transfer": "Add transfer"
+    }
+  },
+  "accountsPage": {
+    "netAssets": "Net assets",
+    "assets": "Assets",
+    "debts": "Debts",
+    "tabs": "Accounts or goals",
+    "accounts": "Accounts",
+    "goals": "Goals",
+    "available": "{{amount}} available",
+    "emptyTitle": "No accounts yet",
+    "emptyBody": "Add your wallet, bank accounts and cards to see your net assets.",
+    "archived": "Archived accounts ({{count}})",
+    "restore": "Restore"
+  },
+  "review": {
+    "title": "Spending review",
+    "subtitle": "See where your money went in the period you pick.",
+    "period": "Period",
+    "periods": {
+      "day": "Day",
+      "week": "Week",
+      "month": "Month",
+      "3m": "3 months",
+      "6m": "6 months",
+      "year": "Year",
+      "custom": "Date range"
+    },
+    "from": "From",
+    "to": "To",
+    "prev": "Previous period",
+    "next": "Next period",
+    "filters": "Filters",
+    "show": "Show",
+    "hide": "Hide",
+    "categories": "Categories",
+    "accounts": "Accounts",
+    "clear": "Clear filters",
+    "badRange": "The start date must not be after the end date.",
+    "emptyTitle": "Nothing in this period",
+    "emptyBody": "Try another period or clear the filters.",
+    "summary": "Summary",
+    "spent": "Spent",
+    "earned": "Earned",
+    "net": "Net",
+    "avgDay": "Average per day",
+    "vsPrev": "{{percent}}% vs previous",
+    "overTime": "Over time",
+    "byCategory": "Where it went",
+    "noSpending": "No spending in this period.",
+    "byAccount": "By account",
+    "noAccount": "No account (receipts)",
+    "largest": "Largest expenses",
+    "statementLink": "Monthly statement"
+  },
+  "groups": {
+    "hint": "Group the transactions of a trip, an event or a project to see what it cost in total.",
+    "emptyTitle": "No groups yet",
+    "emptyBody": "Create a group, then pick it when you add a transaction.",
+    "add": "New group",
+    "edit": "Edit group",
+    "name": "Group name",
+    "namePlaceholder": "e.g. Langkawi trip",
+    "needName": "Give the group a name.",
+    "archived": "Archived",
+    "archiveIt": "Archive this group (hide it from the pickers)",
+    "summary": "{{count}} transactions · spent {{amount}}",
+    "deleteTitle": "Delete this group?",
+    "deleteBody": "{{name}} will be removed. Its transactions stay, just without a group.",
+    "deleted": "Group deleted"
+  },
+  "currencies": {
+    "hint": "Add the currencies you hold money in, and what one unit is worth in {{base}}. Accounts in those currencies are converted at these rates for net assets.",
+    "emptyTitle": "Only {{base}} so far",
+    "emptyBody": "Add a currency such as USD or SGD to create accounts in it.",
+    "add": "Add a currency",
+    "edit": "Edit rate",
+    "code": "Currency code",
+    "codeHint": "Three letters, like USD or SGD.",
+    "rate": "1 {{code}} = {{rate}} {{base}}",
+    "rateLabel": "1 {{code}} is worth how many {{base}}?",
+    "needCode": "Enter a 3-letter currency code.",
+    "needRate": "Enter a rate above zero.",
+    "deleted": "Currency removed",
+    "inUse": "An account still uses this currency."
+  },
+  "categoriesPage": {
+    "hint": "Categories label every expense and income. Hide the ones you do not use, or add your own.",
+    "expense": "Expense categories",
+    "income": "Income categories",
+    "hidden": "Hidden",
+    "builtin": "Built-in",
+    "custom": "Yours",
+    "used": "{{count}} used",
+    "add_expense": "Add expense category",
+    "add_income": "Add income category",
+    "needName": "Give the category a name.",
+    "namePlaceholder": "e.g. Pet care",
+    "builtinNote": "Built-in categories cannot be renamed or deleted, but you can hide them.",
+    "inUse": "This category is in use. Hide it instead.",
+    "show": "Show again",
+    "hide": "Hide"
+  },
+  "recurring": {
+    "hint": "Rent, salary, subscriptions: set it once and the transactions appear on their dates.",
+    "emptyTitle": "No recurring transactions",
+    "emptyBody": "Add your rent, salary or a subscription.",
+    "add": "Add recurring transaction",
+    "added": "Recurring transaction added",
+    "paused": "Paused",
+    "pause": "Pause",
+    "resume": "Resume",
+    "next": "next {{date}}",
+    "freq": {
+      "weekly": "Every week",
+      "monthly": "Every month",
+      "yearly": "Every year"
+    },
+    "every": "Repeats",
+    "notePlaceholder": "e.g. Rent",
+    "starts": "First date",
+    "startsHint": "A date in the past adds the missed ones too.",
+    "ends": "Last date (optional)",
+    "deleteTitle": "Delete this rule?",
+    "deleteBody": "No more transactions will be added. The ones already added stay."
+  },
+  "instalments": {
+    "hint": "A purchase paid over several months. One expense is added each month, and the last one takes any rounding.",
+    "emptyTitle": "No instalments",
+    "emptyBody": "Add a phone, appliance or course you are paying off.",
+    "add": "Add instalment plan",
+    "added": "Instalment plan added",
+    "name": "What is it for?",
+    "namePlaceholder": "e.g. New phone",
+    "total": "Total price",
+    "months": "Number of months",
+    "needName": "Say what it is for.",
+    "needMonths": "Choose between 2 and 120 months.",
+    "preview": "About {{amount}} a month for {{months}} months.",
+    "firstPayment": "First payment",
+    "perMonth": "{{amount}} / month",
+    "progress": "{{paid}} of {{months}} paid",
+    "done": "Paid off",
+    "deleteTitle": "Delete this plan?",
+    "deleteBody": "{{name}} will stop adding payments. The ones already added stay."
+  },
+  "data": {
+    "exportTitle": "Export",
+    "exportHint": "Download everything in your ledger: accounts, categories, groups, transactions, goals, budgets and currencies. Receipts and policies are not included.",
+    "exportJson": "Export all (JSON)",
+    "exportCsv": "Transactions (CSV)",
+    "importTitle": "Import",
+    "importHint": "Add the contents of a JSON export. Accounts and groups with the same name are reused, and transactions you already have are skipped.",
+    "chooseFile": "Choose a JSON file",
+    "imported": "Added {{accounts}} accounts, {{groups}} groups, {{categories}} categories and {{transactions}} transactions. Skipped {{skipped}}.",
+    "importDone": "Import finished",
+    "notJson": "That file is not a JSON export.",
+    "note": "Your data stays on the server you are using. Exports are plain text: keep them somewhere safe."
+  },
+  "tutorials": {
+    "open": "Open",
+    "scan": {
+      "title": "Scan a receipt",
+      "body": "Tap + on Home, then Scan a receipt. JimatKu reads it, then tells you what insurance, your company and LHDN cover. Choose the account it was paid from to keep balances right."
+    },
+    "log": {
+      "title": "Add spending and income",
+      "body": "Tap + on Home, then Add expense, Add income or Add transfer. Leave the category on Pick for me and it is guessed from your note."
+    },
+    "accounts": {
+      "title": "Accounts and net assets",
+      "body": "Add your cash, banks, cards, savings, top-ups, investments and loans. Net assets is what you own minus what you owe."
+    },
+    "goals": {
+      "title": "Savings goals",
+      "body": "Create a goal and put money away for it. The money stays in its account; the goal just reserves it so you do not spend it by mistake."
+    },
+    "review": {
+      "title": "Review your spending",
+      "body": "Dashboard shows where the money went. Switch between day, week, month, 3 months, 6 months and year, or pick a date range, and filter by category or account."
+    },
+    "recurring": {
+      "title": "Set up repeating payments",
+      "body": "Rent, salary and subscriptions can repeat on their own. Add them under Settings, then Recurring transactions."
+    },
+    "tax": {
+      "title": "Claims and tax relief",
+      "body": "The Tax tab holds your Journey, Overall summary and Receipts: what insurance pays, what your company reimburses, and what counts as LHDN relief."
+    },
+    "theme": {
+      "title": "Light and dark",
+      "body": "Tap the sun or moon in the header, or choose a theme in Settings."
+    }
+  },
+  "whatsNew": {
+    "latest": "Latest",
+    "v2": {
+      "title": "JimatKu 2.0: money tracking and tax, together",
+      "date": "December 2026",
+      "items": [
+        "Five tabs: Home, Accounts, Dashboard, Tax and Settings",
+        "Home shows every transaction by date, with a round + button to scan a receipt or add an expense, income or transfer",
+        "Accounts: cash, bank, card, savings, top-up, investment and outstanding balances, with net assets",
+        "Goals that put money away in an account",
+        "Dashboard reviews your spending by day, week, month, 3 months, 6 months or year, with category and account filters",
+        "Budgets, groups, currencies, categories, recurring transactions and instalments in Settings",
+        "Statement import into an account, and data export and import",
+        "Light and dark themes"
+      ]
+    },
+    "v1_2": {
+      "title": "Profiles",
+      "date": "November 2026",
+      "items": [
+        "Demo profile and your own profiles, each with its own data",
+        "Switch profiles from the header"
+      ]
+    },
+    "v1_1": {
+      "title": "Receipts, claims and tax relief",
+      "date": "Earlier",
+      "items": [
+        "Read receipts and split them between insurance, your company and LHDN relief",
+        "Claim packs, reminders and the filing journey"
+      ]
+    }
   }
 }

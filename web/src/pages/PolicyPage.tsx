@@ -294,7 +294,7 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
   return (
     <div className="pb-28">
       <PageHeader
-        back={{ href: "#/account", label: "Account" }}
+        back={{ href: "#/settings", label: "Settings" }}
         title={title}
         subtitle={kind === "company" ? "Upload your employee handbook and HR memos. ILMU AI turns them into claim rules you can check and edit." : "Upload your policy schedule and wording. ILMU AI reads the limits, co-payments and exclusions."}
       />
