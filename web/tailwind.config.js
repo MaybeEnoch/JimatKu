@@ -54,6 +54,8 @@ for (const shade of SHADES) {
 const SURFACE = {
   "--c-mist": ["245 247 245", "11 20 17"],
   "--c-surface": ["255 255 255", "20 33 28"],
+  // The one solid green panel (Home totals): dark enough for white text in both themes.
+  "--c-panel": ["6 95 70", "11 69 52"],
   "--c-ink": ["15 42 36", "230 242 236"],
   "--c-ink-soft": ["68 96 79", "169 194 180"],
   "--c-ink-faint": ["138 161 146", "120 143 129"],
@@ -76,6 +78,7 @@ export default {
         ...themeColors,
         mist: "rgb(var(--c-mist) / <alpha-value>)",
         surface: "rgb(var(--c-surface) / <alpha-value>)",
+        panel: { DEFAULT: "rgb(var(--c-panel) / <alpha-value>)", soft: "#bbf7d4", good: "#86efc0", bad: "#fecdd3" },
         ink: {
           DEFAULT: "rgb(var(--c-ink) / <alpha-value>)",
           soft: "rgb(var(--c-ink-soft) / <alpha-value>)",

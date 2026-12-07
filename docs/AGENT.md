@@ -32,7 +32,7 @@ web/      React 18 + Vite + TypeScript + Tailwind + framer-motion, port 5173
     api/       typed client and the types mirrored from the server
     lib/       hash router, formatting, app state, polling, waterfall split
     components/ UI kit, dropzone, examples gallery, result view, policy editor
-    pages/     Home, Accounts (and Goals), Dashboard (spending review), Settings (+ pages/settings/*), Snap, Receipt, Receipts, Journey, TaxOverall, Profile, Policy (handbook and insurance)
+    pages/     Home (transactions and insights), Accounts (and Goals), Settings (+ pages/settings/*), Snap, Receipt, Receipts, Journey, TaxOverall, Profile, Policy (handbook and insurance)
   public/examples/  example receipts and demo policy files (never regenerate: hashed)
 scripts/  smoke.mjs (end-to-end check)
 docs/     this file, API.md, DECISIONS.md

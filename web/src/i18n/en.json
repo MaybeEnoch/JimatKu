@@ -42,7 +42,6 @@
   },
   "nav": {
     "snap": "Snap",
-    "dashboard": "Dashboard",
     "receipts": "Receipts",
     "account": "Account",
     "journey": "Journey",
@@ -828,7 +827,18 @@
   "home": {
     "today": "Today",
     "yesterday": "Yesterday",
-    "thisMonth": "This month",
+    "view": "View",
+    "views": {
+      "transactions": "Transactions",
+      "insights": "Insights"
+    },
+    "needAccount_one": "{{count}} receipt needs an account",
+    "needAccount_other": "{{count}} receipts need an account",
+    "showThem": "Show",
+    "backTo": "Back to {{period}}",
+    "emptyPeriod": "Nothing in {{period}}",
+    "goTo": "Go to {{period}}",
+    "searchAll": "Searching all dates.",
     "spent": "Spent",
     "earned": "Earned",
     "net": "Net",
@@ -868,8 +878,6 @@
     "restore": "Restore"
   },
   "review": {
-    "title": "Spending review",
-    "subtitle": "See where your money went in the period you pick.",
     "period": "Period",
     "periods": {
       "day": "Day",
@@ -1031,7 +1039,7 @@
     },
     "review": {
       "title": "Review your spending",
-      "body": "Dashboard shows where the money went. Switch between day, week, month, 3 months, 6 months and year, or pick a date range, and filter by category or account."
+      "body": "Open Insights on Home to see where the money went. Switch between day, week, month, 3 months, 6 months and year, or pick a date range, and filter by category or account."
     },
     "recurring": {
       "title": "Set up repeating payments",
@@ -1052,11 +1060,11 @@
       "title": "JimatKu 2.0: money tracking and tax, together",
       "date": "December 2026",
       "items": [
-        "Five tabs: Home, Accounts, Dashboard, Tax and Settings",
-        "Home shows every transaction by date, with a round + button to scan a receipt or add an expense, income or transfer",
+        "Four tabs: Home, Accounts, Tax and Settings",
+        "Home shows your transactions month by month, with a round + button to scan a receipt or add an expense, income or transfer",
         "Accounts: cash, bank, card, savings, top-up, investment and outstanding balances, with net assets",
         "Goals that put money away in an account",
-        "Dashboard reviews your spending by day, week, month, 3 months, 6 months or year, with category and account filters",
+        "Insights on Home reviews your spending by day, week, month, 3 months, 6 months or year, with category and account filters",
         "Budgets, groups, currencies, categories, recurring transactions and instalments in Settings",
         "Statement import into an account, and data export and import",
         "Light and dark themes"

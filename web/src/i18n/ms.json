@@ -42,7 +42,6 @@
   },
   "nav": {
     "snap": "Tangkap",
-    "dashboard": "Papan Pemuka",
     "receipts": "Resit",
     "account": "Akaun",
     "journey": "Perjalanan",
@@ -828,7 +827,18 @@
   "home": {
     "today": "Hari ini",
     "yesterday": "Semalam",
-    "thisMonth": "Bulan ini",
+    "view": "Paparan",
+    "views": {
+      "transactions": "Transaksi",
+      "insights": "Analisis"
+    },
+    "needAccount_one": "{{count}} resit perlukan akaun",
+    "needAccount_other": "{{count}} resit perlukan akaun",
+    "showThem": "Tunjuk",
+    "backTo": "Kembali ke {{period}}",
+    "emptyPeriod": "Tiada apa-apa dalam {{period}}",
+    "goTo": "Pergi ke {{period}}",
+    "searchAll": "Mencari semua tarikh.",
     "spent": "Dibelanjakan",
     "earned": "Diperoleh",
     "net": "Bersih",
@@ -868,8 +878,6 @@
     "restore": "Pulihkan"
   },
   "review": {
-    "title": "Semakan perbelanjaan",
-    "subtitle": "Lihat ke mana wang anda pergi dalam tempoh pilihan anda.",
     "period": "Tempoh",
     "periods": {
       "day": "Hari",
@@ -1031,7 +1039,7 @@
     },
     "review": {
       "title": "Semak perbelanjaan",
-      "body": "Papan pemuka menunjukkan ke mana wang pergi. Tukar antara hari, minggu, bulan, 3 bulan, 6 bulan dan tahun, atau pilih julat tarikh, dan tapis mengikut kategori atau akaun."
+      "body": "Buka Analisis di Utama untuk melihat ke mana wang pergi. Tukar antara hari, minggu, bulan, 3 bulan, 6 bulan dan tahun, atau pilih julat tarikh, dan tapis mengikut kategori atau akaun."
     },
     "recurring": {
       "title": "Sediakan bayaran berulang",
@@ -1052,11 +1060,11 @@
       "title": "JimatKu 2.0: jejak wang dan cukai, bersama",
       "date": "Disember 2026",
       "items": [
-        "Lima tab: Utama, Akaun, Papan pemuka, Cukai dan Tetapan",
-        "Utama menunjukkan setiap transaksi mengikut tarikh, dengan butang + bulat untuk mengimbas resit atau menambah perbelanjaan, pendapatan atau pemindahan",
+        "Empat tab: Utama, Akaun, Cukai dan Tetapan",
+        "Utama menunjukkan transaksi anda bulan demi bulan, dengan butang + bulat untuk mengimbas resit atau menambah perbelanjaan, pendapatan atau pemindahan",
         "Akaun: tunai, bank, kad, simpanan, tambah nilai, pelaburan dan baki tertunggak, dengan aset bersih",
         "Matlamat yang mengasingkan wang dalam akaun",
-        "Papan pemuka menyemak perbelanjaan mengikut hari, minggu, bulan, 3 bulan, 6 bulan atau tahun, dengan tapisan kategori dan akaun",
+        "Analisis di Utama menyemak perbelanjaan mengikut hari, minggu, bulan, 3 bulan, 6 bulan atau tahun, dengan tapisan kategori dan akaun",
         "Bajet, kumpulan, mata wang, kategori, transaksi berulang dan ansuran di Tetapan",
         "Import penyata ke akaun, serta eksport dan import data",
         "Tema cerah dan gelap"

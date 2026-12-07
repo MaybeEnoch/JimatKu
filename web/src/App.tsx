@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "./api/client";
-import { BankIcon, ChartIcon, HomeIcon, MoonIcon, PercentIcon, RefreshIcon, SettingsIcon, SunIcon } from "./components/Icons";
+import { BankIcon, HomeIcon, MoonIcon, PercentIcon, RefreshIcon, SettingsIcon, SunIcon } from "./components/Icons";
 import ProfilePicker from "./components/ProfilePicker";
 import { Button, ErrorBanner, ToastProvider, useConfirm, useToast } from "./components/ui";
 import { AppStateProvider, useAppState } from "./lib/appState";
@@ -10,7 +10,6 @@ import { navigate, useRoute, type Route } from "./lib/router";
 import { useTheme } from "./lib/theme";
 import HomePage from "./pages/HomePage";
 import AccountsPage from "./pages/AccountsPage";
-import DashboardPage from "./pages/DashboardPage";
 import SettingsPage from "./pages/SettingsPage";
 import SnapPage from "./pages/SnapPage";
 import ReceiptsPage from "./pages/ReceiptsPage";
@@ -23,13 +22,12 @@ import StatementPage from "./pages/StatementPage";
 import { LANGUAGES, storeLanguage, type Language } from "./i18n";
 import "./i18n";
 
-type Tab = "home" | "accounts" | "dashboard" | "tax" | "settings";
+type Tab = "home" | "accounts" | "tax" | "settings";
 
-/** The five tabs: a left sidebar from the md breakpoint up, a bottom bar on phones. */
+/** The four tabs: a left sidebar from the md breakpoint up, a bottom bar on phones. */
 const NAV: { tab: Tab; href: string; labelKey: string; Icon: ComponentType<{ className?: string }> }[] = [
   { tab: "home", href: "/home", labelKey: "nav.home", Icon: HomeIcon },
   { tab: "accounts", href: "/accounts", labelKey: "nav.accounts", Icon: BankIcon },
-  { tab: "dashboard", href: "/dashboard", labelKey: "nav.dashboard", Icon: ChartIcon },
   { tab: "tax", href: "/journey", labelKey: "nav.tax", Icon: PercentIcon },
   { tab: "settings", href: "/settings", labelKey: "nav.settings", Icon: SettingsIcon },
 ];
@@ -38,7 +36,6 @@ const NAV: { tab: Tab; href: string; labelKey: string; Icon: ComponentType<{ cla
 function tabOf(route: Route): Tab {
   switch (route.name) {
     case "accounts":
-    case "dashboard":
     case "home":
     case "settings":
       return route.name;
@@ -54,7 +51,7 @@ function tabOf(route: Route): Tab {
     case "statement":
       return "settings";
     default:
-      return "home"; // snap and unknown pages hang off Home
+      return "home"; // Insights (#/dashboard), snap and unknown pages hang off Home
   }
 }
 
@@ -132,6 +129,7 @@ function routeKey(route: Route): string {
   if (route.name === "journeyStep") return `journey-${route.step}`;
   if (route.name === "settings") return `settings-${route.section ?? "main"}`;
   if (route.name === "accounts") return `accounts-${route.tab}`;
+  if (route.name === "dashboard") return "home"; // same page, so the chosen period survives the switch
   return route.name;
 }
 
@@ -160,13 +158,13 @@ function TaxTabs({ current }: { current: "journey" | "overall" | "receipts" }) {
 function Page({ route }: { route: Route }) {
   switch (route.name) {
     case "home":
-      return <HomePage />;
+      return <HomePage view="transactions" />;
     case "snap":
       return <SnapPage />;
     case "accounts":
       return <AccountsPage tab={route.tab} />;
     case "dashboard":
-      return <DashboardPage />;
+      return <HomePage view="insights" />;
     case "taxOverall":
       return <TaxOverallPage />;
     case "journey":

@@ -104,7 +104,7 @@ Receipt `reliefStatus` (Smart Ledger): `confirmed` (has a receipt file and relie
 | GET | `/api/tax-relief` | query `ya` | `[{ id, ya, poolCode, itemCode, memberId, amountSen, status, merchantName, receiptId }]` |
 | PATCH | `/api/tax-relief/:id` | `{ status }` | the record. Allowed: planned → kept or cancelled; kept → filed or cancelled; filed → cancelled. |
 
-## Money ledger (Home, Accounts, Dashboard and the money cards in Settings)
+## Money ledger (Home, Accounts and the money cards in Settings)
 
 Everything is per profile. Money is integer sen; an account's amounts are in its own currency, and `base*` / `*Sen` totals across accounts are in the profile's base currency (MYR). A debt (credit card, outstanding balance) is a negative balance, so net assets is simply the sum.
 
@@ -128,7 +128,7 @@ Everything is per profile. Money is integer sen; an account's amounts are in its
 - `POST /api/goals/:id/contribute` `{ amountSen }` puts money away (negative takes it back). 409 `not_enough_in_account` when the account's free money (balance minus what its goals already hold) is not enough, 409 `below_zero` when taking back more than is saved.
 - `GET/POST /api/budgets`, `DELETE /api/budgets/:category`: any of the profile's expense categories. `usedSen` is this month's spending in the base currency (ledger expenses plus unlinked receipts).
 
-**Review** (Dashboard)
+**Review** (Home totals and Insights)
 - `GET /api/review?from=&to=&categories=&accounts=&bucket=day|week|month` -> `{ baseCurrency, from, to, days, bucket, incomeSen, expenseSen, netSen, count, avgPerDaySen, previous: { from, to, incomeSen, expenseSen }, expenseByCategory, incomeByCategory, byAccount, series: [{ start, expenseSen, incomeSen }], largest }`. Transfers are not counted. `bucket` defaults to day (up to 31 days), week (up to 124) or month. `previous` is the period of the same length just before.
 
 **Recurring transactions and instalments**

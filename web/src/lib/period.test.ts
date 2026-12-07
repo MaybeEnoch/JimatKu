@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rangeFor, shiftAnchor } from "./period";
+import { periodLabel, rangeFor, shiftAnchor } from "./period";
 
 const d = (s: string) => {
   const [y, m, day] = s.split("-").map(Number);
@@ -33,5 +33,14 @@ describe("shiftAnchor", () => {
     expect(shiftAnchor("day", d("2026-12-31"), 1).getFullYear()).toBe(2027);
     expect(rangeFor("week", shiftAnchor("week", d("2026-12-07"), -1)).from).toBe("2026-11-30");
     expect(rangeFor("year", shiftAnchor("year", d("2026-12-06"), -1)).from).toBe("2025-01-01");
+  });
+});
+
+describe("periodLabel", () => {
+  it("names a month, a year and a range", () => {
+    expect(periodLabel("month", { from: "2026-12-01", to: "2026-12-31" }, "en-GB")).toBe("December 2026");
+    expect(periodLabel("year", { from: "2026-01-01", to: "2026-12-31" }, "en-GB")).toBe("2026");
+    expect(periodLabel("3m", { from: "2026-10-01", to: "2026-12-31" }, "en-GB")).toBe("Oct 2026 – Dec 2026");
+    expect(periodLabel("week", { from: "2026-12-07", to: "2026-12-13" }, "en-GB")).toBe("7 Dec 2026 – 13 Dec 2026");
   });
 });
