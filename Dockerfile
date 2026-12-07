@@ -27,5 +27,7 @@ COPY --from=build /app/server/dist ./server/dist
 COPY --from=build /app/server/src/config/policyTypes.ts ./server/src/config/policyTypes.ts
 COPY --from=build /app/web/dist ./web/dist
 COPY config/ ./config/
+# Fills a new Demo profile with sample receipts, accounts and transactions (reads the examples in web/dist).
+COPY scripts/seed-demo-data.mjs ./scripts/seed-demo-data.mjs
 EXPOSE 4000
 CMD ["node", "server/dist/index.js"]

@@ -10,8 +10,11 @@
  * It fills the Demo profile: it creates the Demo profile if needed, resets it to its
  * starting state and fills it. Other profiles are never touched.
  *
- * Usage: node scripts/seed-demo-data.mjs [base]   (default http://localhost:4000)
+ * Usage: node scripts/seed-demo-data.mjs [base] [profileId]   (default http://localhost:4000)
+ * With a profileId it fills that freshly created Demo profile as it is (the server does this
+ * itself when a Demo profile is created or reset); without one it resets the Demo first.
  */
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
@@ -23,7 +26,8 @@ const asProfile = () => ({ "X-Profile-Id": String(PROFILE_ID) });
 // main() maps them to the Demo profile's real member ids.
 let MEMBER = {};
 const root = fileURLToPath(new URL("..", import.meta.url));
-const exampleDir = join(root, "web", "public", "examples", "receipts");
+// Source checkout: web/public; the Docker image only has the built web/dist.
+const exampleDir = [join(root, "web", "public", "examples", "receipts"), join(root, "web", "dist", "examples", "receipts")].find((d) => existsSync(d)) ?? join(root, "web", "public", "examples", "receipts");
 const file = (name) => join(exampleDir, name);
 
 // (memberId, date, merchant, expenseType, RM, note)
@@ -145,9 +149,13 @@ async function uploadExamples() {
 }
 
 async function main() {
-  const demo = await j("POST", "/api/profiles/demo");
-  const reset = await j("POST", `/api/profiles/${demo.profile.id}/reset`);
-  PROFILE_ID = reset.profile.id;
+  if (process.argv[3]) {
+    PROFILE_ID = Number(process.argv[3]);
+  } else {
+    const demo = await j("POST", "/api/profiles/demo");
+    const reset = await j("POST", `/api/profiles/${demo.profile.id}/reset?fill=0`);
+    PROFILE_ID = reset.profile.id;
+  }
   const { members } = await j("GET", "/api/profile");
   const byName = (name) => members.find((m) => m.name.startsWith(name))?.id;
   MEMBER = { 1: byName("Aina"), 2: byName("Hakim"), 3: byName("Danish"), 4: byName("Farah"), 5: byName("Rohani") };
@@ -229,6 +237,8 @@ async function main() {
   }
   console.log(`relief records: ${filed} filed, ${kept - filed} kept, rest planned.`);
 
+  await seedLedger();
+
   const summary = await j("GET", "/api/summary?year=2026");
   const rm2 = (sen) => `RM${(sen / 100).toFixed(2)}`;
   console.log("\nSummary:");
@@ -241,6 +251,108 @@ async function main() {
   console.log(`  relief (possible): ${rm2(summary.possibleReliefSen)}`);
   console.log(`  est. tax saved: ${rm2(summary.estTaxSavedSen)}`);
   console.log(`  missing receipts: ${summary.missingReceiptsCount}`);
+}
+
+// ---------------------------------------------------------------------------
+// Accounts, everyday transactions and goals (the Home / Accounts / Dashboard tabs).
+// Dates are relative to today so the demo always looks current; amounts are fixed.
+// ---------------------------------------------------------------------------
+const pad2 = (n) => String(n).padStart(2, "0");
+const isoDay = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+
+async function seedLedger() {
+  const post = (path, body) => j("POST", path, body);
+  await j("PUT", "/api/currencies/USD", { rateToBase: 4.45 });
+
+  const { accounts: existing } = await j("GET", "/api/accounts");
+  const cash = existing.find((a) => a.type === "cash");
+  await j("PATCH", `/api/accounts/${cash.id}`, { openingSen: 18000 });
+  const mk = (body) => post("/api/accounts", body);
+  const maybank = await mk({ name: "Maybank Current", type: "bank", openingSen: 350000, color: "#facc15" });
+  const cimb = await mk({ name: "CIMB Savings", type: "savings", openingSen: 1200000 });
+  const asnb = await mk({ name: "ASNB Amanah Saham", type: "investment", openingSen: 850000 });
+  const tng = await mk({ name: "Touch 'n Go eWallet", type: "prepaid", openingSen: 8540 });
+  const visa = await mk({ name: "Maybank Visa", type: "card", cardKind: "credit", openingSen: -124060, creditLimitSen: 800000 });
+  const debit = await mk({ name: "CIMB Debit", type: "card", cardKind: "debit", openingSen: 450000 });
+  const loan = await mk({ name: "Car loan", type: "outstanding", openingSen: -1840000, note: "Hire purchase, 9 years" });
+  const wise = await mk({ name: "Wise USD", type: "bank", currency: "USD", openingSen: 45000 });
+
+  const trip = await post("/api/groups", { name: "Langkawi trip" });
+  const today = new Date();
+  today.setHours(12, 0, 0, 0);
+  const daysAgo = (n) => {
+    const d = new Date(today);
+    d.setDate(d.getDate() - n);
+    return d;
+  };
+  let seed = 7;
+  const rnd = (n) => {
+    seed = (seed * 9301 + 49297) % 233280;
+    return Math.floor((seed / 233280) * n);
+  };
+
+  const tx = [];
+  const add = (daysBack, type, amountRM, accountId, o = {}) => {
+    if (daysBack < 0) return;
+    tx.push({ type, date: isoDay(daysAgo(daysBack)), amountSen: Math.round(amountRM * 100), accountId, ...o });
+  };
+
+  // Four months back, a day at a time.
+  const SPAN = 125;
+  for (let back = SPAN; back >= 0; back--) {
+    const d = daysAgo(back);
+    const dom = d.getDate();
+    const dow = d.getDay();
+    if (dom === 3) add(back, "expense", 189, maybank.id, { categoryKey: "telco_internet", note: "Unifi + mobile" });
+    if (dom === 5) add(back, "expense", 146 + rnd(40), maybank.id, { categoryKey: "utilities", note: "TNB and water" });
+    if (dom === 12) add(back, "transfer", 1280, maybank.id, { toAccountId: loan.id, note: "Car loan instalment" });
+    if (dom === 27) add(back, "transfer", 800, maybank.id, { toAccountId: cimb.id, note: "Monthly saving" });
+    if (dom === 28) add(back, "transfer", 600, maybank.id, { toAccountId: visa.id, note: "Card payment" });
+    if (dom === 15 && back > 20) add(back, "transfer", 200, cimb.id, { toAccountId: asnb.id, note: "ASNB top-up" });
+    if (dow === 0) add(back, "transfer", 90, maybank.id, { toAccountId: tng.id, note: "Top up eWallet" });
+    if (dow === 6) add(back, "expense", 120 + rnd(90), debit.id, { categoryKey: "groceries", note: "Weekly groceries, Jaya Grocer" });
+    if (dow >= 1 && dow <= 5) {
+      add(back, "expense", 8 + rnd(10), tng.id, { categoryKey: "food", note: ["Nasi lemak", "Mee goreng", "Kopi + roti", "Chicken rice", "Lunch at mamak"][rnd(5)] });
+      if (rnd(3) === 0) add(back, "expense", 4 + rnd(9), tng.id, { categoryKey: "transport", note: ["Parking", "Toll", "LRT top-up"][rnd(3)] });
+    }
+    if (dow === 0 && rnd(2) === 0) add(back, "expense", 55 + rnd(120), visa.id, { categoryKey: "food", note: "Family dinner" });
+    if (rnd(14) === 0) add(back, "expense", 40 + rnd(210), visa.id, { categoryKey: "shopping", note: ["Shopee order", "Uniqlo", "Watsons", "Daiso"][rnd(4)] });
+    if (rnd(20) === 0) add(back, "expense", 28 + rnd(60), visa.id, { categoryKey: "entertainment", note: ["Cinema", "Netflix + Spotify", "Bowling"][rnd(3)] });
+    if (rnd(30) === 0) add(back, "income", 80 + rnd(300), maybank.id, { categoryKey: "freelance", note: "Side project" });
+  }
+  // A trip with a group, in USD and RM.
+  add(40, "expense", 620, visa.id, { categoryKey: "travel", note: "Flights to Langkawi", groupId: trip.id });
+  add(39, "expense", 540, visa.id, { categoryKey: "travel", note: "Hotel, 2 nights", groupId: trip.id });
+  add(38, "expense", 96, debit.id, { categoryKey: "food", note: "Seafood dinner", groupId: trip.id });
+  add(37, "expense", 38, cash.id, { categoryKey: "transport", note: "Taxi", groupId: trip.id });
+  add(30, "transfer", 100, maybank.id, { toAccountId: wise.id, note: "To Wise", toAmountSen: 2250 });
+  add(2, "expense", 75, tng.id, { categoryKey: "medical", note: "Pharmacy" });
+
+  // Salary, rent and a subscription repeat on their own; a phone is paid in instalments.
+  const monthStart = (back, day) => isoDay(new Date(today.getFullYear(), today.getMonth() - back, day));
+  await post("/api/recurring", { type: "income", amountSen: 748000, accountId: maybank.id, categoryKey: "salary", note: "Salary, Acme Sdn Bhd", frequency: "monthly", startDate: monthStart(4, 1) });
+  await post("/api/recurring", { type: "expense", amountSen: 165000, accountId: maybank.id, categoryKey: "housing", note: "Rent", frequency: "monthly", startDate: monthStart(4, 2) });
+  await post("/api/recurring", { type: "expense", amountSen: 5490, accountId: visa.id, categoryKey: "entertainment", note: "Netflix", frequency: "monthly", startDate: monthStart(4, 15) });
+  await post("/api/instalments", { name: "New phone", totalSen: 240000, months: 12, startDate: monthStart(3, 8), accountId: visa.id, categoryKey: "shopping" });
+  for (const [category, limit] of [["food", 60000], ["groceries", 80000], ["shopping", 30000], ["entertainment", 15000]]) {
+    await post("/api/budgets", { category, limitSen: limit });
+  }
+
+  let made = 0;
+  for (const body of tx) {
+    await post("/api/transactions", body);
+    made++;
+  }
+  console.log(`ledger: 9 accounts, ${made} transactions, 1 group, 3 recurring rules, 1 instalment plan, 4 budgets.`);
+
+  const goal = async (name, targetRM, savedRM, account, months) => {
+    const { goal } = await post("/api/goals", { name, targetSen: targetRM * 100, accountId: account.id, targetDate: isoDay(new Date(today.getFullYear(), today.getMonth() + months, 1)) });
+    if (savedRM) await post(`/api/goals/${goal.id}/contribute`, { amountSen: savedRM * 100 });
+  };
+  await goal("Emergency fund", 20000, 6000, cimb, 14);
+  await goal("Umrah", 15000, 2500, cimb, 20);
+  await goal("New laptop", 4500, 900, maybank, 6);
+  console.log("goals: 3 created.");
 }
 
 main().catch((e) => {

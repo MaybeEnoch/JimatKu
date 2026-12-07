@@ -53,3 +53,11 @@ it("supports signed debits and rejects credits, with duplicates caught at previe
   const again = await request(app).post("/api/import/csv").send(body).expect(200);
   expect(again.body.preview[0].duplicate).toBe(true);
 });
+
+it("counts rows imported to an account and skips ones already recorded", async () => {
+  const { body } = await request(app).get("/api/accounts").expect(200);
+  const row = { date: "2026-11-03", description: "Kopitiam", amountSen: 850, category: "food" };
+  const send = () => request(app).post("/api/import/csv/confirm").send({ fileName: "bank.csv", accountId: body.accounts[0].id, rows: [row, row] }).expect(201);
+  expect((await send()).body.imported).toBe(1);
+  expect((await send()).body.imported).toBe(0);
+});

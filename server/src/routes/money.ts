@@ -9,8 +9,8 @@ import { db } from "../db/index.js";
 import { currentUserId } from "../lib/userContext.js";
 import { today } from "../lib/dates.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
-import { badRequest, notFound } from "../lib/errors.js";
-import { SPENDING_CATEGORIES } from "./importCsv.js";
+import { badRequest, conflict, notFound } from "../lib/errors.js";
+import { accountsWithBalances, baseCurrency, feedItems, toBase } from "../finance/ledger.js";
 
 export const budgetsRouter = Router();
 
@@ -19,17 +19,15 @@ interface BudgetRow {
   limit_sen: number;
 }
 
+/** This month's spending in a category, in the base currency: ledger expenses plus receipts not yet paid from an account. */
 function usedSen(category: string): number {
+  const userId = currentUserId();
   const month = today().slice(0, 7);
-  return (
-    db
-      .prepare(
-        `SELECT COALESCE(SUM(total_sen), 0) AS s FROM receipts
-          WHERE user_id = ? AND spending_category = ? AND receipt_date LIKE ? || '%'
-            AND status IN ('needs_review','ready','checked')`
-      )
-      .get(currentUserId(), category, month) as { s: number }
-  ).s;
+  const base = baseCurrency(userId);
+  return feedItems(userId, { from: `${month}-01`, to: `${month}-31`, types: ["expense"], categories: [category] }).reduce(
+    (sum, i) => sum + toBase(userId, i.amountSen, i.accountCurrency ?? base, base),
+    0
+  );
 }
 
 const budgetApi = (b: BudgetRow) => {
@@ -56,8 +54,11 @@ budgetsRouter.post(
   "/",
   asyncHandler(async (req, res) => {
     const body = z
-      .object({ category: z.enum(SPENDING_CATEGORIES), limitSen: z.number().int().min(1) })
+      .object({ category: z.string().min(1).max(60), limitSen: z.number().int().min(1) })
       .parse(req.body ?? {});
+    if (!db.prepare("SELECT 1 FROM categories WHERE user_id = ? AND key = ? AND kind = 'expense'").get(currentUserId(), body.category)) {
+      throw badRequest("unknown_category", "that is not one of your expense categories");
+    }
     db.prepare(
       `INSERT INTO budgets (user_id, category, limit_sen, updated_at) VALUES (?, ?, ?, datetime('now'))
        ON CONFLICT(user_id, category) DO UPDATE SET limit_sen = excluded.limit_sen, updated_at = datetime('now')`
@@ -70,7 +71,7 @@ budgetsRouter.post(
 budgetsRouter.delete(
   "/:category",
   asyncHandler(async (req, res) => {
-    const category = z.enum(SPENDING_CATEGORIES).parse(req.params.category);
+    const category = z.string().min(1).max(60).parse(req.params.category);
     db.prepare("DELETE FROM budgets WHERE user_id = ? AND category = ?").run(currentUserId(), category);
     res.json({ status: "ok" });
   })
@@ -84,7 +85,18 @@ interface GoalRow {
   target_sen: number;
   target_date: string | null;
   saved_sen: number;
+  account_id: number | null;
   created_at: string;
+}
+
+const accountNameOf = (id: number | null): string | null =>
+  id === null ? null : ((db.prepare("SELECT name FROM accounts WHERE id = ?").get(id) as { name: string } | undefined)?.name ?? null);
+
+/** A goal's account must be one of the profile's own, and an asset (you cannot save into a debt). */
+function checkGoalAccount(id: number): void {
+  const a = db.prepare("SELECT type, card_kind FROM accounts WHERE id = ? AND user_id = ?").get(id, currentUserId()) as { type: string; card_kind: string | null } | undefined;
+  if (!a) throw notFound("account_not_found", "account not found");
+  if (a.type === "outstanding" || (a.type === "card" && a.card_kind === "credit")) throw badRequest("goal_account", "pick an account that holds money, not a debt");
 }
 
 const goalApi = (g: GoalRow) => ({
@@ -93,6 +105,8 @@ const goalApi = (g: GoalRow) => ({
   targetSen: g.target_sen,
   targetDate: g.target_date,
   savedSen: g.saved_sen,
+  accountId: g.account_id,
+  accountName: accountNameOf(g.account_id),
   progressPercent: g.target_sen > 0 ? Math.min(100, Math.round((g.saved_sen / g.target_sen) * 100)) : 0,
   createdAt: g.created_at,
 });
@@ -113,11 +127,13 @@ goalsRouter.post(
         name: z.string().min(1).max(80),
         targetSen: z.number().int().min(1),
         targetDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        accountId: z.number().int().positive().nullable().optional(),
       })
       .parse(req.body ?? {});
+    if (body.accountId) checkGoalAccount(body.accountId);
     const info = db
-      .prepare("INSERT INTO goals (user_id, name, target_sen, target_date) VALUES (?, ?, ?, ?)")
-      .run(currentUserId(), body.name, body.targetSen, body.targetDate ?? null);
+      .prepare("INSERT INTO goals (user_id, name, target_sen, target_date, account_id) VALUES (?, ?, ?, ?, ?)")
+      .run(currentUserId(), body.name, body.targetSen, body.targetDate ?? null, body.accountId ?? null);
     const row = db.prepare("SELECT * FROM goals WHERE id = ?").get(info.lastInsertRowid) as GoalRow;
     res.status(201).json({ goal: goalApi(row) });
   })
@@ -131,7 +147,7 @@ goalsRouter.patch(
     const row = db.prepare("SELECT * FROM goals WHERE id = ? AND user_id = ?").get(id, currentUserId()) as GoalRow | undefined;
     if (!row) throw notFound("not_found", "goal not found");
     const body = z
-      .object({ name: z.string().min(1).max(80), targetSen: z.number().int().min(1), targetDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(), savedSen: z.number().int().min(0) })
+      .object({ name: z.string().min(1).max(80), targetSen: z.number().int().min(1), targetDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(), savedSen: z.number().int().min(0), accountId: z.number().int().positive().nullable() })
       .partial()
       .parse(req.body ?? {});
     const sets: string[] = [];
@@ -140,9 +156,35 @@ goalsRouter.patch(
     if (body.targetSen != null) sets.push("target_sen = ?"), values.push(body.targetSen);
     if (body.targetDate !== undefined) sets.push("target_date = ?"), values.push(body.targetDate);
     if (body.savedSen != null) sets.push("saved_sen = ?"), values.push(body.savedSen);
+    if (body.accountId !== undefined) {
+      if (body.accountId !== null) checkGoalAccount(body.accountId);
+      sets.push("account_id = ?"), values.push(body.accountId);
+    }
     if (sets.length > 0) db.prepare(`UPDATE goals SET ${sets.join(", ")} WHERE id = ?`).run(...values, id);
     const updated = db.prepare("SELECT * FROM goals WHERE id = ?").get(id) as GoalRow;
     res.json({ goal: goalApi(updated) });
+  })
+);
+
+// POST /api/goals/:id/contribute { amountSen } — put money "away" for the goal (negative takes it back).
+goalsRouter.post(
+  "/:id/contribute",
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) throw badRequest("bad_request", "invalid goal id");
+    const row = db.prepare("SELECT * FROM goals WHERE id = ? AND user_id = ?").get(id, currentUserId()) as GoalRow | undefined;
+    if (!row) throw notFound("not_found", "goal not found");
+    const { amountSen } = z.object({ amountSen: z.number().int().refine((n) => n !== 0, "amount must not be zero") }).parse(req.body ?? {});
+    const next = row.saved_sen + amountSen;
+    if (next < 0) throw conflict("below_zero", "that is more than is saved for this goal");
+    if (amountSen > 0 && row.account_id !== null) {
+      // The money has to be in the account: what other goals already hold there is not free.
+      const bal = (accountsWithBalances(currentUserId()).find((a) => a.id === row.account_id)?.balance_sen) ?? 0;
+      const held = (db.prepare("SELECT COALESCE(SUM(saved_sen), 0) AS s FROM goals WHERE account_id = ? AND user_id = ?").get(row.account_id, currentUserId()) as { s: number }).s;
+      if (held + amountSen > bal) throw conflict("not_enough_in_account", "there is not enough free money in that account");
+    }
+    db.prepare("UPDATE goals SET saved_sen = ? WHERE id = ?").run(next, id);
+    res.json({ goal: goalApi(db.prepare("SELECT * FROM goals WHERE id = ?").get(id) as GoalRow) });
   })
 );
 

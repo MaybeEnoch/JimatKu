@@ -271,6 +271,8 @@ export interface Goal {
   targetSen: number;
   targetDate: string | null;
   savedSen: number;
+  accountId: number | null;
+  accountName: string | null;
   progressPercent: number;
   createdAt: string;
 }
@@ -467,6 +469,184 @@ export interface ReceiptPatch {
   }[];
 }
 
+export type AccountType = "cash" | "bank" | "card" | "savings" | "outstanding" | "prepaid" | "investment";
+export type TxType = "expense" | "income" | "transfer";
+
+export interface Account {
+  id: number;
+  name: string;
+  type: AccountType;
+  cardKind: "credit" | "debit" | null;
+  currency: string;
+  openingSen: number;
+  creditLimitSen: number | null;
+  availableCreditSen: number | null;
+  color: string | null;
+  note: string | null;
+  archived: boolean;
+  /** Signed: negative means money owed. In the account's own currency. */
+  balanceSen: number;
+  /** The same balance in the profile's base currency. */
+  baseBalanceSen: number;
+  isLiability: boolean;
+}
+
+export interface AccountsResponse {
+  accounts: Account[];
+  summary: { baseCurrency: string; assetsSen: number; liabilitiesSen: number; netSen: number };
+}
+
+export interface AccountInput {
+  name: string;
+  type: AccountType;
+  cardKind?: "credit" | "debit" | null;
+  currency?: string;
+  openingSen?: number;
+  creditLimitSen?: number | null;
+  color?: string | null;
+  note?: string | null;
+  archived?: boolean;
+}
+
+export interface Category {
+  id: number;
+  key: string;
+  name: string;
+  kind: "expense" | "income";
+  builtin: boolean;
+  archived: boolean;
+  color: string | null;
+  usedCount: number;
+}
+
+/** One row of the Home feed: a transaction, or a receipt that has not been paid from an account yet. */
+export interface FeedItem {
+  id: string;
+  kind: "transaction" | "receipt";
+  type: TxType;
+  date: string;
+  amountSen: number;
+  toAmountSen: number | null;
+  category: string;
+  note: string;
+  accountId: number | null;
+  accountName: string | null;
+  accountCurrency: string | null;
+  toAccountId: number | null;
+  toAccountName: string | null;
+  groupId: number | null;
+  groupName: string | null;
+  receiptId: number | null;
+  recurringId: number | null;
+  instalmentId: number | null;
+}
+
+export interface TransactionsResponse {
+  baseCurrency: string;
+  items: FeedItem[];
+  totals: { incomeSen: number; expenseSen: number; netSen: number; count: number };
+}
+
+export interface TransactionInput {
+  type: TxType;
+  date: string;
+  amountSen: number;
+  accountId: number;
+  toAccountId?: number | null;
+  toAmountSen?: number | null;
+  categoryKey?: string | null;
+  note?: string | null;
+  groupId?: number | null;
+}
+
+export interface TxGroup {
+  id: number;
+  name: string;
+  note: string | null;
+  archived: boolean;
+  expenseSen: number;
+  incomeSen: number;
+  count: number;
+}
+
+export interface CurrencyList {
+  baseCurrency: string;
+  currencies: { code: string; rateToBase: number }[];
+}
+
+export interface ReviewFilters {
+  from: string;
+  to: string;
+  categories?: string[];
+  accounts?: number[];
+  bucket?: "day" | "week" | "month";
+}
+
+export interface Review {
+  baseCurrency: string;
+  from: string;
+  to: string;
+  days: number;
+  bucket: "day" | "week" | "month";
+  incomeSen: number;
+  expenseSen: number;
+  netSen: number;
+  count: number;
+  avgPerDaySen: number;
+  previous: { from: string; to: string; incomeSen: number; expenseSen: number };
+  expenseByCategory: { category: string; sen: number; sharePercent: number }[];
+  incomeByCategory: { category: string; sen: number; sharePercent: number }[];
+  byAccount: { id: number | null; name: string; expenseSen: number; incomeSen: number }[];
+  series: { start: string; expenseSen: number; incomeSen: number }[];
+  largest: FeedItem[];
+}
+
+export interface RecurringRule {
+  id: number;
+  type: TxType;
+  amountSen: number;
+  accountId: number;
+  accountName: string;
+  toAccountId: number | null;
+  toAccountName: string | null;
+  category: string | null;
+  note: string;
+  frequency: "weekly" | "monthly" | "yearly";
+  startDate: string;
+  endDate: string | null;
+  lastDate: string | null;
+  nextDate: string | null;
+  active: boolean;
+}
+
+export interface RecurringInput {
+  type: TxType;
+  amountSen: number;
+  accountId: number;
+  toAccountId?: number | null;
+  categoryKey?: string | null;
+  note?: string | null;
+  frequency: "weekly" | "monthly" | "yearly";
+  startDate: string;
+  endDate?: string | null;
+}
+
+export interface InstalmentPlan {
+  id: number;
+  name: string;
+  totalSen: number;
+  months: number;
+  monthlySen: number;
+  startDate: string;
+  accountId: number;
+  accountName: string;
+  category: string | null;
+  paidCount: number;
+  paidSen: number;
+  nextDate: string | null;
+  done: boolean;
+}
+
 export interface ProfileSummary {
   id: number;
   name: string;
@@ -492,7 +672,7 @@ export const api = {
   deleteProfile: (id: number) => del<unknown>(`/api/profiles/${id}`),
 
   profile: () => get<ProfileResponse>("/api/profile"),
-  updateProfile: (body: Partial<Omit<UserProfile, "marginalTaxRatePercent">>) => patch<ProfileResponse>("/api/profile", body),
+  updateProfile: (body: Partial<Omit<UserProfile, "marginalTaxRatePercent" | "createdAt">>) => patch<ProfileResponse>("/api/profile", body),
   addMember: (body: Omit<Member, "id" | "age">) => post<Member>("/api/profile/members", body),
   updateMember: (id: number, body: Partial<Omit<Member, "id" | "age">>) => patch<Member>(`/api/profile/members/${id}`, body),
   archiveMember: (id: number) => del<{ status: "ok" }>(`/api/profile/members/${id}`),
@@ -561,16 +741,62 @@ export const api = {
   // v3 money management
   importCsvPreview: (body: { fileName: string; csv: string; map: { dateColumn: string; descriptionColumn: string; amountColumn: string; amountSign?: "positive_expenses" | "negative_expenses" } }) =>
     post<ImportPreviewResponse>("/api/import/csv", body),
-  importCsvConfirm: (body: { fileName: string; rows: { date: string; description: string; amountSen: number; category: string }[] }) =>
+  importCsvConfirm: (body: { fileName: string; accountId?: number; rows: { date: string; description: string; amountSen: number; category: string }[] }) =>
     post<{ batchId: number; imported: number }>("/api/import/csv/confirm", body),
+  accounts: (archived = false) => get<AccountsResponse>(`/api/accounts${archived ? "?archived=1" : ""}`),
+  createAccount: (body: AccountInput) => post<Account>("/api/accounts", body),
+  updateAccount: (id: number, body: Partial<AccountInput>) => patch<Account>(`/api/accounts/${id}`, body),
+  deleteAccount: (id: number) => del<{ deleted: boolean; id: number }>(`/api/accounts/${id}`),
+  categories: (archived = false) => get<{ categories: Category[] }>(`/api/categories${archived ? "?archived=1" : ""}`),
+  createCategory: (body: { name: string; kind: "expense" | "income"; color?: string | null }) => post<Category>("/api/categories", body),
+  updateCategory: (id: number, body: Partial<{ name: string; archived: boolean; color: string | null }>) => patch<Category>(`/api/categories/${id}`, body),
+  deleteCategory: (id: number) => del<{ deleted: boolean }>(`/api/categories/${id}`),
+  transactions: (q: { from?: string; to?: string; types?: TxType[]; categories?: string[]; accounts?: number[]; groupId?: number; q?: string } = {}) => {
+    const params = new URLSearchParams();
+    if (q.from) params.set("from", q.from);
+    if (q.to) params.set("to", q.to);
+    if (q.types?.length) params.set("types", q.types.join(","));
+    if (q.categories?.length) params.set("categories", q.categories.join(","));
+    if (q.accounts?.length) params.set("accounts", q.accounts.join(","));
+    if (q.groupId) params.set("groupId", String(q.groupId));
+    if (q.q) params.set("q", q.q);
+    return get<TransactionsResponse>(`/api/transactions?${params}`);
+  },
+  addTransaction: (body: TransactionInput) => post<FeedItem>("/api/transactions", body),
+  updateTransaction: (id: string, body: Partial<TransactionInput>) => patch<FeedItem>(`/api/transactions/${id}`, body),
+  deleteTransaction: (id: string) => del<{ deleted: boolean }>(`/api/transactions/${id}`),
+  payReceipt: (receiptId: number, accountId: number) => post<FeedItem>("/api/transactions/from-receipt", { receiptId, accountId }),
+  groups: (archived = false) => get<{ groups: TxGroup[] }>(`/api/groups${archived ? "?archived=1" : ""}`),
+  createGroup: (body: { name: string; note?: string | null }) => post<TxGroup>("/api/groups", body),
+  updateGroup: (id: number, body: Partial<{ name: string; note: string | null; archived: boolean }>) => patch<TxGroup>(`/api/groups/${id}`, body),
+  deleteGroup: (id: number) => del<{ deleted: boolean }>(`/api/groups/${id}`),
+  currencies: () => get<CurrencyList>("/api/currencies"),
+  setCurrency: (code: string, rateToBase: number) => put<CurrencyList>(`/api/currencies/${code}`, { rateToBase }),
+  deleteCurrency: (code: string) => del<CurrencyList>(`/api/currencies/${code}`),
+  recurring: () => get<{ rules: RecurringRule[] }>("/api/recurring"),
+  createRecurring: (body: RecurringInput) => post<RecurringRule>("/api/recurring", body),
+  updateRecurring: (id: number, body: Partial<{ active: boolean; amountSen: number; note: string | null; endDate: string | null }>) => patch<RecurringRule>(`/api/recurring/${id}`, body),
+  deleteRecurring: (id: number) => del<{ deleted: boolean }>(`/api/recurring/${id}`),
+  instalments: () => get<{ plans: InstalmentPlan[] }>("/api/instalments"),
+  createInstalment: (body: { name: string; totalSen: number; months: number; startDate: string; accountId: number; categoryKey?: string | null }) => post<InstalmentPlan>("/api/instalments", body),
+  deleteInstalment: (id: number) => del<{ deleted: boolean }>(`/api/instalments/${id}`),
+  importLedger: (data: unknown) => post<{ accounts: number; groups: number; categories: number; transactions: number; skipped: number }>("/api/data/import", data),
+  review: (f: ReviewFilters) => {
+    const params = new URLSearchParams({ from: f.from, to: f.to });
+    if (f.categories?.length) params.set("categories", f.categories.join(","));
+    if (f.accounts?.length) params.set("accounts", f.accounts.join(","));
+    if (f.bucket) params.set("bucket", f.bucket);
+    return get<Review>(`/api/review?${params}`);
+  },
   monthlyStatement: (month: string) => get<MonthlyStatement>(`/api/statements/monthly?m=${month}`),
   budgets: () => get<{ budgets: Budget[] }>("/api/budgets"),
   setBudget: (body: { category: string; limitSen: number }) => post<Budget>("/api/budgets", body),
   deleteBudget: (category: string) => del<{ status: "ok" }>(`/api/budgets/${category}`),
   goals: () => get<{ goals: Goal[] }>("/api/goals"),
-  createGoal: (body: { name: string; targetSen: number; targetDate?: string }) => post<{ goal: Goal }>("/api/goals", body),
-  updateGoal: (id: number, body: Partial<{ name: string; targetSen: number; targetDate: string | null; savedSen: number }>) =>
+  createGoal: (body: { name: string; targetSen: number; targetDate?: string; accountId?: number | null }) => post<{ goal: Goal }>("/api/goals", body),
+  updateGoal: (id: number, body: Partial<{ name: string; targetSen: number; targetDate: string | null; savedSen: number; accountId: number | null }>) =>
     patch<{ goal: Goal }>(`/api/goals/${id}`, body),
+  contributeGoal: (id: number, amountSen: number) => post<{ goal: Goal }>(`/api/goals/${id}/contribute`, { amountSen }),
   deleteGoal: (id: number) => del<{ status: "ok" }>(`/api/goals/${id}`),
 };
 

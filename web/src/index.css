@@ -18,7 +18,7 @@
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-stone-200/80 bg-white shadow-card;
+    @apply rounded-2xl border border-stone-200/80 bg-surface shadow-card;
   }
 
   .chip {
@@ -26,7 +26,7 @@
   }
 
   .input-base {
-    @apply w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-ink
+    @apply w-full rounded-xl border border-stone-300 bg-surface px-3.5 py-2.5 text-sm text-ink
       placeholder:text-ink-faint focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200
       disabled:bg-stone-50 disabled:text-ink-faint;
   }
@@ -34,6 +34,19 @@
   .label-base {
     @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink-soft;
   }
+}
+
+/* Theme: `bg-white` means "the surface colour" across the app, so dark mode remaps it
+   (text-white stays white: it is used on solid brand buttons). */
+.dark .bg-white { background-color: rgb(var(--c-surface)); }
+.dark .hover\:bg-white:hover { background-color: rgb(var(--c-surface)); }
+.dark .bg-white\/95 { background-color: rgb(var(--c-surface) / 0.95); }
+.dark .bg-white\/90 { background-color: rgb(var(--c-surface) / 0.9); }
+.dark .bg-white\/70 { background-color: rgb(var(--c-surface) / 0.7); }
+.dark .bg-white\/60 { background-color: rgb(var(--c-surface) / 0.6); }
+.dark .card { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px -4px rgba(0, 0, 0, 0.4); }
+@media print {
+  .dark body { background: #fff; color: #0f2a24; }
 }
 
 /* ---------- FileDropzone animations ---------- */

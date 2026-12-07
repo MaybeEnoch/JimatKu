@@ -4,6 +4,8 @@ import path from "node:path";
 import { z } from "zod";
 import { db } from "../db/index.js";
 import { seedDemoProfile } from "../db/seed.js";
+import { scheduleDemoFill } from "../demo/autoFill.js";
+import { ensureLedgerDefaults } from "../finance/defaults.js";
 import { env } from "../config/env.js";
 import { cancelQueuedExtractionsFor } from "../ai/extractReceipt.js";
 import { isRealDate } from "../lib/dates.js";
@@ -126,6 +128,7 @@ profilesRouter.post(
       db.prepare(
         `INSERT INTO family_members (user_id, name, relationship, dob, aliases) VALUES (?, ?, 'self', ?, ?)`
       ).run(id, body.name, body.dob, JSON.stringify([body.name.toUpperCase()]));
+      ensureLedgerDefaults(db, id);
       return id;
     });
     const id = create();
@@ -139,6 +142,7 @@ profilesRouter.post(
   asyncHandler(async (_req, res) => {
     const existing = db.prepare("SELECT id FROM users WHERE is_demo = 1 ORDER BY id LIMIT 1").get() as { id: number } | undefined;
     const id = existing?.id ?? seedDemoProfile(db);
+    if (!existing) scheduleDemoFill(id);
     res.status(existing ? 200 : 201).json({ profile: listProfiles().find((p) => p.id === id) });
   })
 );
@@ -153,6 +157,7 @@ profilesRouter.post(
     if (row.is_demo !== 1) throw conflict("not_demo", "only the Demo profile can be reset");
     deleteProfile(id);
     const newId = seedDemoProfile(db, id === DEFAULT_USER_ID ? DEFAULT_USER_ID : undefined);
+    if (req.query.fill !== "0") scheduleDemoFill(newId);
     res.json({ profile: listProfiles().find((p) => p.id === newId) });
   })
 );

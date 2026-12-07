@@ -294,10 +294,12 @@ type MoneyInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "on
   invalid?: boolean;
   /** Allow a negative amount, such as a rounding adjustment. */
   signed?: boolean;
+  /** Shown inside the field; "RM" unless the amount is in another currency. */
+  prefix?: string;
 };
 
 /** Accepts "1,234.50"; reports sen on blur (and on every valid keystroke). */
-export function MoneyInput({ valueSen, onChangeSen, invalid, signed = false, className = "", ...rest }: MoneyInputProps) {
+export function MoneyInput({ valueSen, onChangeSen, invalid, signed = false, prefix = "RM", className = "", ...rest }: MoneyInputProps) {
   const [text, setText] = useState(senToInput(valueSen));
   const [bad, setBad] = useState(false);
   const focused = useRef(false);
@@ -306,10 +308,11 @@ export function MoneyInput({ valueSen, onChangeSen, invalid, signed = false, cla
   }, [valueSen]);
   return (
     <div className="relative">
-      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-ink-faint">RM</span>
+      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-ink-faint">{prefix}</span>
       <input
         inputMode="decimal"
-        className={`input-base pl-10 tabular-nums ${bad || invalid ? "border-rose-400 ring-2 ring-rose-100" : ""} ${className}`}
+        style={{ paddingLeft: `${Math.max(2.5, 1 + prefix.length * 0.65)}rem` }}
+        className={`input-base tabular-nums ${bad || invalid ? "border-rose-400 ring-2 ring-rose-100" : ""} ${className}`}
         value={text}
         onFocus={() => (focused.current = true)}
         onChange={(e) => {
