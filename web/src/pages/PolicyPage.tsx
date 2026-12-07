@@ -51,6 +51,8 @@ interface Draft {
   scratch?: boolean;
 }
 
+type PolicyDropItem = DropItem & { documentId?: string };
+
 export default function PolicyPage({ kind }: { kind: PolicyKind }) {
   const papi = useMemo(() => policyApi(kind), [kind]);
   const toast = useToast();
@@ -59,7 +61,7 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
   const active = useLoad(() => papi.active(), [kind]);
   const catalog = useLoad(() => papi.catalog(), [kind]);
   const [docs, setDocs] = useState<PolicyDocument[]>([]);
-  const [items, setItems] = useState<DropItem[]>([]);
+  const [items, setItems] = useState<PolicyDropItem[]>([]);
   const [job, setJob] = useState<ExtractionJob | null>(null);
   const [jobStart, setJobStart] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -137,7 +139,7 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
           const i = fresh.findIndex((f) => f.key === it.key);
           if (i < 0) return it;
           const u = res.uploaded[i];
-          return { ...it, phase: "done", progress: 100, detail: u?.title, badge: u?.duplicate ? "Already uploaded" : null };
+          return { ...it, phase: "done", progress: 100, documentId: u?.id, detail: u?.title, badge: u?.duplicate ? "Already uploaded" : null };
         })
       );
     } catch (e) {
@@ -182,9 +184,22 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
     try {
       await papi.deleteDocument(d.id);
       setDocs((l) => l.filter((x) => x.id !== d.id));
+      setItems((l) => l.filter((item) => item.documentId !== d.id));
     } catch (e) {
       toast.error((e as Error).message);
     }
+  };
+
+  const removeUpload = async (key: string) => {
+    const item = items.find(item => item.key === key);
+    if (!item) return;
+    if (item.phase === "uploading") {
+      toast.info("Wait for the upload to finish before removing this document.");
+      return;
+    }
+    const doc = docs.find(doc => doc.id === item.documentId);
+    if (doc) await deleteDoc(doc);
+    else setItems(list => list.filter(item => item.key !== key));
   };
 
   // ---------- Extraction ----------
@@ -374,7 +389,7 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
           maxSizeBytes={10 * 1024 * 1024}
           items={items}
           onFilesAdded={(acc, rej, origin) => upload(acc, origin, rej)}
-          onRemove={(key) => setItems((l) => l.filter((i) => i.key !== key))}
+          onRemove={removeUpload}
           label={kind === "company" ? "Drop your handbook, benefit summary and HR memos" : "Drop your policy schedule and wording"}
         >
           <Button variant="secondary" onClick={useDemo} busy={busy === "demo"}>
