@@ -310,7 +310,7 @@
     "pendingCount": "Pending — waiting for paper receipts"
   },
   "packs": {
-    "title": "Claim packs (报账)",
+    "title": "Claim packs",
     "hint": "Pick receipts, submit them to your company, track Draft → Submitted → Paid.",
     "new": "New pack",
     "empty": "No packs yet. Build one from your receipts.",
