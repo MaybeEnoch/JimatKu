@@ -2,7 +2,9 @@
  * Clean up a receipt extraction (from ILMU AI or the offline example data) into a valid
  * ExtractedReceipt: money strings to sen, impossible dates to null with a warning, the line
  * amount recomputed only when it is missing, and discount or rounding lines (negative
- * amounts) moved out of the items into discountSen / roundingSen.
+ * amounts) moved out of the items into discountSen / roundingSen. Common model mistakes are
+ * also undone: detail lines listed as items, the total copied into the discount, and noisy
+ * warnings.
  */
 import { extractedReceiptSchema } from "../config/policySchemas.js";
 import { EXPENSE_TYPES, type ExtractedReceipt } from "../config/policyTypes.js";
@@ -38,12 +40,17 @@ function toSignedSen(v: unknown): number | null {
 }
 
 const ROUNDING = /round/i;
+/** "26.270ltr@RM3.420/ltr": the quantity and unit price of the item above, not an item. */
+const DETAIL_LINE = /^\s*[\d.,]+\s*(ltr|lt|l|litres?|liters?|kg|pcs?|x)\b\s*(@|x)/i;
+/** Model warnings that are wrong, or that repeat what the app checks itself. */
+const NOISE =
+  /add up to|date format|past or future|today is|currency is (rm|myr)\b|fuel station invoice|standard retail receipt|no (patient|payer)( ?(\/|or|and) ?(patient|payer))? name/i;
 
 /** Throws (so chatJson asks the model once more) when the reply is not a receipt-shaped object. */
 export function parseReceiptExtraction(raw: unknown): ExtractedReceipt {
   if (!isObj(raw) || !Array.isArray(raw.lineItems)) throw new Error("not a receipt extraction");
   const r = structuredClone(raw);
-  const warnings: string[] = Array.isArray(r.warnings) ? r.warnings.filter((w): w is string => typeof w === "string") : [];
+  const warnings: string[] = Array.isArray(r.warnings) ? r.warnings.filter((w): w is string => typeof w === "string" && !NOISE.test(w)) : [];
 
   for (const key of ["date", "dischargeDate"]) {
     const v = r[key];
@@ -61,16 +68,24 @@ export function parseReceiptExtraction(raw: unknown): ExtractedReceipt {
   r.totalSen = toSen(r.totalSen);
   if (r.totalSen == null) throw new Error("no total on the receipt");
 
+  // Detail lines go first, so a negative one cannot count the same discount twice. They are
+  // kept when no other priced item exists, rather than leaving the receipt with none.
+  const listed = (r.lineItems as unknown[]).filter(isObj);
+  const named = listed.filter((li) => !DETAIL_LINE.test(String(li.description ?? "")));
+  const hasItem = named.some((li) => (toSignedSen(li.amountSen) ?? toSignedSen(li.unitPriceSen) ?? -1) >= 0);
+
   // A negative line is a discount or a rounding adjustment the model listed as an item.
-  const items = (r.lineItems as unknown[]).filter(isObj).filter((li) => {
+  const items = (hasItem ? named : listed).filter((li) => {
     const amount = toSignedSen(li.amountSen) ?? toSignedSen(li.unitPriceSen);
     if (amount == null || amount >= 0) return true;
     if (ROUNDING.test(String(li.description ?? ""))) roundingLines = (roundingLines ?? 0) + amount;
     else discountLines = (discountLines ?? 0) - amount;
     return false;
   });
-  // The model may report the same amount both ways; the field it filled in wins.
-  const discountSen = discountField ?? discountLines;
+  // The model may report the same amount both ways; the field it filled in wins, unless it is
+  // as large as the total, which means the model copied the total into it.
+  const copiedTotal = discountField != null && discountField > 0 && discountField >= (r.totalSen as number);
+  const discountSen = copiedTotal ? discountLines : (discountField ?? discountLines);
   let roundingSen = roundingField ?? roundingLines;
   if (roundingSen != null && Math.abs(roundingSen) > 99) {
     warnings.push(`The rounding adjustment ${roundingSen / 100} looks wrong`);
@@ -110,7 +125,7 @@ export function parseReceiptExtraction(raw: unknown): ExtractedReceipt {
   }
   r.dischargeDate ??= null;
   r.currency = "MYR";
-  if (typeof raw.currency === "string" && raw.currency.toUpperCase() !== "MYR") {
+  if (typeof raw.currency === "string" && !/^\s*(RM\.?|MYR)?\s*$/i.test(raw.currency)) {
     warnings.push(`Currency is ${raw.currency}, not MYR`);
   }
   const oc = Number(r.overallConfidence);
