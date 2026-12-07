@@ -20,9 +20,8 @@ failInterruptedReceipts();
 const port = env.PORT;
 createApp().listen(port, "0.0.0.0", () => {
   console.log(`JimatKu server listening on http://localhost:${port}`);
-  // A public demo that has no receipts yet (first start, or a new volume) fills itself.
-  if (env.DEMO_ONLY) {
-    const demo = database.prepare("SELECT id FROM users WHERE is_demo = 1 ORDER BY id LIMIT 1").get() as { id: number } | undefined;
-    if (demo && !database.prepare("SELECT 1 FROM receipts WHERE user_id = ? LIMIT 1").get(demo.id)) scheduleDemoFill(demo.id);
-  }
+  // A Demo without sample data fills itself: a public demo's first start or new volume, or a fill cut short by a restart.
+  const demo = database.prepare("SELECT id FROM users WHERE is_demo = 1 ORDER BY id LIMIT 1").get() as { id: number } | undefined;
+  const has = (table: "receipts" | "transactions") => database.prepare(`SELECT 1 FROM ${table} WHERE user_id = ? LIMIT 1`).get(demo?.id) !== undefined;
+  if (demo && !has("receipts") && (env.DEMO_ONLY || !has("transactions"))) scheduleDemoFill(demo.id);
 });

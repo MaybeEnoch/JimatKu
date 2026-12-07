@@ -32,7 +32,8 @@
     "refresh": "Refresh data",
     "resetDemo": "Reset demo",
     "resetBody": "This clears everything in Aina's Demo profile, including anything you added, then loads the sample data again (about half a minute). Other profiles are not touched.",
-    "resetDone": "Demo data restored",
+    "resetDone": "Demo reset. Loading the sample data again",
+    "demoFilling": "Loading Aina's sample data. This page updates by itself.",
     "aiConnected": "ILMU AI connected",
     "aiUnreachable": "ILMU AI unreachable",
     "offlineMode": "Offline demo mode",
@@ -1136,6 +1137,7 @@
   },
   "tour": {
     "start": "Take the tour",
+    "loading": "Getting this ready…",
     "close": "End the tour",
     "skip": "Skip",
     "back": "Back",

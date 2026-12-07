@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { useAppState } from "../lib/appState";
 import { navigate, parseRoute } from "../lib/router";
 import { START_TOUR, TOUR_STEPS as steps, dentalReceiptPath, setTourSeen, tourSeen } from "../lib/tour";
 import { XIcon } from "./Icons";
@@ -11,6 +10,10 @@ const PAD = 8;
 const GAP = 14;
 /** A step whose element has not appeared by then is skipped. */
 const WAIT_MS = 5000;
+/** The dental receipt may still be on its way in a Demo that has just been created. */
+const RECEIPT_WAIT_MS = 30_000;
+/** After this long without the element, the card shows anyway, so the screen is never just grey. */
+const SLOW_MS = 700;
 
 /** Opens by itself the first time, whenever the Demo profile is picked, and on request. Mounted only for the Demo profile. */
 export default function Tour() {
@@ -30,6 +33,7 @@ function Running({ onEnd }: { onEnd: () => void }) {
   const { t } = useTranslation();
   const [at, setAt] = useState(0);
   const [box, setBox] = useState<Box | null>(null);
+  const [slow, setSlow] = useState(false);
   const [cardHeight, setCardHeight] = useState(0);
   const dir = useRef<1 | -1>(1);
   const card = useRef<HTMLDivElement>(null);
@@ -38,7 +42,6 @@ function Running({ onEnd }: { onEnd: () => void }) {
   end.current = onEnd;
   const before = useRef(document.activeElement as HTMLElement | null);
   const step = steps[at];
-  const { reload } = useAppState();
   const [receipt, setReceipt] = useState<string | null>(null);
   const path = step.path ?? receipt;
   const last = at === steps.length - 1;
@@ -60,30 +63,23 @@ function Running({ onEnd }: { onEnd: () => void }) {
   useEffect(() => {
     if (receipt) return;
     let live = true;
-    let late = false;
-    const look = () =>
-      void dentalReceiptPath()
-        .then((p) => {
-          if (!live) return;
-          if (p) setReceipt(p);
-          if (p && late) reload(); // The page opened before the sample data arrived.
-          late = true;
-        })
-        .catch(() => {});
+    const look = () => void dentalReceiptPath().then((p) => live && p && setReceipt(p)).catch(() => {});
     look();
     const timer = setInterval(look, 2000);
     return () => {
       live = false;
       clearInterval(timer);
     };
-  }, [receipt, reload]);
+  }, [receipt]);
 
   // Open the step's page, wait for its element, then follow it while the page moves or loads.
   useEffect(() => {
     setBox(null);
+    setSlow(false);
+    const slowTimer = setTimeout(() => setSlow(true), SLOW_MS);
     if (path) navigate(path);
     // Without the receipt, its second step has nothing more to wait for.
-    const wait = !path && step.id === "why" ? 0 : WAIT_MS;
+    const wait = path ? WAIT_MS : step.id === "why" ? 0 : RECEIPT_WAIT_MS;
     const started = performance.now();
     let found: Element | null = null;
     let frame = 0;
@@ -105,15 +101,18 @@ function Running({ onEnd }: { onEnd: () => void }) {
       frame = requestAnimationFrame(follow);
     };
     frame = requestAnimationFrame(follow);
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(slowTimer);
+    };
   }, [step, at, path]);
 
-  const shown = box !== null;
+  const shown = box !== null || slow;
   useLayoutEffect(() => {
     if (!shown) return;
     setCardHeight(card.current?.offsetHeight ?? 0);
     next.current?.focus({ preventScroll: true });
-  }, [shown, at]);
+  }, [shown, at, box === null]);
 
   useEffect(() => {
     const back = before.current;
@@ -159,7 +158,7 @@ function Running({ onEnd }: { onEnd: () => void }) {
       ) : (
         <div aria-hidden className="absolute inset-0 bg-[rgb(6_24_18/0.62)]" />
       )}
-      {box && (
+      {shown && (
         <div ref={card} role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-body" className="absolute rounded-2xl bg-surface p-5 shadow-2xl" style={{ top, left, width }}>
           <div className="flex items-start justify-between gap-3">
             <h2 id="tour-title" className="text-lg font-extrabold leading-snug text-ink">
@@ -172,6 +171,11 @@ function Running({ onEnd }: { onEnd: () => void }) {
           <p id="tour-body" className="mt-1.5 text-sm leading-relaxed text-ink-soft">
             {t(`tour.steps.${step.id}.body`)}
           </p>
+          {!box && (
+            <p role="status" className="mt-2 text-sm font-semibold text-brand-700">
+              {t("tour.loading")}
+            </p>
+          )}
           <div className="mt-4 flex items-center gap-2">
             <span className="mr-auto text-xs font-semibold tabular-nums text-ink-soft">{t("tour.progress", { at: at + 1, total: steps.length })}</span>
             {at > 0 ? (
