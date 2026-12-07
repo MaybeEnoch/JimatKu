@@ -31,6 +31,41 @@
       disabled:bg-stone-50 disabled:text-ink-faint;
   }
 
+  /* Date boxes (components/DateInput): the same height as a text box, never wider than their column. */
+  .date-input {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    height: 2.625rem;
+  }
+
+  .date-input-compact {
+    @apply py-1.5;
+    height: 2.125rem;
+  }
+
+  .date-input::-webkit-date-and-time-value {
+    margin: 0;
+    text-align: left;
+  }
+
+  .date-placeholder {
+    display: none;
+  }
+
+  /* Touch screens leave an empty date box blank, so draw the format over it. */
+  @media (pointer: coarse) {
+    .date-field[data-empty] .date-placeholder {
+      @apply pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm text-ink-faint;
+    }
+
+    .date-field[data-empty] .date-input::-webkit-datetime-edit {
+      opacity: 0;
+    }
+  }
+
   .label-base {
     @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink-soft;
   }

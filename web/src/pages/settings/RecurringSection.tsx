@@ -6,6 +6,7 @@ import { useLoad } from "../../lib/appState";
 import { formatDate, formatMoney } from "../../lib/format";
 import { categoryLabel, todayIso } from "../../lib/ledger";
 import { AddButton, errorText, Row, RowList } from "./shared";
+import DateInput from "../../components/DateInput";
 
 /** Rent, salary, subscriptions: set it once and the transactions appear on their dates. */
 export default function RecurringSection({ accounts, categories }: { accounts: Account[]; categories: Category[] }) {
@@ -189,10 +190,10 @@ function RecurringModal({ accounts, categories, onClose, onSaved }: { accounts: 
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t("recurring.starts")} htmlFor="rec-start" hint={t("recurring.startsHint")}>
-            <input id="rec-start" type="date" className="input-base" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+            <DateInput id="rec-start" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
           </Field>
           <Field label={t("recurring.ends")} htmlFor="rec-end">
-            <input id="rec-end" type="date" className="input-base" value={endDate} min={startDate} onChange={(e) => setEndDate(e.target.value)} />
+            <DateInput id="rec-end" value={endDate} min={startDate} onChange={(e) => setEndDate(e.target.value)} />
           </Field>
         </div>
         {error && <p className="text-sm font-semibold text-rose-600">{error}</p>}

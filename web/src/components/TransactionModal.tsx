@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { api, ApiError, type Account, type Category, type FeedItem, type TxGroup, type TxType } from "../api/client";
 import { categoryLabel, todayIso } from "../lib/ledger";
 import { Button, Field, Modal, MoneyInput, useConfirm, useToast } from "./ui";
+import DateInput from "./DateInput";
 
 /** Add or edit an expense, income or transfer. Pass `item` to edit; `type` picks the first tab when adding. */
 export default function TransactionModal({
@@ -143,7 +144,7 @@ export default function TransactionModal({
             <MoneyInput prefix={prefix(from)} valueSen={amount} onChangeSen={setAmount} aria-label={t("money.tx.amount")} autoFocus />
           </Field>
           <Field label={t("money.tx.date")} htmlFor="tx-date">
-            <input id="tx-date" type="date" className="input-base" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateInput id="tx-date" value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
         </div>
 
