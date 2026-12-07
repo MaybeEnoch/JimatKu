@@ -4,7 +4,6 @@
  * explanation and a "Fix it" link. Step 6 shows a green tick only when no High
  * finding is open.
  */
-import { z } from "zod";
 
 export const RULE_IDS = ["R1", "R2", "R3", "R4", "R5", "R6"] as const;
 export type RuleId = (typeof RULE_IDS)[number];
@@ -20,7 +19,6 @@ export interface AuditFact {
   values: Record<string, string | number>;
 }
 
-const severitySchema = z.enum(["high", "medium", "low"]);
 
 /** Input for the pure engine — the route gathers rows, the engine decides. */
 export interface PrefilingInput {
@@ -131,17 +129,11 @@ export function runPrefilingChecks(input: PrefilingInput): PrefilingFinding[] {
       push({ rule: "R1", targetId: rec.receiptId, severity: "high", values: { claimed: rec.amountSen } });
     }
 
-    // R3: reimbursed (company claim paid) but still counted as relief.
-    const paidClaim = input.claims.find(
-      (c) => c.receiptId === rec.receiptId && c.channel === "company" && c.status === "paid"
-    );
-    if (paidClaim) {
-      push({
-        rule: "R3",
-        targetId: rec.receiptId,
-        severity: "high",
-        values: { reimbursed: paidClaim.amountSen, claimable: Math.max(0, rec.amountSen - paidClaim.amountSen) },
-      });
+    const reimbursed = input.claims.filter(c => c.receiptId === rec.receiptId && c.status === "paid").reduce((sum, c) => sum + c.amountSen, 0);
+    const claimed = input.reliefRecords.filter(r => r.receiptId === rec.receiptId && r.status !== "cancelled").reduce((sum, r) => sum + r.amountSen, 0);
+    const claimable = Math.max(0, (receiptById.get(rec.receiptId)?.totalSen ?? 0) - reimbursed);
+    if (reimbursed > 0 && claimed > claimable) {
+      push({ rule: "R3", targetId: rec.receiptId, severity: "high", values: { reimbursed, claimable } });
     }
 
     // R4: receipt dated outside the tax year.

@@ -269,7 +269,7 @@
   },
   "audit": {
     "title": "报税前检查",
-    "greenTick": "可以报税了",
+    "greenTick": "未发现问题",
     "attention": "需要处理",
     "passed": "全部通过，没有未解决的高级别问题。",
     "fixIt": "去处理",
@@ -350,9 +350,9 @@
   },
   "statement": {
     "title": "月结单",
-    "income": "收入",
+    "income": "估算月度税前收入（年度 EA ÷ 12）",
     "spent": "支出",
-    "net": "结余",
+    "net": "税前收入减已记录支出（估算）",
     "setAside": "每月留出 {{amount}} 作为税款",
     "refundNote": "你的估算是退税——无需另外存钱。",
     "findings": "本月检查",
@@ -386,7 +386,10 @@
     "duplicate": "重复",
     "skipped": "跳过",
     "confirm": "导入 {{count}} 行",
-    "done": "已导入 {{count}} 条"
+    "done": "已导入 {{count}} 条",
+    "amountSign": "支出金额格式",
+    "positiveExpenses": "支出为正数",
+    "negativeExpenses": "支出为负数"
   },
   "budgets": {
     "title": "每月预算"

@@ -550,16 +550,16 @@ export const api = {
 
   // v3 audit + claim packs
   prefiling: (ya?: number) => get<PrefilingResponse>(`/api/audit/prefiling${ya ? `?ya=${ya}` : ""}`),
-  dismissFinding: (findingId: string) => post<{ status: "ok" }>(`/api/audit/prefiling/${encodeURIComponent(findingId)}/dismiss`),
-  laterFinding: (findingId: string) => post<{ status: "ok" }>(`/api/audit/prefiling/${encodeURIComponent(findingId)}/later`),
-  restoreFinding: (findingId: string) => post<{ status: "ok" }>(`/api/audit/prefiling/${encodeURIComponent(findingId)}/restore`),
+  dismissFinding: (findingId: string, ya = 2026) => post<{ status: "ok" }>(`/api/audit/prefiling/${encodeURIComponent(findingId)}/dismiss?ya=${ya}`),
+  laterFinding: (findingId: string, ya = 2026) => post<{ status: "ok" }>(`/api/audit/prefiling/${encodeURIComponent(findingId)}/later?ya=${ya}`),
+  restoreFinding: (findingId: string, ya = 2026) => post<{ status: "ok" }>(`/api/audit/prefiling/${encodeURIComponent(findingId)}/restore?ya=${ya}`),
   claimPacks: () => get<{ packs: ClaimPack[] }>("/api/claim-packs"),
   createClaimPack: (body: { title: string; receiptIds: number[]; note?: string }) => post<{ pack: ClaimPack }>("/api/claim-packs", body),
   updateClaimPack: (id: number, status: "draft" | "submitted" | "paid") => patch<{ pack: ClaimPack }>(`/api/claim-packs/${id}`, { status }),
   deleteClaimPack: (id: number) => del<{ status: "ok" }>(`/api/claim-packs/${id}`),
 
   // v3 money management
-  importCsvPreview: (body: { fileName: string; csv: string; map: { dateColumn: string; descriptionColumn: string; amountColumn: string } }) =>
+  importCsvPreview: (body: { fileName: string; csv: string; map: { dateColumn: string; descriptionColumn: string; amountColumn: string; amountSign?: "positive_expenses" | "negative_expenses" } }) =>
     post<ImportPreviewResponse>("/api/import/csv", body),
   importCsvConfirm: (body: { fileName: string; rows: { date: string; description: string; amountSen: number; category: string }[] }) =>
     post<{ batchId: number; imported: number }>("/api/import/csv/confirm", body),

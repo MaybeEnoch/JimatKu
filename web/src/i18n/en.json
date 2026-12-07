@@ -269,7 +269,7 @@
   },
   "audit": {
     "title": "Pre-filing check",
-    "greenTick": "Ready to file",
+    "greenTick": "No findings detected",
     "attention": "Needs attention",
     "passed": "All checks passed. Nothing high is open.",
     "fixIt": "Fix it",
@@ -350,9 +350,9 @@
   },
   "statement": {
     "title": "Monthly statement",
-    "income": "Income",
+    "income": "Estimated monthly gross income (annual EA ÷ 12)",
     "spent": "Spent",
-    "net": "Net",
+    "net": "Gross income less recorded spending (estimate)",
     "setAside": "Set aside {{amount}} a month for tax",
     "refundNote": "Your estimate is a refund — no need to set money aside.",
     "findings": "This month's check",
@@ -386,7 +386,10 @@
     "duplicate": "Duplicate",
     "skipped": "Skipped",
     "confirm": "Import {{count}} rows",
-    "done": "Imported {{count}} entries"
+    "done": "Imported {{count}} entries",
+    "amountSign": "Expense amount convention",
+    "positiveExpenses": "Expenses are positive",
+    "negativeExpenses": "Expenses are negative"
   },
   "budgets": {
     "title": "Monthly budgets"

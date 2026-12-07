@@ -14,6 +14,7 @@ export const taxRouter = Router();
 const senAmount = z.number().int().min(0);
 
 const estimateSchema = z.object({
+  ya: z.number().int().optional(),
   employmentIncomeSen: senAmount,
   epfSen: senAmount.default(0),
   socsoEisSen: senAmount.default(0),
@@ -41,6 +42,7 @@ taxRouter.post(
     const facts = getTaxFacts();
     if (!facts) throw unprocessable("facts_unavailable", "config/tax_facts.json failed to load");
     const inputs = estimateSchema.parse(req.body ?? {});
+    if (inputs.ya != null && inputs.ya !== facts.taxYear) throw unprocessable("unsupported_year", "tax rules are not available for this year");
     const result = estimateTax(facts, inputs);
     res.json({ result, disclaimer: "Estimate only, not tax advice. Check with LHDN." });
   })

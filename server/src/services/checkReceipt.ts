@@ -1,3 +1,4 @@
+import { taxSaving } from "./taxSavings.js";
 import { db } from "../db/index.js";
 import { currentUserId } from "../lib/userContext.js";
 import { today } from "../lib/dates.js";
@@ -279,11 +280,20 @@ export function checkReceipt(receiptId: number): CheckResult {
       const company = getActiveVersion("company")?.config as CompanyPolicy | undefined;
       throw new AppError(422, "receipt_incomplete", "review the receipt before checking it", reviewIssues(r, items, company ?? null));
     }
+    const packed = db.prepare(`SELECT p.id FROM claim_packs p JOIN claim_pack_items i ON i.pack_id = p.id
+      WHERE i.receipt_id = ? AND p.status IN ('submitted','paid')`).get(receiptId);
+    if (packed) {
+      const existing = currentCheck(r);
+      if (existing) return existing;
+      throw new AppError(409, "pack_locked", "this receipt belongs to a submitted claim pack");
+    }
     const items = getLineItems(receiptId);
     const dateIssues = receiptDateIssues(r);
     if (dateIssues.length > 0) throw new AppError(422, "receipt_incomplete", "review the receipt dates before checking it", dateIssues);
     const input = buildEngineInput(r, items);
     const { result, claims, reliefs } = runCheck(input);
+    result.estTaxSavedSen = taxSaving(Number(r.receipt_date!.slice(0, 4)), result.reliefSen, receiptId);
+    result.channels.tax.estTaxSavedSen = result.estTaxSavedSen;
 
     // Financial invariant before anything is persisted: the three amounts sum to the
     // receipt's printed total, and planned + locked claims match the channel totals.
@@ -386,5 +396,9 @@ export function checkReceipt(receiptId: number): CheckResult {
 export function currentCheck(r: ReceiptRow): CheckResult | null {
   if (!r.current_check_id) return null;
   const row = db.prepare("SELECT result_json FROM check_results WHERE id = ?").get(r.current_check_id) as { result_json: string } | undefined;
-  return row ? (JSON.parse(row.result_json) as CheckResult) : null;
+  if (!row) return null;
+  const result = JSON.parse(row.result_json) as CheckResult;
+  result.estTaxSavedSen = taxSaving(Number(r.receipt_date?.slice(0, 4)), result.reliefSen, r.id);
+  result.channels.tax.estTaxSavedSen = result.estTaxSavedSen;
+  return result;
 }

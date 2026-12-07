@@ -1,9 +1,9 @@
+import { taxSaving } from "../services/taxSavings.js";
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/index.js";
 import { currentUserId } from "../lib/userContext.js";
 import { today } from "../lib/dates.js";
-import { getReliefTable, marginalTaxRatePercent } from "../config/reliefs.js";
 import type { CheckResult } from "../engine/index.js";
 
 export const summaryRouter = Router();
@@ -58,10 +58,7 @@ summaryRouter.get("/", (req, res) => {
     else possibleReliefSen += t.amount_sen;
   }
   const missingReceiptsCount = possibleReliefReceiptIds.size;
-  const table = getReliefTable(y);
-  const income = (db.prepare("SELECT est_annual_chargeable_income_sen AS i FROM users WHERE id = ?").get(currentUserId()) as { i: number }).i;
-  const rate = table ? marginalTaxRatePercent(table, income) : 0;
-  const estTaxSavedSen = Math.floor((reliefSen * rate) / 100);
+  const estTaxSavedSen = taxSaving(y, reliefSen);
   const claimSum = (statuses: string) =>
     (
       db

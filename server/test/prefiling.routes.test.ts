@@ -26,7 +26,10 @@ function addReceipt(opts: { date?: string; merchant?: string; totalSen?: number;
        VALUES (?, ?, ?, ?, ?, ?, ?)`
     )
     .run(DEFAULT_USER_ID, opts.status ?? "checked", opts.merchant ?? "Test Merchant", opts.receiptNo ?? null, opts.date ?? "2026-03-10", opts.totalSen ?? 10000, opts.fileId === undefined ? fileRow() : opts.fileId);
-  return info.lastInsertRowid as number;
+  const receiptId = Number(info.lastInsertRowid);
+  db.prepare(`INSERT INTO claims (user_id, receipt_id, channel, benefit_id, period_key, pool_key, amount_sen, status)
+    VALUES (?, ?, 'company', 'benefit', 'p', 'k', ?, 'pending')`).run(DEFAULT_USER_ID, receiptId, opts.totalSen ?? 10000);
+  return receiptId;
 }
 
 function addRelief(receiptId: number, itemCode = "MED_DENTAL", amountSen = 14000): number {
@@ -80,7 +83,8 @@ describe("GET /api/audit/prefiling", () => {
 
   it("R3: reimbursed (paid company claim) counted again as relief (high)", async () => {
     const id = addReceipt({ fileId: fileRow(), totalSen: 45000 });
-    addRelief(id, "MED_DENTAL", 15000);
+    addRelief(id, "MED_DENTAL", 45000);
+    db.prepare("DELETE FROM claims WHERE receipt_id = ?").run(id);
     db.prepare(
       `INSERT INTO claims (user_id, receipt_id, channel, benefit_id, period_key, pool_key, amount_sen, status)
        VALUES (?, ?, 'company', 'benefit', 'p', 'k', 30000, 'paid')`
@@ -108,8 +112,8 @@ describe("GET /api/audit/prefiling", () => {
     const r5 = res.body.openFindings.find((f: { rule: string }) => f.rule === "R5");
     expect(r5).toBeTruthy();
     expect(r5.severity).toBe("low");
-    // low severity alone keeps the green tick
-    expect(res.body.greenTick).toBe(true);
+    // All unresolved findings require attention
+    expect(res.body.greenTick).toBe(false);
   });
 
   it("R6: cosmetic dental line item is not eligible", async () => {
@@ -134,13 +138,13 @@ describe("GET /api/audit/prefiling", () => {
     expect(after.body.openFindings).toEqual([]);
     expect(after.body.pendingFindings).toEqual([]);
     expect(after.body.dismissedCount).toBe(1);
-    expect(after.body.greenTick).toBe(true);
+    expect(after.body.greenTick).toBe(false);
     await request(app).post(`/api/audit/prefiling/${encodeURIComponent(finding.findingId)}/restore`).expect(200);
     const restored = await request(app).get("/api/audit/prefiling?ya=2026").expect(200);
     expect(restored.body.greenTick).toBe(false);
   });
 
-  it("'I have the paper receipt' counts as pending, not high — green tick stays", async () => {
+  it("deferred evidence stays pending and does not imply readiness", async () => {
     const id = addReceipt({ fileId: null });
     addRelief(id);
     const first = await request(app).get("/api/audit/prefiling?ya=2026").expect(200);
@@ -151,7 +155,7 @@ describe("GET /api/audit/prefiling", () => {
     expect(after.body.openFindings).toEqual([]); // no longer blocking
     expect(after.body.pendingFindings).toHaveLength(1);
     expect(after.body.pendingCount).toBe(1);
-    expect(after.body.greenTick).toBe(true); // pending never blocks
+    expect(after.body.greenTick).toBe(false); // pending still requires attention
     // restore clears the later state too
     await request(app).post(`/api/audit/prefiling/${encodeURIComponent(finding.findingId)}/restore`).expect(200);
     const restored = await request(app).get("/api/audit/prefiling?ya=2026").expect(200);
@@ -190,21 +194,23 @@ describe("claim packs (报账)", () => {
     expect(paid.body.pack.status).toBe("paid");
   });
 
-  it("marking a pack Paid blocks relief via R3: company claims become paid", async () => {
+  it("paying a pack preserves valid residual relief", async () => {
     const id = addReceipt({ merchant: "Dental", date: "2026-06-01", totalSen: 45000, fileId: fileRow() });
     addRelief(id, "MED_DENTAL", 15000);
     // pending company claim on this receipt
+    db.prepare("DELETE FROM claims WHERE receipt_id = ?").run(id);
     db.prepare(
       `INSERT INTO claims (user_id, receipt_id, channel, benefit_id, period_key, pool_key, amount_sen, status)
        VALUES (?, ?, 'company', 'benefit', 'p', 'k', 30000, 'pending')`
     ).run(DEFAULT_USER_ID, id);
     const created = await request(app).post("/api/claim-packs").send({ title: "Dental claim", receiptIds: [id] }).expect(201);
+    await request(app).patch(`/api/claim-packs/${created.body.pack.id}`).send({ status: "submitted" }).expect(200);
     await request(app).patch(`/api/claim-packs/${created.body.pack.id}`).send({ status: "paid" }).expect(200);
 
     const audit = await request(app).get("/api/audit/prefiling?ya=2026").expect(200);
     const r3 = audit.body.openFindings.find((f: { rule: string }) => f.rule === "R3");
-    expect(r3).toBeTruthy();
-    expect(audit.body.greenTick).toBe(false);
+    expect(r3).toBeUndefined();
+    expect(audit.body.greenTick).toBe(true);
   });
 
   it("rejects packs with unknown receipts and locks non-draft packs from deletion", async () => {
@@ -214,4 +220,36 @@ describe("claim packs (报账)", () => {
     await request(app).patch(`/api/claim-packs/${created.body.pack.id}`).send({ status: "submitted" }).expect(200);
     await request(app).delete(`/api/claim-packs/${created.body.pack.id}`).expect(400);
   });
+});
+
+it("reopens dismissed findings when relief changes and blocks step completion", async () => {
+  const id = addReceipt({ fileId: null });
+  const relief = addRelief(id, "MED_DENTAL", 1000);
+  const first = await request(app).get("/api/audit/prefiling?ya=2026");
+  const finding = first.body.openFindings.find((f: { rule: string }) => f.rule === "R1");
+  await request(app).post(`/api/audit/prefiling/${finding.findingId}/dismiss?ya=2026`).expect(200);
+  await request(app).post("/api/progress").send({ step: 6 }).expect(400);
+  db.prepare("UPDATE tax_relief_records SET amount_sen = 2000 WHERE id = ?").run(relief);
+  const after = await request(app).get("/api/audit/prefiling?ya=2026");
+  expect(after.body.openFindings.some((f: { rule: string }) => f.rule === "R1")).toBe(true);
+});
+
+it("packs claim amounts, rejects reversals and links PDF evidence", async () => {
+  const file = fileRow();
+  db.prepare("UPDATE files SET mime = 'application/pdf' WHERE id = ?").run(file);
+  const id = addReceipt({ totalSen: 48000, fileId: file });
+  db.prepare("UPDATE claims SET amount_sen = 30000 WHERE receipt_id = ?").run(id);
+  const created = await request(app).post("/api/claim-packs").send({ title: "Dental", receiptIds: [id] }).expect(201);
+  const packId = created.body.pack.id;
+  expect(created.body.pack.totalSen).toBe(30000);
+  const html = await request(app).get(`/api/claim-packs/${packId}/export`);
+  expect(html.text).toContain("Total to claim: RM 300.00");
+  expect(html.text).toContain("Open original PDF");
+  expect(html.text).not.toContain('<img class="receipt"');
+  await request(app).patch(`/api/claim-packs/${packId}`).send({ status: "paid" }).expect(400);
+  await request(app).patch(`/api/claim-packs/${packId}`).send({ status: "submitted" }).expect(200);
+  expect((db.prepare("SELECT status FROM claims WHERE receipt_id = ?").get(id) as { status: string }).status).toBe("submitted");
+  await request(app).patch(`/api/claim-packs/${packId}`).send({ status: "paid" }).expect(200);
+  await request(app).patch(`/api/claim-packs/${packId}`).send({ status: "draft" }).expect(400);
+  await request(app).delete(`/api/claim-packs/${packId}`).expect(400);
 });
