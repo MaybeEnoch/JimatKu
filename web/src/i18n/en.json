@@ -31,7 +31,7 @@
     "tagline": "One receipt, three claims",
     "refresh": "Refresh data",
     "resetDemo": "Reset demo",
-    "resetBody": "This deletes every receipt, claim, journey step and uploaded file, and restores the demo profile, handbook and insurance settings.",
+    "resetBody": "This clears everything in Aina's Demo profile, including anything you added, then loads the sample data again (about half a minute). Other profiles are not touched.",
     "resetDone": "Demo data restored",
     "aiConnected": "ILMU AI connected",
     "aiUnreachable": "ILMU AI unreachable",
@@ -728,6 +728,10 @@
       "whats-new": {
         "title": "What's new",
         "hint": "Latest changes"
+      },
+      "about": {
+        "title": "About JimatKu",
+        "hint": "What it is and what it does"
       }
     }
   },
@@ -1085,6 +1089,88 @@
         "Read receipts and split them between insurance, your company and LHDN relief",
         "Claim packs, reminders and the filing journey"
       ]
+    }
+  },
+  "result": {
+    "total": "Receipt total"
+  },
+  "about": {
+    "title": "About JimatKu",
+    "link": "What is JimatKu?",
+    "back": "Choose a profile",
+    "intro": "Many people in Malaysia pay for things their insurance, employer or tax relief would cover, and never claim. JimatKu checks each receipt against all three, then tells you what to claim, where and by when.",
+    "example": "Example: a RM480 dental bill",
+    "split": {
+      "company": "Your company pays back",
+      "you": "You pay",
+      "relief": "of that counts for tax relief"
+    },
+    "featuresTitle": "What you can do",
+    "features": {
+      "snap": {
+        "title": "Snap a receipt",
+        "body": "Take a photo or drop in a file. JimatKu reads the shop, the date and every item."
+      },
+      "claims": {
+        "title": "Check three places at once",
+        "body": "Insurance first, then your company benefits, then LHDN tax relief. The same ringgit is never counted twice."
+      },
+      "source": {
+        "title": "See the rule behind the answer",
+        "body": "Upload your own handbook and policy. Each answer links to the page it came from."
+      },
+      "money": {
+        "title": "Track your money",
+        "body": "Accounts, cards, budgets and savings goals, with spending by month or year."
+      },
+      "deadlines": {
+        "title": "Claim before it's too late",
+        "body": "Reminders show claims that are about to expire and limits you haven't used."
+      },
+      "tax": {
+        "title": "Get ready for tax season",
+        "body": "A step-by-step guide, from getting a tax number to checking everything before you file."
+      }
+    },
+    "disclaimer": "Tax figures are estimates for planning, not tax advice. JimatKu is not linked to LHDN and does not file your tax for you."
+  },
+  "tour": {
+    "start": "Take the tour",
+    "close": "End the tour",
+    "skip": "Skip",
+    "back": "Back",
+    "next": "Next",
+    "done": "Done",
+    "progress": "{{at}} of {{total}}",
+    "steps": {
+      "totals": {
+        "title": "Aina's month at a glance",
+        "body": "What Aina spent, earned and kept. Insights shows where the money went, and there is history back to January 2025."
+      },
+      "add": {
+        "title": "Everything starts here",
+        "body": "Tap + to scan a receipt, or add an expense, income or transfer by hand."
+      },
+      "split": {
+        "title": "One receipt, three claims",
+        "body": "This RM480 dental bill was checked against insurance, then Aina's company. The company pays RM300, so Aina pays RM180."
+      },
+      "why": {
+        "title": "See why, not just how much",
+        "body": "Each card gives the reason, and its tags name the page of the policy the rule came from. The RM180 Aina paid can still count for tax relief."
+      },
+      "rules": {
+        "title": "Your own rules",
+        "body": "These answers come from Aina's company handbook and insurance policy. Upload yours and JimatKu reads them."
+      },
+      "overall": {
+        "title": "What's left to claim",
+        "body": "Money still to claim, money already received and the tax saved so far this year. Deadlines and limits are further down."
+      },
+      "journey": {
+        "title": "Ready for tax season",
+        "body": "Six short steps, from getting a tax number to a final check before filing. That's the tour. Have a look around!"
+      }
     }
   }
 }

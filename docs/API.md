@@ -41,6 +41,8 @@ Every endpoint below this section acts for one profile, chosen by the `X-Profile
 - `POST /api/profiles/:id/reset` -> `{ profile }`: Demo only; wipes it back to the starting state. `409 not_demo` otherwise.
 - `DELETE /api/profiles/:id` -> 204: deletes the profile, its rows and stored files. `403` for real profiles when `demoOnly`.
 
+For the Demo profile only, an `X-Demo-Today: YYYY-MM-DD` header (not after today) makes that one request run as if it were that day. The sample-data script uses it to add past receipts and claims. It needs the profile to be named by header or cookie, and is ignored otherwise.
+
 ## Profile
 
 | Method | Path | Body | Response |

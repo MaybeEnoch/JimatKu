@@ -127,7 +127,7 @@ export default function HomePage({ view }: { view: HomeView }) {
   return (
     <div className="space-y-5 pb-32">
       {/* The page's one solid block: which view, and what the period adds up to. */}
-      <div className="rounded-3xl bg-panel p-2 text-white">
+      <div className="rounded-3xl bg-panel p-2 text-white" data-tour="totals">
         <nav aria-label={t("home.view")} className="flex gap-1">
           {VIEWS.map((v) => (
             <a
@@ -284,6 +284,7 @@ export default function HomePage({ view }: { view: HomeView }) {
           )}
         </AnimatePresence>
         <button
+          data-tour="add"
           onClick={() => setMenu((m) => !m)}
           aria-label={t(menu ? "home.menu.close" : "home.menu.open")}
           aria-expanded={menu}

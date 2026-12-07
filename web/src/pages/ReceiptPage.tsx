@@ -291,10 +291,12 @@ function ResultMode({
     <div className="space-y-5">
       <div className="space-y-5">
         <CoverageBanner result={result} />
-        <Waterfall result={result} />
+        <div data-tour="split">
+          <Waterfall result={result} />
+        </div>
         <div>
           <h2 className="mb-3 px-1 text-xs font-bold uppercase tracking-widest text-ink-faint">Channel by channel</h2>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div data-tour="why" className="grid gap-3 md:grid-cols-2">
             {payers.map((p) => (
               <ChannelCard key={p} channel={p} outcome={result.channels[p]} documents={documents} />
             ))}

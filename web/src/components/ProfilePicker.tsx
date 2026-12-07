@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "../api/client";
 import { navigate } from "../lib/router";
 import { useAppState } from "../lib/appState";
+import { setTourSeen } from "../lib/tour";
 import { Button, ErrorBanner, Field, useConfirm, useToast } from "./ui";
 import DateInput from "./DateInput";
 
@@ -25,6 +26,7 @@ export default function ProfilePicker() {
     try {
       const { profile } = await api.openDemoProfile();
       await refreshProfiles();
+      setTourSeen(false); // Opening the Demo starts the tour.
       chooseProfile(profile.id);
       navigate("/");
     } catch (e) {
@@ -91,6 +93,7 @@ export default function ProfilePicker() {
               <button
                 type="button"
                 onClick={() => {
+                  if (p.isDemo) setTourSeen(false); // Opening the Demo starts the tour.
                   chooseProfile(p.id);
                   navigate("/");
                 }}
@@ -158,6 +161,11 @@ export default function ProfilePicker() {
             + {t("profiles.add")}
           </Button>
         ))}
+      <p className="mt-6 text-center">
+        <a href="#/about" className="inline-flex min-h-10 items-center px-3 text-sm font-bold text-brand-700 underline-offset-2 hover:underline">
+          {t("about.link")}
+        </a>
+      </p>
       {dialog}
     </div>
   );

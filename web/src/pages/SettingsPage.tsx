@@ -14,6 +14,7 @@ import {
   FamilyIcon,
   FolderIcon,
   HelpIcon,
+  InfoIcon,
   ReceiptIcon,
   RepeatIcon,
   ShieldIcon,
@@ -44,7 +45,7 @@ import { useLedgerRefs } from "../lib/useLedgerRefs";
 type IconType = ComponentType<{ className?: string }>;
 
 interface CardDef {
-  id: SettingsSection | "receipts";
+  id: SettingsSection | "receipts" | "about";
   href: string;
   Icon: IconType;
   tone: string;
@@ -69,6 +70,7 @@ const DATA: CardDef[] = [
 const HELP: CardDef[] = [
   { id: "tutorials", href: "#/settings/tutorials", Icon: HelpIcon, tone: "bg-violet-100 text-violet-700" },
   { id: "whats-new", href: "#/settings/whats-new", Icon: SparkleIcon, tone: "bg-amber-100 text-amber-700" },
+  { id: "about", href: "#/about", Icon: InfoIcon, tone: "bg-emerald-100 text-emerald-700" },
 ];
 
 export default function SettingsPage({ section }: { section: SettingsSection | null }) {
@@ -119,7 +121,7 @@ function SettingsHome() {
         </div>
       </section>
 
-      <section className="card p-5">
+      <section className="card p-5" data-tour="rules">
         <h3 className="text-xs font-bold uppercase tracking-widest text-ink-faint">{t("account.benefitRules")}</h3>
         <p className="mt-1 text-xs text-ink-faint">{t("account.benefitRulesHint")}</p>
         <ul className="mt-3 divide-y divide-stone-100">

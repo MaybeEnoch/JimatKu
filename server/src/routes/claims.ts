@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/index.js";
 import { currentUserId } from "../lib/userContext.js";
-import { today, diffDays } from "../lib/dates.js";
+import { today, diffDays, nowIso } from "../lib/dates.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
 import { badRequest, conflict, notFound } from "../lib/errors.js";
 import { checkReceipt } from "../services/checkReceipt.js";
@@ -155,7 +155,7 @@ claimsRouter.patch(
       if (!receipt?.file_id) throw conflict("receipt_required", "attach the receipt before submitting this claim");
     }
 
-    const now = new Date().toISOString();
+    const now = nowIso();
     const tx = db.transaction(() => {
       if (body.status === "submitted") {
         db.prepare("UPDATE claims SET status = 'submitted', submitted_at = ?, updated_at = ? WHERE id = ?").run(now, now, id);

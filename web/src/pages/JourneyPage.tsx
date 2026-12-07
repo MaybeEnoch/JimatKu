@@ -205,7 +205,7 @@ function GuideOverview({ t, lessonFile, progress, completedSteps, facts, learnOp
         <p className="text-xs text-amber-700">⚠️ {t("journey.checkWithLhdn")}</p>
       )}
 
-      <div className="card divide-y divide-stone-100 p-2">
+      <div className="card divide-y divide-stone-100 p-2" data-tour="journey">
         {GUIDE_STEPS.map((step) => {
           const lesson = lessonFile.steps[step];
           const done = completedSteps.includes(step);

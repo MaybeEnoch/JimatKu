@@ -31,7 +31,7 @@
     "tagline": "Satu resit, tiga tuntutan",
     "refresh": "Muat semula",
     "resetDemo": "Set semula demo",
-    "resetBody": "Ini memadam setiap resit, tuntutan, langkah perjalanan dan fail yang dimuat naik, serta memulihkan profil demo, handbook dan tetapan insurans.",
+    "resetBody": "Ini memadam semua dalam profil Demo Aina, termasuk apa yang anda tambah, kemudian memuatkan semula data contoh (kira-kira setengah minit). Profil lain tidak terjejas.",
     "resetDone": "Data demo dipulihkan",
     "aiConnected": "ILMU AI bersambung",
     "aiUnreachable": "ILMU AI tidak dapat dihubungi",
@@ -728,6 +728,10 @@
       "whats-new": {
         "title": "Apa yang baharu",
         "hint": "Perubahan terkini"
+      },
+      "about": {
+        "title": "Tentang JimatKu",
+        "hint": "Apa itu JimatKu dan fungsinya"
       }
     }
   },
@@ -1085,6 +1089,88 @@
         "Baca resit dan bahagikan antara insurans, syarikat dan pelepasan LHDN",
         "Pek tuntutan, peringatan dan perjalanan pemfailan"
       ]
+    }
+  },
+  "result": {
+    "total": "Jumlah resit"
+  },
+  "about": {
+    "title": "Tentang JimatKu",
+    "link": "Apa itu JimatKu?",
+    "back": "Pilih profil",
+    "intro": "Ramai orang di Malaysia membayar perkara yang sebenarnya dilindungi insurans, majikan atau pelepasan cukai, tetapi tidak menuntutnya. JimatKu menyemak setiap resit dengan ketiga-tiganya, kemudian memberitahu apa yang boleh dituntut, di mana dan sebelum bila.",
+    "example": "Contoh: bil gigi RM480",
+    "split": {
+      "company": "Syarikat bayar balik",
+      "you": "Anda bayar",
+      "relief": "daripadanya layak untuk pelepasan cukai"
+    },
+    "featuresTitle": "Apa yang anda boleh buat",
+    "features": {
+      "snap": {
+        "title": "Ambil gambar resit",
+        "body": "Ambil gambar atau muat naik fail. JimatKu membaca nama kedai, tarikh dan setiap item."
+      },
+      "claims": {
+        "title": "Semak tiga tempat serentak",
+        "body": "Insurans dahulu, kemudian faedah syarikat, kemudian pelepasan cukai LHDN. Ringgit yang sama tidak dikira dua kali."
+      },
+      "source": {
+        "title": "Lihat peraturan di sebalik jawapan",
+        "body": "Muat naik buku panduan dan polisi anda. Setiap jawapan dipautkan ke halaman asalnya."
+      },
+      "money": {
+        "title": "Jejak wang anda",
+        "body": "Akaun, kad, bajet dan matlamat simpanan, dengan perbelanjaan mengikut bulan atau tahun."
+      },
+      "deadlines": {
+        "title": "Tuntut sebelum terlambat",
+        "body": "Peringatan menunjukkan tuntutan yang hampir tamat tempoh dan had yang belum digunakan."
+      },
+      "tax": {
+        "title": "Bersedia untuk musim cukai",
+        "body": "Panduan langkah demi langkah, daripada mendapatkan nombor cukai hingga semakan akhir sebelum memfailkan."
+      }
+    },
+    "disclaimer": "Angka cukai ialah anggaran untuk perancangan, bukan nasihat cukai. JimatKu tidak berkaitan dengan LHDN dan tidak memfailkan cukai untuk anda."
+  },
+  "tour": {
+    "start": "Mulakan lawatan",
+    "close": "Tamatkan lawatan",
+    "skip": "Langkau",
+    "back": "Kembali",
+    "next": "Seterusnya",
+    "done": "Selesai",
+    "progress": "{{at}} daripada {{total}}",
+    "steps": {
+      "totals": {
+        "title": "Ringkasan bulan Aina",
+        "body": "Jumlah yang Aina belanja, terima dan simpan. Analisis menunjukkan ke mana wang pergi, dengan rekod sejak Januari 2025."
+      },
+      "add": {
+        "title": "Semuanya bermula di sini",
+        "body": "Tekan + untuk mengimbas resit, atau tambah perbelanjaan, pendapatan atau pemindahan sendiri."
+      },
+      "split": {
+        "title": "Satu resit, tiga tuntutan",
+        "body": "Bil gigi RM480 ini disemak dengan insurans, kemudian syarikat Aina. Syarikat bayar RM300, jadi Aina bayar RM180."
+      },
+      "why": {
+        "title": "Lihat sebabnya, bukan jumlah sahaja",
+        "body": "Setiap kad memberikan sebabnya, dan tagnya menamakan halaman polisi yang menjadi sumber. RM180 yang Aina bayar masih boleh dikira untuk pelepasan cukai."
+      },
+      "rules": {
+        "title": "Peraturan anda sendiri",
+        "body": "Jawapan ini datang daripada buku panduan syarikat dan polisi insurans Aina. Muat naik dokumen anda dan JimatKu akan membacanya."
+      },
+      "overall": {
+        "title": "Apa yang belum dituntut",
+        "body": "Wang yang belum dituntut, wang yang sudah diterima dan cukai yang dijimatkan tahun ini. Tarikh akhir dan had ada di bawah."
+      },
+      "journey": {
+        "title": "Bersedia untuk musim cukai",
+        "body": "Enam langkah pendek, daripada mendapatkan nombor cukai hingga semakan akhir. Itu sahaja lawatannya. Selamat mencuba!"
+      }
     }
   }
 }

@@ -6,6 +6,9 @@
  *   (checked: relief confirmed) — note: company claims on fileless
  *   entries cannot be "submitted" (no receipt for HR), so those stay pending
  * - 3 hand-added entries left unconfirmed as "possible" relief for the radar
+ * - of those entries, the everyday clinic visits and fees up to September have a small sample
+ *   PDF and were claimed and paid at the time
+ * - accounts and everyday transactions from 1 January 2025 until today
  *
  * It fills the Demo profile: it creates the Demo profile if needed, resets it to its
  * starting state and fills it. Other profiles are never touched.
@@ -71,6 +74,28 @@ const possibleEntries = [
   [1, "2026-12-03", "Farmasi Sehat", "prescribed_medication", 60, "possible: paid by e-wallet"],
 ];
 
+// Entries claimed when they happened. Dental and optical stay out: the example receipts use those limits.
+const CLAIMED_TYPES = ["gp_consultation", "specialist_consultation", "mental_health_consult", "prescribed_medication", "vaccination", "childcare_fee"];
+const wasClaimed = ([, date, , expenseType]) => date < "2026-10-01" && CLAIMED_TYPES.includes(expenseType);
+
+// Last year, before the benefit rules in the app start: kept as plain spending and refunds.
+// (date, merchant, RM, category, RM paid back by Acme)
+const lastYear = [
+  ["2025-01-16", "Klinik Kesihatan Ampang", 65, "medical", 60],
+  ["2025-02-11", "Gerak Fitness Studio, 3 months", 360, "entertainment", 180],
+  ["2025-03-06", "Klinik Kanak-Kanak Ceria", 60, "medical", 60],
+  ["2025-04-17", "Taming Sari Dental Clinic", 190, "medical", 190],
+  ["2025-05-08", "Klinik Pakar Kulit Derma", 220, "medical", 176],
+  ["2025-06-12", "Makmal Diagnostik Sihat, screening", 420, "medical", 420],
+  ["2025-07-15", "Pergigian Kanak Seri", 110, "medical", 110],
+  ["2025-08-05", "Klinik Seri Murni, flu vaccine", 120, "medical", 120],
+  ["2025-08-21", "Pusat Kesihatan Mental Tenang", 200, "medical", 160],
+  ["2025-09-18", "Klinik Kesihatan Ampang", 70, "medical", 60],
+  ["2025-10-03", "Klinik Kanak-Kanak Ceria", 55, "medical", 55],
+  ["2025-11-13", "Akademi Kemahiran Digital, course", 650, "education", 325],
+  ["2025-12-09", "Klinik Pakar Saraf", 240, "medical", 192],
+];
+
 const EXAMPLES = [
   "01-dental-aina-rm480.png",
   "02-gp-clinic-danish-fever.png",
@@ -86,10 +111,11 @@ const EXAMPLES = [
   "12-hospital-bill-danish-tonsillectomy.pdf",
 ];
 
-async function j(method, path, body) {
+/** `asOf` makes the server treat that day as today (Demo profile only), so old claims meet their deadlines. */
+async function j(method, path, body, asOf) {
   const res = await fetch(`${BASE}${path}`, {
     method,
-    headers: { ...(PROFILE_ID ? asProfile() : {}), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    headers: { ...(PROFILE_ID ? asProfile() : {}), ...(asOf ? { "X-Demo-Today": asOf } : {}), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text();
@@ -148,6 +174,45 @@ async function uploadExamples() {
   return receiptIds;
 }
 
+/** A one-page PDF with a few lines of text, clearly marked as a sample. */
+function samplePdf(lines) {
+  const esc = (t) => t.replace(/[\\()]/g, "\\$&");
+  const text = `BT /F1 14 Tf 40 360 Td 22 TL ${lines.map((l) => `(${esc(l)}) Tj T*`).join(" ")} ET`;
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 360 420] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${text.length} >>\nstream\n${text}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = objects.map((o, i) => {
+    const at = pdf.length;
+    pdf += `${i + 1} 0 obj\n${o}\nendobj\n`;
+    return at;
+  });
+  const xref = pdf.length;
+  pdf += `xref\n0 6\n0000000000 65535 f \n${offsets.map((n) => `${String(n).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(pdf, "latin1");
+}
+
+const plusDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** Give an entry its receipt, check it and claim it a few days after the visit; it is paid two weeks later. */
+async function claimAtTheTime(id, [, date, merchant, , rm, note]) {
+  const added = plusDays(date, 3);
+  const form = new FormData();
+  form.append("file", new Blob([samplePdf([merchant, "SAMPLE RECEIPT (demo data)", "", `Date: ${date}`, note, `Total: RM ${rm}.00`])]), `receipt-${date}.pdf`);
+  const res = await fetch(`${BASE}/api/receipts/${id}/attach`, { method: "POST", headers: asProfile(), body: form });
+  if (!res.ok) throw new Error(`attach failed: ${(await res.text()).slice(0, 200)}`);
+  await j("POST", `/api/receipts/${id}/confirm`, {}, added);
+  for (const c of await j("GET", "/api/claims?status=pending")) {
+    if (c.receiptId !== id) continue;
+    await j("PATCH", `/api/claims/${c.id}`, { status: "submitted" }, added);
+    await j("PATCH", `/api/claims/${c.id}`, { status: "paid" }, plusDays(date, 17));
+  }
+}
+
 async function main() {
   if (process.argv[3]) {
     PROFILE_ID = Number(process.argv[3]);
@@ -161,11 +226,15 @@ async function main() {
   MEMBER = { 1: byName("Aina"), 2: byName("Hakim"), 3: byName("Danish"), 4: byName("Farah"), 5: byName("Rohani") };
   console.log(`Demo profile ${PROFILE_ID} reset.`);
 
+  // Accounts first: reading the receipts can take a while, and Home should not look empty meanwhile.
+  const accounts = await seedLedger();
+
   // 1. Example receipts (with files) — these can have submitted/paid claims.
   const exampleIds = await uploadExamples();
 
   // 2. Hand-added entries across the year.
   const created = [];
+  const claimed = [];
   for (const [memberId, date, merchant, expenseType, rm, note] of entries) {
     const amountSen = rm * 100;
     const r = await j("POST", "/api/receipts/manual", {
@@ -175,8 +244,9 @@ async function main() {
       patientMemberId: MEMBER[memberId],
       lineItems: [{ description: note, quantity: 1, unitPriceSen: amountSen, amountSen, expenseType }],
     });
-    created.push({ id: r.id, date });
-    process.stdout.write(`\rcreated ${created.length}/${entries.length}`);
+    if (wasClaimed([memberId, date, merchant, expenseType])) claimed.push([r.id, [memberId, date, merchant, expenseType, rm, note]]);
+    else created.push({ id: r.id, date });
+    process.stdout.write(`\rcreated ${created.length + claimed.length}/${entries.length}`);
   }
   console.log();
 
@@ -237,7 +307,12 @@ async function main() {
   }
   console.log(`relief records: ${filed} filed, ${kept - filed} kept, rest planned.`);
 
-  await seedLedger();
+  for (const [id, entry] of claimed) await claimAtTheTime(id, entry);
+  console.log(`claimed and paid during the year: ${claimed.length} entries.`);
+  await payReceipts(accounts);
+
+  // The first two steps of the tax journey are done.
+  for (const step of [2, 3]) await j("POST", "/api/progress", { step });
 
   const summary = await j("GET", "/api/summary?year=2026");
   const rm2 = (sen) => `RM${(sen / 100).toFixed(2)}`;
@@ -260,99 +335,175 @@ async function main() {
 const pad2 = (n) => String(n).padStart(2, "0");
 const isoDay = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 
+const LEDGER_START = "2025-01-01";
+// What each account holds today; its opening balance is worked out from this.
+const BALANCE_TODAY = { cash: 14000, maybank: 1291350, cimb: 1480000, asnb: 1340000, tng: 6420, debit: 218000, loan: -1324000, wise: 58500 };
+
+const SPEND_CATEGORY = { childcare_fee: "family", book: "education", skills_course: "education", computer_device: "shopping", sports_membership: "entertainment", sports_attire: "shopping", tourist_attraction_entry: "entertainment" };
+
 async function seedLedger() {
   const post = (path, body) => j("POST", path, body);
   await j("PUT", "/api/currencies/USD", { rateToBase: 4.45 });
 
   const { accounts: existing } = await j("GET", "/api/accounts");
   const cash = existing.find((a) => a.type === "cash");
-  await j("PATCH", `/api/accounts/${cash.id}`, { openingSen: 18000 });
   const mk = (body) => post("/api/accounts", body);
-  const maybank = await mk({ name: "Maybank Current", type: "bank", openingSen: 350000, color: "#facc15" });
-  const cimb = await mk({ name: "CIMB Savings", type: "savings", openingSen: 1200000 });
-  const asnb = await mk({ name: "ASNB Amanah Saham", type: "investment", openingSen: 850000 });
-  const tng = await mk({ name: "Touch 'n Go eWallet", type: "prepaid", openingSen: 8540 });
-  const visa = await mk({ name: "Maybank Visa", type: "card", cardKind: "credit", openingSen: -124060, creditLimitSen: 800000 });
-  const debit = await mk({ name: "CIMB Debit", type: "card", cardKind: "debit", openingSen: 450000 });
-  const loan = await mk({ name: "Car loan", type: "outstanding", openingSen: -1840000, note: "Hire purchase, 9 years" });
-  const wise = await mk({ name: "Wise USD", type: "bank", currency: "USD", openingSen: 45000 });
+  const maybank = await mk({ name: "Maybank Current", type: "bank", openingSen: 0, color: "#facc15" });
+  const cimb = await mk({ name: "CIMB Savings", type: "savings", openingSen: 0 });
+  const asnb = await mk({ name: "ASNB Amanah Saham", type: "investment", openingSen: 0 });
+  const tng = await mk({ name: "Touch 'n Go eWallet", type: "prepaid", openingSen: 0 });
+  const visa = await mk({ name: "Maybank Visa", type: "card", cardKind: "credit", openingSen: 0, creditLimitSen: 800000 });
+  const debit = await mk({ name: "CIMB Debit", type: "card", cardKind: "debit", openingSen: 0 });
+  const loan = await mk({ name: "Car loan", type: "outstanding", openingSen: 0, note: "Hire purchase, 9 years" });
+  const wise = await mk({ name: "Wise USD", type: "bank", currency: "USD", openingSen: 0 });
+  const accounts = { cash, maybank, cimb, asnb, tng, visa, debit, loan, wise };
 
-  const trip = await post("/api/groups", { name: "Langkawi trip" });
-  const today = new Date();
-  today.setHours(12, 0, 0, 0);
-  const daysAgo = (n) => {
-    const d = new Date(today);
-    d.setDate(d.getDate() - n);
-    return d;
-  };
+  const group = async (name) => (await post("/api/groups", { name })).id;
+  const penang = await group("Penang trip 2025");
+  const raya = await group("Hari Raya 2026");
+  const langkawi = await group("Langkawi trip");
+  const today = isoDay(new Date());
+
   let seed = 7;
   const rnd = (n) => {
     seed = (seed * 9301 + 49297) % 233280;
     return Math.floor((seed / 233280) * n);
   };
-
   const tx = [];
-  const add = (daysBack, type, amountRM, accountId, o = {}) => {
-    if (daysBack < 0) return;
-    tx.push({ type, date: isoDay(daysAgo(daysBack)), amountSen: Math.round(amountRM * 100), accountId, ...o });
+  let cardDue = 0; // card spending since the last card payment
+  const add = (date, type, amountRM, account, o = {}) => {
+    if (date < LEDGER_START || date > today) return;
+    if (account === visa && type === "expense") cardDue += amountRM;
+    tx.push({ type, date, amountSen: Math.round(amountRM * 100), accountId: account.id, ...o });
+  };
+  const spend = (date, rm, account, categoryKey, note, groupId) => add(date, "expense", rm, account, { categoryKey, note, ...(groupId ? { groupId } : {}) });
+  const earn = (date, rm, categoryKey, note) => add(date, "income", rm, maybank, { categoryKey, note });
+  const move = (date, rm, from, to, note, o = {}) => add(date, "transfer", rm, from, { toAccountId: to.id, note, ...o });
+
+  // One-off events, by date.
+  const events = {
+    "2025-01-24": (d) => spend(d, 268, visa, "shopping", "School uniforms and shoes"),
+    "2025-03-12": (d) => spend(d, 1380, maybank, "transport", "Car insurance and road tax"),
+    "2025-03-25": (d) => spend(d, 640, visa, "shopping", "Baju Raya for the family"),
+    "2025-03-29": (d) => spend(d, 500, maybank, "family", "Duit Raya"),
+    "2025-05-10": (d) => spend(d, 365, visa, "transport", "Car service"),
+    "2025-06-06": (d) => spend(d, 520, visa, "travel", "Hotel in George Town, 2 nights", penang),
+    "2025-06-07": (d) => (spend(d, 118, debit, "food", "Char kway teow and cendol", penang), spend(d, 60, cash, "travel", "Penang Hill tickets", penang)),
+    "2025-06-08": (d) => spend(d, 96, visa, "transport", "Petrol and tolls home", penang),
+    "2025-09-16": (d) => spend(d, 899, visa, "shopping", "Washing machine"),
+    "2025-11-15": (d) => spend(d, 390, visa, "transport", "Car service"),
+    "2025-12-19": (d) => earn(d, 5000, "bonus", "Year-end bonus, Acme Sdn Bhd"),
+    "2025-12-27": (d) => spend(d, 412, visa, "education", "School fees and books"),
+    "2026-01-12": (d) => earn(d, 486, "investment_income", "ASNB dividend"),
+    "2026-03-10": (d) => spend(d, 1420, maybank, "transport", "Car insurance and road tax"),
+    "2026-03-14": (d) => spend(d, 720, visa, "shopping", "Baju Raya for the family", raya),
+    "2026-03-18": (d) => spend(d, 345, debit, "groceries", "Raya cooking and kuih", raya),
+    "2026-03-20": (d) => spend(d, 600, maybank, "family", "Duit Raya", raya),
+    "2026-05-16": (d) => spend(d, 410, visa, "transport", "Car service"),
+    "2026-08-29": (d) => spend(d, 620, visa, "travel", "Flights to Langkawi", langkawi),
+    "2026-10-23": (d) => spend(d, 540, visa, "travel", "Hotel in Langkawi, 2 nights", langkawi),
+    "2026-10-24": (d) => (spend(d, 96, debit, "food", "Seafood dinner", langkawi), spend(d, 38, cash, "transport", "Taxi", langkawi)),
+    "2026-11-07": (d) => move(d, 100, maybank, wise, "To Wise", { toAmountSen: 2250 }),
   };
 
-  // Four months back, a day at a time.
-  const SPAN = 125;
-  for (let back = SPAN; back >= 0; back--) {
-    const d = daysAgo(back);
-    const dom = d.getDate();
-    const dow = d.getDay();
-    if (dom === 3) add(back, "expense", 189, maybank.id, { categoryKey: "telco_internet", note: "Unifi + mobile" });
-    if (dom === 5) add(back, "expense", 146 + rnd(40), maybank.id, { categoryKey: "utilities", note: "TNB and water" });
-    if (dom === 12) add(back, "transfer", 1280, maybank.id, { toAccountId: loan.id, note: "Car loan instalment" });
-    if (dom === 27) add(back, "transfer", 800, maybank.id, { toAccountId: cimb.id, note: "Monthly saving" });
-    if (dom === 28) add(back, "transfer", 600, maybank.id, { toAccountId: visa.id, note: "Card payment" });
-    if (dom === 15 && back > 20) add(back, "transfer", 200, cimb.id, { toAccountId: asnb.id, note: "ASNB top-up" });
-    if (dow === 0) add(back, "transfer", 90, maybank.id, { toAccountId: tng.id, note: "Top up eWallet" });
-    if (dow === 6) add(back, "expense", 120 + rnd(90), debit.id, { categoryKey: "groceries", note: "Weekly groceries, Jaya Grocer" });
+  for (let date = LEDGER_START; date <= today; date = plusDays(date, 1)) {
+    const dom = Number(date.slice(8));
+    const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
+    if (dom === 3) spend(date, 189, maybank, "telco_internet", "Unifi + mobile");
+    if (dom === 4) spend(date, 400, maybank, "family", "Allowance for Mak");
+    if (dom === 5) spend(date, 146 + rnd(40), maybank, "utilities", "TNB and water");
+    if (dom === 6) spend(date, 280, maybank, "education", "Danish tuition and school bus");
+    if (dom === 8) spend(date, 235, maybank, "other", "Family takaful");
+    if (dom === 12) move(date, 780, maybank, loan, "Car loan instalment");
+    if (dom === 15) move(date, 200, cimb, asnb, "ASNB top-up");
+    if (dom === 27) move(date, 1200, maybank, cimb, "Monthly saving");
+    if (dom === 2) move(date, 1150, maybank, debit, "Groceries and clinic money");
+    if (dom === 9 || dom === 23) spend(date, 85 + rnd(40), visa, "transport", "Petrol, Petronas");
+    if (dow === 0) move(date, 75, maybank, tng, "Top up eWallet");
+    if (dow === 6) spend(date, 120 + rnd(90), debit, "groceries", "Weekly groceries, Jaya Grocer");
     if (dow >= 1 && dow <= 5) {
-      add(back, "expense", 8 + rnd(10), tng.id, { categoryKey: "food", note: ["Nasi lemak", "Mee goreng", "Kopi + roti", "Chicken rice", "Lunch at mamak"][rnd(5)] });
-      if (rnd(3) === 0) add(back, "expense", 4 + rnd(9), tng.id, { categoryKey: "transport", note: ["Parking", "Toll", "LRT top-up"][rnd(3)] });
+      spend(date, 8 + rnd(10), tng, "food", ["Nasi lemak", "Mee goreng", "Kopi + roti", "Chicken rice", "Lunch at mamak"][rnd(5)]);
+      if (rnd(3) === 0) spend(date, 4 + rnd(9), tng, "transport", ["Parking", "Toll", "LRT top-up"][rnd(3)]);
     }
-    if (dow === 0 && rnd(2) === 0) add(back, "expense", 55 + rnd(120), visa.id, { categoryKey: "food", note: "Family dinner" });
-    if (rnd(14) === 0) add(back, "expense", 40 + rnd(210), visa.id, { categoryKey: "shopping", note: ["Shopee order", "Uniqlo", "Watsons", "Daiso"][rnd(4)] });
-    if (rnd(20) === 0) add(back, "expense", 28 + rnd(60), visa.id, { categoryKey: "entertainment", note: ["Cinema", "Netflix + Spotify", "Bowling"][rnd(3)] });
-    if (rnd(30) === 0) add(back, "income", 80 + rnd(300), maybank.id, { categoryKey: "freelance", note: "Side project" });
+    if (dow === 0 && rnd(2) === 0) spend(date, 55 + rnd(90), visa, "food", "Family dinner");
+    if (rnd(16) === 0) spend(date, 40 + rnd(160), visa, "shopping", ["Shopee order", "Uniqlo", "Watsons", "Daiso"][rnd(4)]);
+    if (rnd(24) === 0) spend(date, 28 + rnd(60), visa, "entertainment", ["Cinema", "Bowling", "Zoo day out"][rnd(3)]);
+    if (rnd(30) === 0) earn(date, 80 + rnd(300), "freelance", "Side project");
+    events[date]?.(date);
+    for (const [day, merchant, rm, category, back] of lastYear) {
+      if (day === date) spend(date, rm, debit, category, merchant);
+      if (plusDays(day, 17) === date) earn(date, back, "refund", `Acme claim, ${merchant}`);
+    }
+    // The card is paid in full every month, with the Netflix and phone instalments it carries.
+    if (dom === 28) {
+      const netflix = 54.9;
+      const phone = date >= "2026-09-08" ? 200 : 0;
+      move(date, cardDue + netflix + phone, maybank, visa, "Card payment");
+      cardDue = 0;
+    }
   }
-  // A trip with a group, in USD and RM.
-  add(40, "expense", 620, visa.id, { categoryKey: "travel", note: "Flights to Langkawi", groupId: trip.id });
-  add(39, "expense", 540, visa.id, { categoryKey: "travel", note: "Hotel, 2 nights", groupId: trip.id });
-  add(38, "expense", 96, debit.id, { categoryKey: "food", note: "Seafood dinner", groupId: trip.id });
-  add(37, "expense", 38, cash.id, { categoryKey: "transport", note: "Taxi", groupId: trip.id });
-  add(30, "transfer", 100, maybank.id, { toAccountId: wise.id, note: "To Wise", toAmountSen: 2250 });
-  add(2, "expense", 75, tng.id, { categoryKey: "medical", note: "Pharmacy" });
 
   // Salary, rent and a subscription repeat on their own; a phone is paid in instalments.
-  const monthStart = (back, day) => isoDay(new Date(today.getFullYear(), today.getMonth() - back, day));
-  await post("/api/recurring", { type: "income", amountSen: 748000, accountId: maybank.id, categoryKey: "salary", note: "Salary, Acme Sdn Bhd", frequency: "monthly", startDate: monthStart(4, 1) });
-  await post("/api/recurring", { type: "expense", amountSen: 165000, accountId: maybank.id, categoryKey: "housing", note: "Rent", frequency: "monthly", startDate: monthStart(4, 2) });
-  await post("/api/recurring", { type: "expense", amountSen: 5490, accountId: visa.id, categoryKey: "entertainment", note: "Netflix", frequency: "monthly", startDate: monthStart(4, 15) });
-  await post("/api/instalments", { name: "New phone", totalSen: 240000, months: 12, startDate: monthStart(3, 8), accountId: visa.id, categoryKey: "shopping" });
+  const rule = (type, rm, account, categoryKey, note, startDate, endDate) =>
+    post("/api/recurring", { type, amountSen: Math.round(rm * 100), accountId: account.id, categoryKey, note, frequency: "monthly", startDate, ...(endDate ? { endDate } : {}) });
+  await rule("income", 7100, maybank, "salary", "Salary, Acme Sdn Bhd (2025)", "2025-01-01", "2025-12-31");
+  await rule("income", 7480, maybank, "salary", "Salary, Acme Sdn Bhd", "2026-01-01");
+  await rule("expense", 1900, maybank, "housing", "Rent", "2025-01-02");
+  await rule("expense", 54.9, visa, "entertainment", "Netflix", "2025-01-15");
+  await post("/api/instalments", { name: "New phone", totalSen: 240000, months: 12, startDate: "2026-09-08", accountId: visa.id, categoryKey: "shopping" });
   for (const [category, limit] of [["food", 60000], ["groceries", 80000], ["shopping", 30000], ["entertainment", 15000]]) {
     await post("/api/budgets", { category, limitSen: limit });
   }
 
-  let made = 0;
-  for (const body of tx) {
-    await post("/api/transactions", body);
-    made++;
-  }
-  console.log(`ledger: 9 accounts, ${made} transactions, 1 group, 3 recurring rules, 1 instalment plan, 4 budgets.`);
+  for (const body of tx) await post("/api/transactions", body);
+  console.log(`ledger: 9 accounts, ${tx.length} transactions since ${LEDGER_START}, 3 groups, 4 recurring rules, 1 instalment plan, 4 budgets.`);
+  await settleBalances(accounts);
 
+  const now = new Date();
   const goal = async (name, targetRM, savedRM, account, months) => {
-    const { goal } = await post("/api/goals", { name, targetSen: targetRM * 100, accountId: account.id, targetDate: isoDay(new Date(today.getFullYear(), today.getMonth() + months, 1)) });
+    const { goal } = await post("/api/goals", { name, targetSen: targetRM * 100, accountId: account.id, targetDate: isoDay(new Date(now.getFullYear(), now.getMonth() + months, 1)) });
     if (savedRM) await post(`/api/goals/${goal.id}/contribute`, { amountSen: savedRM * 100 });
   };
   await goal("Emergency fund", 20000, 6000, cimb, 14);
   await goal("Umrah", 15000, 2500, cimb, 20);
   await goal("New laptop", 4500, 900, maybank, 6);
   console.log("goals: 3 created.");
+  return accounts;
+}
+
+/** Set opening balances so that today's balances are the ones in BALANCE_TODAY. */
+async function settleBalances(accounts) {
+  const { accounts: now } = await j("GET", "/api/accounts");
+  for (const [key, want] of Object.entries(BALANCE_TODAY)) {
+    const a = now.find((x) => x.id === accounts[key].id);
+    const openingSen = a.openingSen + want - a.balanceSen;
+    if (openingSen !== a.openingSen) await j("PATCH", `/api/accounts/${a.id}`, { openingSen });
+  }
+}
+
+/** Pay each checked receipt from an account, and bank the claims that were paid. The unchecked ones stay unassigned. */
+async function payReceipts(accounts) {
+  const { receipts } = await j("GET", "/api/receipts?status=checked");
+  for (const r of receipts) {
+    const paidFrom = r.totalSen >= 50000 ? accounts.cimb : accounts.debit;
+    const t = await j("POST", "/api/transactions/from-receipt", { receiptId: r.id, accountId: paidFrom.id });
+    const detail = await j("GET", `/api/receipts/${r.id}`);
+    await j("PATCH", `/api/transactions/${t.id}`, { categoryKey: SPEND_CATEGORY[detail.lineItems[0]?.expenseType] ?? "medical" });
+  }
+  const today = isoDay(new Date());
+  for (const c of await j("GET", "/api/claims?status=paid")) {
+    const day = plusDays(c.receiptDate, 17);
+    await j("POST", "/api/transactions", {
+      type: "income",
+      date: day < today ? day : today,
+      amountSen: c.amountSen,
+      accountId: accounts.maybank.id,
+      categoryKey: "refund",
+      note: `${c.channel === "insurance" ? "Insurance" : "Acme"} claim, ${c.merchantName}`,
+    });
+  }
+  await settleBalances(accounts);
+  console.log(`paid ${receipts.length} receipts from accounts.`);
 }
 
 main().catch((e) => {
