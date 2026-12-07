@@ -8,7 +8,7 @@ import { scheduleDemoFill } from "../demo/autoFill.js";
 import { ensureLedgerDefaults } from "../finance/defaults.js";
 import { env } from "../config/env.js";
 import { cancelQueuedExtractionsFor } from "../ai/extractReceipt.js";
-import { isRealDate } from "../lib/dates.js";
+import { isRealDate, runAsOf, today } from "../lib/dates.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
 import { AppError, conflict, notFound } from "../lib/errors.js";
 import { DEFAULT_USER_ID, runAsUser } from "../lib/userContext.js";
@@ -16,6 +16,8 @@ import { DEFAULT_USER_ID, runAsUser } from "../lib/userContext.js";
 /** Cookie the web app sets to say which profile it is acting for (so <img>/<iframe> file URLs work too). */
 export const PROFILE_COOKIE = "jimatku_profile";
 export const PROFILE_HEADER = "x-profile-id";
+/** The sample-data script sends this to add past receipts and claims on the day they happened. Demo profile only. */
+export const DEMO_TODAY_HEADER = "x-demo-today";
 
 interface UserRow {
   id: number;
@@ -50,6 +52,8 @@ function readCookie(req: Request, name: string): string | undefined {
 
 const userExists = (id: number) => db.prepare("SELECT 1 FROM users WHERE id = ?").get(id) !== undefined;
 
+const isDemo = (id: number) => db.prepare("SELECT 1 FROM users WHERE id = ? AND is_demo = 1").get(id) !== undefined;
+
 /**
  * Pick the profile for an /api request: the X-Profile-Id header, else the cookie, else
  * the default profile (tests and scripts). A named profile that does not exist is a 404 so
@@ -68,7 +72,9 @@ export function profileContext(req: Request, _res: Response, next: NextFunction)
       next(notFound("profile_not_found", "that profile no longer exists"));
       return;
     }
-    runAsUser(id, next);
+    const asOf = req.header(DEMO_TODAY_HEADER);
+    if (asOf && isRealDate(asOf) && asOf <= today() && isDemo(id)) runAsUser(id, () => runAsOf(asOf, next));
+    else runAsUser(id, next);
     return;
   }
   if (userExists(DEFAULT_USER_ID)) {

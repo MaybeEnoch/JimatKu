@@ -4,10 +4,13 @@ import { useTranslation } from "react-i18next";
 import { api } from "./api/client";
 import { BankIcon, HomeIcon, MoonIcon, PercentIcon, RefreshIcon, SettingsIcon, SunIcon } from "./components/Icons";
 import ProfilePicker from "./components/ProfilePicker";
+import Tour from "./components/Tour";
 import { Button, ErrorBanner, ToastProvider, useConfirm, useToast } from "./components/ui";
 import { AppStateProvider, useAppState } from "./lib/appState";
 import { navigate, useRoute, type Route } from "./lib/router";
 import { useTheme } from "./lib/theme";
+import { startTour } from "./lib/tour";
+import AboutPage from "./pages/AboutPage";
 import HomePage from "./pages/HomePage";
 import AccountsPage from "./pages/AccountsPage";
 import SettingsPage from "./pages/SettingsPage";
@@ -49,6 +52,7 @@ function tabOf(route: Route): Tab {
     case "insurance":
     case "profile":
     case "statement":
+    case "about":
       return "settings";
     default:
       return "home"; // Insights (#/dashboard), snap and unknown pages hang off Home
@@ -80,7 +84,7 @@ export default function App() {
 
 function Shell() {
   const route = useRoute();
-  const { gate, profile, profileError, reload } = useAppState();
+  const { gate, profile, profileError, reload, activeProfile } = useAppState();
   const active = tabOf(route);
   // The profile picker is a full-width screen of its own, without the navigation.
   const picking = gate === "pick";
@@ -106,7 +110,11 @@ function Shell() {
               </div>
             </div>
           ) : gate === "loading" ? null : gate === "pick" ? (
-            <ProfilePicker />
+            route.name === "about" ? (
+              <AboutPage />
+            ) : (
+              <ProfilePicker />
+            )
           ) : (
             <>
               {active === "tax" && <TaxTabs current={taxTabOf(route)} />}
@@ -120,6 +128,7 @@ function Shell() {
         </main>
       </div>
       {gate === "ready" && <BottomNav active={active} />}
+      {gate === "ready" && activeProfile?.isDemo && <Tour />}
     </div>
   );
 }
@@ -185,6 +194,8 @@ function Page({ route }: { route: Route }) {
       return <PolicyPage kind="insurance" />;
     case "profile":
       return <ProfilePage />;
+    case "about":
+      return <AboutPage />;
     default:
       return (
         <div className="card p-8 text-center">
@@ -222,7 +233,7 @@ function Header() {
   const reset = async () => {
     const ok = await confirm({
       title: t("header.resetDemo") + "?",
-      body: t("resetBody"),
+      body: t("header.resetBody"),
       confirmLabel: t("header.resetDemo"),
       danger: true,
     });
@@ -232,7 +243,7 @@ function Header() {
       const { profile: fresh } = await api.resetDemoProfile(activeProfile.id);
       await refreshProfiles();
       chooseProfile(fresh.id);
-      toast.success(t("resetDone"));
+      toast.success(t("header.resetDone"));
       navigate("/");
     } catch (e) {
       toast.error((e as Error).message);
@@ -417,6 +428,18 @@ function SideNav({ active, showLinks }: { active: Tab; showLinks: boolean }) {
             );
           })}
         </nav>
+      )}
+      {showLinks && (
+        <div className="mt-auto flex flex-col items-start px-3 pb-4 text-sm font-semibold text-ink-soft">
+          {activeProfile?.isDemo && (
+            <button type="button" className="min-h-10 rounded-xl px-3 hover:bg-brand-50 hover:text-brand-700" onClick={startTour}>
+              {t("tour.start")}
+            </button>
+          )}
+          <a href="#/about" className="flex min-h-10 items-center rounded-xl px-3 hover:bg-brand-50 hover:text-brand-700">
+            {t("about.title")}
+          </a>
+        </div>
       )}
     </aside>
   );

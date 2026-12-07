@@ -68,7 +68,7 @@ function SummaryCards() {
     { label: t("dash.taxReliefYa", { ya: data.year }), sen: data.reliefSen, tone: "violet", icon: <ReceiptIcon className="h-5 w-5" /> },
   ] as const;
   return (
-    <section>
+    <section data-tour="overall">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {tiles.map((t, i) => (
           <StatTile key={t.label} label={t.label} sen={t.sen} tone={t.tone} icon={t.icon} delay={i * 0.05} />

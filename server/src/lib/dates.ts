@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { env } from "../config/env.js";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -47,8 +48,23 @@ export function ageOn(dob: string, date: string): number {
   return age;
 }
 
-/** Today in Asia/Kuala_Lumpur, or env.JIMATKU_TODAY when set. */
+const asOf = new AsyncLocalStorage<string>();
+
+/** Run `fn` as if today were `date`: the Demo profile's history goes through the normal claim rules on the day it happened. */
+export function runAsOf<T>(date: string, fn: () => T): T {
+  return asOf.run(date, fn);
+}
+
+/** The time to store on a claim: now, or noon (Kuala Lumpur) on the day given to `runAsOf`. */
+export function nowIso(): string {
+  const date = asOf.getStore();
+  return date ? `${date}T04:00:00.000Z` : new Date().toISOString();
+}
+
+/** Today in Asia/Kuala_Lumpur, the day given to `runAsOf`, or env.JIMATKU_TODAY when set. */
 export function today(): string {
+  const date = asOf.getStore();
+  if (date) return date;
   if (env.JIMATKU_TODAY) return env.JIMATKU_TODAY;
   // UTC+8: shift the UTC timestamp 8 hours forward and take the date part
   const shifted = new Date(Date.now() + 8 * 3600 * 1000);

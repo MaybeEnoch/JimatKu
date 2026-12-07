@@ -16,6 +16,7 @@ Malaysian employees leave money on the table because the rules are spread across
 - **Real YA2026 relief table** with shared pools (for example medical expenses and their sub-limits), relationships (self, spouse, child, parent) and the marginal-rate estimate of tax saved.
 - **Four tabs.** **Home** shows one period at a time (a month by default, or a year) with its totals, as Transactions or as Insights: charts filtered by category and account. It has a round + button to scan a receipt or add an expense, income or transfer. **Accounts** holds cash, bank, card, savings, top-up, investment and outstanding-balance accounts with your net assets (what you own minus what you owe), plus savings Goals that reserve money in an account (Add and Withdraw). **Tax** has Journey, Overall and Receipts. **Settings** shows your profile and manages accounts, family, groups, receipts, budgets, currencies, categories, recurring transactions, instalments, claim-back packs, statement import and data export/import. Light and dark themes (sun and moon icon in the header).
 - **Tax dashboard and reminders.** Money still to claim, received, and estimated tax saved; balances per benefit, insured person and relief pool; claim deadlines and "spend by 31 Dec" reminders; claims move from pending to submitted to paid.
+- **Guided tour and About page.** Opening the Demo profile starts a seven-step tour that lights up one part of the app at a time; replay it from the sidebar or the About page. **About JimatKu** (sidebar, Settings, or "What is JimatKu?" on the first screen) explains the app and its features.
 
 ## Run it
 
@@ -42,7 +43,7 @@ Open http://localhost:5173. The first screen asks **who's using JimatKu**:
 
 Each profile keeps its own receipts, policies, claims and files. Real profiles live only in `server/data/` (gitignored), never in Git. There is no login: anyone who can open the app can open any profile, so keep a real-profile server to yourself.
 
-For a fully loaded demo (about 45 receipts, claims in every state, nine accounts, months of transactions, goals, budgets and a recurring salary), run `npm run seed:demo` in `server/` with the API running. It resets and fills the Demo profile only.
+For a fully loaded demo (about 45 receipts, claims in every state, nine accounts, transactions from January 2025 to today, goals, budgets and a recurring salary), run `npm run seed:demo` in `server/` with the API running. It resets and fills the Demo profile only.
 
 **Works offline.** Without an API key (or with ILMU AI unreachable) the header shows "Offline demo mode" and every example receipt and demo policy file still works: their saved readings are matched by the file's SHA-256, so even a renamed example works. Other files then fail with a clear message and can be entered manually.
 
@@ -82,7 +83,7 @@ The public site is one shared Demo profile: do not upload personal documents the
 | both | `npm run build` | Type-check and build |
 | both | `npm test` | Unit and API tests (the server tests never read `server/.env`) |
 | `server/` | `npm run reset` | Delete **every** profile and uploaded file, then re-seed the Demo (as profile 1) |
-| `server/` | `npm run seed:demo` | Fill the Demo profile with a full year of sample data (API must be running) |
+| `server/` | `npm run seed:demo` | Fill the Demo profile with sample data from January 2025 to today (API must be running) |
 | `server/` | `npm run smoke` | End-to-end check against the running server; **resets all profiles' data**. Prints `SMOKE OK`. Set `JIMATKU_URL` for another address. |
 
 ## Demo

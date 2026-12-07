@@ -7,6 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { api, ApiError, type ProfileSummary } from "../api/client";
 import type { AiStatus, ProfileResponse } from "../api/types";
 import i18n, { isLanguage } from "../i18n";
+import { navigate, parseRoute } from "./router";
 import { PROFILE_KEY, readActiveProfile, writeActiveProfile } from "./profileStore";
 
 /** loading: asking the server · pick: show the profile picker · ready: a profile is open. */
@@ -131,7 +132,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setVersion((v) => v + 1);
   }, []);
 
-  const openPicker = useCallback(() => setPickerOpen(true), []);
+  const openPicker = useCallback(() => {
+    if (parseRoute(window.location.hash).name === "about") navigate("/"); // About also shows without a profile, so it would hide the picker
+    setPickerOpen(true);
+  }, []);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
   const list = profiles ?? [];

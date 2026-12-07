@@ -40,6 +40,7 @@ export type Route =
   | { name: "handbook" }
   | { name: "insurance" }
   | { name: "profile" }
+  | { name: "about" }
   | { name: "not_found"; path: string };
 
 export function parseRoute(hash: string): Route {
@@ -66,6 +67,7 @@ export function parseRoute(hash: string): Route {
   if (head === "handbook" && n === 1) return { name: "handbook" };
   if (head === "insurance" && n === 1) return { name: "insurance" };
   if (head === "profile" && n === 1) return { name: "profile" };
+  if (head === "about" && n === 1) return { name: "about" };
   return { name: "not_found", path };
 }
 

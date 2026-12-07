@@ -135,3 +135,33 @@ describe("profiles API", () => {
     expect(count).toBe(0);
   });
 });
+
+describe("X-Demo-Today", () => {
+  const addGpVisit = async (profileId: number, date: string, asOf?: string) => {
+    const me = await get("/api/profile", profileId);
+    const headers = { ...as(profileId), ...(asOf ? { "X-Demo-Today": asOf } : {}) };
+    const created = await testRequest(app)
+      .post("/api/receipts/manual")
+      .set(headers)
+      .send({ date, merchantName: "Klinik Ujian", totalSen: 6000, patientMemberId: me.body.members[0].id, lineItems: [{ description: "Consultation", quantity: 1, unitPriceSen: 6000, amountSen: 6000, expenseType: "gp_consultation" }] });
+    expect(created.status).toBe(201);
+    const confirmed = await testRequest(app).post(`/api/receipts/${created.body.id}/confirm`).set(headers).send({});
+    expect(confirmed.status).toBe(200);
+    return (await get(`/api/receipts/${created.body.id}`, profileId)).body.currentCheck;
+  };
+
+  it("checks a past receipt on its own day, for the Demo profile only", async () => {
+    const { profile: demo } = (await testRequest(app).post("/api/profiles/demo")).body;
+    const late = await addGpVisit(demo.id, "2026-01-12");
+    expect(late.insurancePaysSen + late.companyPaysSen).toBe(0);
+    const onTime = await addGpVisit(demo.id, "2026-01-13", "2026-01-16");
+    expect(onTime.insurancePaysSen + onTime.companyPaysSen).toBe(6000);
+  });
+
+  it("is ignored for other profiles", async () => {
+    const p = await createProfile("Header Test");
+    await testRequest(app).post("/api/progress").set({ ...as(p.id), "X-Demo-Today": "2026-01-16" }).send({ step: 2 });
+    const row = db.prepare("SELECT completed_at FROM lesson_progress WHERE user_id = ?").get(p.id) as { completed_at: string };
+    expect(row.completed_at).not.toBe("2026-01-16");
+  });
+});
