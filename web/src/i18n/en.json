@@ -766,6 +766,7 @@
     "delete": "Delete",
     "account": {
       "addTitle": "Add an account",
+      "addNew": "Add new account",
       "editTitle": "Edit account",
       "name": "Name",
       "namePlaceholder": "e.g. Maybank Savings",
@@ -837,7 +838,7 @@
     "noMatch": "Nothing matches.",
     "emptyTitle": "No transactions yet",
     "emptyBody": "Tap the + button to scan a receipt or add your first expense.",
-    "emptyNoAccount": "Add an account in the Accounts tab first, then tap + to log spending.",
+    "emptyNoAccount": "Tap + to scan a receipt or log spending. You can add your first account as you go.",
     "daySpent": "Spent {{amount}}",
     "showMore": "Show {{count}} more",
     "from": "from {{account}}",

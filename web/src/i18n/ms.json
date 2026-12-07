@@ -766,6 +766,7 @@
     "delete": "Padam",
     "account": {
       "addTitle": "Tambah akaun",
+      "addNew": "Tambah akaun baharu",
       "editTitle": "Edit akaun",
       "name": "Nama",
       "namePlaceholder": "cth. Maybank Simpanan",
@@ -837,7 +838,7 @@
     "noMatch": "Tiada yang sepadan.",
     "emptyTitle": "Belum ada transaksi",
     "emptyBody": "Tekan butang + untuk mengimbas resit atau tambah perbelanjaan pertama anda.",
-    "emptyNoAccount": "Tambah akaun di tab Akaun dahulu, kemudian tekan + untuk merekod perbelanjaan.",
+    "emptyNoAccount": "Tekan + untuk imbas resit atau catat perbelanjaan. Anda boleh tambah akaun pertama semasa mengisi.",
     "daySpent": "Belanja {{amount}}",
     "showMore": "Tunjuk {{count}} lagi",
     "from": "daripada {{account}}",

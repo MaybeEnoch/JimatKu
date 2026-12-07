@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, type Account, type Category, type InstalmentPlan } from "../../api/client";
+import AccountSelect from "../../components/AccountSelect";
 import { Button, EmptyState, ErrorBanner, Field, Modal, MoneyInput, Pill, ProgressBar, SkeletonList, useConfirm, useToast } from "../../components/ui";
 import { useLoad } from "../../lib/appState";
 import { formatDate, formatMoney } from "../../lib/format";
@@ -8,7 +9,7 @@ import { categoryLabel, todayIso } from "../../lib/ledger";
 import { AddButton, errorText } from "./shared";
 
 /** A purchase paid over several months: one transaction per month, the last one takes the rounding. */
-export default function InstalmentsSection({ accounts, categories }: { accounts: Account[]; categories: Category[] }) {
+export default function InstalmentsSection({ accounts, categories, currencies, onAccountsChanged }: { accounts: Account[]; categories: Category[]; currencies: string[]; onAccountsChanged: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const { confirm, dialog } = useConfirm();
@@ -59,13 +60,13 @@ export default function InstalmentsSection({ accounts, categories }: { accounts:
         ))}
       </ul>
       <AddButton label={t("instalments.add")} onClick={() => setAdding(Date.now())} />
-      {adding !== null && <InstalmentModal key={adding} accounts={accounts} categories={categories} onClose={() => setAdding(null)} onSaved={plans.refresh} />}
+      {adding !== null && <InstalmentModal key={adding} accounts={accounts} categories={categories} currencies={currencies} onAccountsChanged={onAccountsChanged} onClose={() => setAdding(null)} onSaved={plans.refresh} />}
       {dialog}
     </div>
   );
 }
 
-function InstalmentModal({ accounts, categories, onClose, onSaved }: { accounts: Account[]; categories: Category[]; onClose: () => void; onSaved: () => void }) {
+function InstalmentModal({ accounts, categories, currencies, onAccountsChanged, onClose, onSaved }: { accounts: Account[]; categories: Category[]; currencies: string[]; onAccountsChanged: () => void; onClose: () => void; onSaved: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const live = accounts.filter((a) => !a.archived);
@@ -130,13 +131,7 @@ function InstalmentModal({ accounts, categories, onClose, onSaved }: { accounts:
         {total && Number.isInteger(n) && n >= 2 && <p className="text-xs font-semibold text-ink-soft">{t("instalments.preview", { amount: formatMoney(Math.floor(total / n), cur), months: n })}</p>}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t("money.tx.paidFrom")} htmlFor="ins-acc">
-            <select id="ins-acc" className="input-base" value={accountId} onChange={(e) => setAccountId(Number(e.target.value))}>
-              {live.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
+            <AccountSelect id="ins-acc" accounts={live} value={accountId} currencies={currencies} onChange={setAccountId} onAccountsChanged={onAccountsChanged} />
           </Field>
           <Field label={t("money.tx.category")} htmlFor="ins-cat">
             <select id="ins-cat" className="input-base" value={categoryKey} onChange={(e) => setCategoryKey(e.target.value)}>

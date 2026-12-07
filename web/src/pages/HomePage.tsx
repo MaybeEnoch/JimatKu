@@ -121,7 +121,7 @@ export default function HomePage() {
       </div>
 
       {/* The round "+" : scan a receipt, or add an expense, income or transfer by hand. */}
-      <div className="fixed bottom-28 right-4 z-40 flex flex-col items-end gap-3 sm:right-8">
+      <div className="fixed bottom-[calc(5.875rem+env(safe-area-inset-bottom))] right-4 z-40 flex flex-col items-end gap-3 sm:bottom-28 sm:right-8 md:bottom-8">
         <AnimatePresence>
           {menu && (
             <motion.ul
@@ -140,7 +140,7 @@ export default function HomePage() {
                 ] as const
               ).map(({ id, label, Icon, tone, run }) => (
                 <li key={id} role="none">
-                  <button role="menuitem" onClick={() => (setMenu(false), run())} disabled={id !== "snap" && noAccounts} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-ink hover:bg-brand-50 disabled:opacity-40">
+                  <button role="menuitem" onClick={() => (setMenu(false), run())} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-ink hover:bg-brand-50">
                     <span className={`flex h-8 w-8 items-center justify-center rounded-full ${tone}`}>
                       <Icon className="h-4 w-4" />
                     </span>
@@ -173,11 +173,13 @@ export default function HomePage() {
           accounts={refs.accounts}
           categories={refs.categories}
           groups={refs.groups}
+          currencies={refs.currencyCodes}
+          onAccountsChanged={refs.refresh}
           onClose={() => setEditing(null)}
           onSaved={refresh}
         />
       )}
-      {paying && <PayReceiptModal key={paying.id} item={paying} accounts={refs.accounts} onClose={() => setPaying(null)} onSaved={refresh} />}
+      {paying && <PayReceiptModal key={paying.id} item={paying} accounts={refs.accounts} currencies={refs.currencyCodes} onAccountsChanged={refs.refresh} onClose={() => setPaying(null)} onSaved={refresh} />}
     </div>
   );
 }

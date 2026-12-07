@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ApiError, type Account, type Category, type FeedItem, type TxGroup, type TxType } from "../api/client";
 import { categoryLabel, todayIso } from "../lib/ledger";
+import AccountSelect from "./AccountSelect";
 import { Button, Field, Modal, MoneyInput, useConfirm, useToast } from "./ui";
 
 /** Add or edit an expense, income or transfer. Pass `item` to edit; `type` picks the first tab when adding. */
@@ -12,6 +13,8 @@ export default function TransactionModal({
   accounts,
   categories,
   groups,
+  currencies,
+  onAccountsChanged,
   onClose,
   onSaved,
 }: {
@@ -21,6 +24,8 @@ export default function TransactionModal({
   accounts: Account[];
   categories: Category[];
   groups: TxGroup[];
+  currencies: string[];
+  onAccountsChanged: () => void;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -149,24 +154,11 @@ export default function TransactionModal({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t(type === "transfer" ? "money.tx.fromAccount" : type === "income" ? "money.tx.intoAccount" : "money.tx.paidFrom")} htmlFor="tx-acc">
-            <select id="tx-acc" className="input-base" value={accountId} onChange={(e) => setAccountId(e.target.value ? Number(e.target.value) : "")}>
-              {live.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
+            <AccountSelect id="tx-acc" accounts={live} value={accountId} currencies={currencies} onChange={setAccountId} onAccountsChanged={onAccountsChanged} />
           </Field>
           {type === "transfer" ? (
             <Field label={t("money.tx.toAccount")} htmlFor="tx-to">
-              <select id="tx-to" className="input-base" value={toAccountId} onChange={(e) => setToAccountId(e.target.value ? Number(e.target.value) : "")}>
-                <option value="">{t("money.tx.choose")}</option>
-                {live.filter((a) => a.id !== accountId).map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
+              <AccountSelect id="tx-to" accounts={live} exclude={accountId} value={toAccountId} currencies={currencies} onChange={setToAccountId} onAccountsChanged={onAccountsChanged} />
             </Field>
           ) : (
             <Field label={t("money.tx.category")} htmlFor="tx-cat">

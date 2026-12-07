@@ -763,6 +763,7 @@
     "delete": "删除",
     "account": {
       "addTitle": "添加账户",
+      "addNew": "添加新账户",
       "editTitle": "编辑账户",
       "name": "名称",
       "namePlaceholder": "例如：Maybank 储蓄",
@@ -834,7 +835,7 @@
     "noMatch": "没有符合的记录。",
     "emptyTitle": "还没有交易",
     "emptyBody": "点击 + 按钮，扫描收据或添加第一笔支出。",
-    "emptyNoAccount": "请先在“账户”页添加账户，再点击 + 记账。",
+    "emptyNoAccount": "点按 + 扫描收据或记录支出，填写时即可添加第一个账户。",
     "daySpent": "支出 {{amount}}",
     "showMore": "再显示 {{count}} 条",
     "from": "来自 {{account}}",
