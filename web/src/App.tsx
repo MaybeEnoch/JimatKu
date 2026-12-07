@@ -128,8 +128,8 @@ function routeKey(route: Route): string {
   if (route.name === "receipt") return `receipt-${route.id}`;
   if (route.name === "journeyStep") return `journey-${route.step}`;
   if (route.name === "settings") return `settings-${route.section ?? "main"}`;
-  if (route.name === "accounts") return `accounts-${route.tab}`;
   if (route.name === "dashboard") return "home"; // same page, so the chosen period survives the switch
+  // Accounts and Goals share one key (the route name), so switching between them keeps the page and its data.
   return route.name;
 }
 

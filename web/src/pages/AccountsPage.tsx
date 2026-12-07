@@ -9,6 +9,7 @@ import { formatDate, formatMoney, formatRM } from "../lib/format";
 import { ACCOUNT_TYPES, accountKindLabel } from "../lib/ledger";
 import type { AccountsTab } from "../lib/router";
 import { useLedgerRefs } from "../lib/useLedgerRefs";
+import DateInput from "../components/DateInput";
 
 export default function AccountsPage({ tab }: { tab: AccountsTab }) {
   const { t } = useTranslation();
@@ -182,8 +183,8 @@ function GoalsList({ goals, loading, error, accounts, onChanged }: { goals: Goal
                 <ProgressBar value={Math.min(100, g.progressPercent)} className={done ? "bg-emerald-500" : "bg-brand-500"} height="h-2" />
                 <p className="mt-1 text-right text-[11px] font-semibold text-ink-faint">{g.progressPercent}%</p>
               </div>
-              <div className="flex gap-2">
-                <Button size="sm" className="flex-1" onClick={() => setContributing({ goal: g, sign: 1, n: Date.now() })}>
+              <div className="grid grid-cols-2 gap-2">
+                <Button size="sm" onClick={() => setContributing({ goal: g, sign: 1, n: Date.now() })}>
                   {t("goals.putAway")}
                 </Button>
                 <Button size="sm" variant="secondary" disabled={g.savedSen === 0} onClick={() => setContributing({ goal: g, sign: -1, n: Date.now() })}>
@@ -256,7 +257,7 @@ function GoalModal({ accounts, onClose, onSaved }: { accounts: Account[]; onClos
           <MoneyInput valueSen={target} onChangeSen={setTarget} aria-label={t("goals.target")} />
         </Field>
         <Field label={t("goals.targetDate")} htmlFor="goal-date">
-          <input id="goal-date" type="date" className="input-base" value={date} onChange={(e) => setDate(e.target.value)} />
+          <DateInput id="goal-date" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
         <Field label={t("goals.account")} hint={t("goals.accountHint")} htmlFor="goal-acc">
           <select id="goal-acc" className="input-base" value={accountId} onChange={(e) => setAccountId(e.target.value ? Number(e.target.value) : "")}>

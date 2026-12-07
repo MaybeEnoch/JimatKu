@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { Account, Category, Review } from "../api/client";
 import { formatDate, formatMoney } from "../lib/format";
 import { categoryLabel } from "../lib/ledger";
-import { ChevronRightIcon } from "./Icons";
+import FilterMenu from "./FilterMenu";
 import { EmptyState } from "./ui";
 
 /** Palette for category slices: distinct hues that hold up in light and dark. */
@@ -28,51 +28,28 @@ export default function Insights({
   accounts: Account[];
   categories: Category[];
   filters: InsightFilters;
-  onFilters: (f: InsightFilters) => void;
+  onFilters: (update: (f: InsightFilters) => InsightFilters) => void;
   emptyAction?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
   const activeFilters = filters.cats.length + filters.accs.length;
-  const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  const options = [...categories.filter((c) => c.kind === "expense"), ...categories.filter((c) => c.kind === "income")].map((c) => ({ value: c.key, label: categoryLabel(t, c.key, categories) }));
 
   return (
     <div className="space-y-5">
-      <section className="space-y-2">
-        <div className="flex items-center justify-between gap-4 px-1">
-          <button type="button" className="flex min-h-9 items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-brand-700" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-            {t("review.filters")}
-            {activeFilters > 0 && <span className="rounded-full bg-brand-100 px-2 py-0.5 text-xs font-bold text-brand-800">{activeFilters}</span>}
-            <ChevronRightIcon className={`h-4 w-4 transition-transform ${open ? "-rotate-90" : "rotate-90"}`} />
-          </button>
-          <a href="#/statement" className="text-sm font-bold text-brand-700 underline-offset-2 hover:underline">
-            {t("review.statementLink")}
-          </a>
-        </div>
-        {open && (
-          <div className="card space-y-4 p-4">
-            <ChipGroup title={t("review.categories")}>
-              {categories.map((c) => (
-                <Chip key={c.key} on={filters.cats.includes(c.key)} onClick={() => onFilters({ ...filters, cats: toggle(filters.cats, c.key) })}>
-                  {categoryLabel(t, c.key, categories)}
-                </Chip>
-              ))}
-            </ChipGroup>
-            <ChipGroup title={t("review.accounts")}>
-              {accounts.map((a) => (
-                <Chip key={a.id} on={filters.accs.includes(a.id)} onClick={() => onFilters({ ...filters, accs: toggle(filters.accs, a.id) })}>
-                  {a.name}
-                </Chip>
-              ))}
-            </ChipGroup>
-            {activeFilters > 0 && (
-              <button className="text-xs font-bold text-brand-700 hover:underline" onClick={() => onFilters(NO_FILTERS)}>
-                {t("review.clear")}
-              </button>
-            )}
-          </div>
-        )}
-      </section>
+      <div className="flex min-h-11 items-stretch justify-between gap-4">
+        <a href="#/statement" className="self-center px-1 text-sm font-bold text-brand-700 underline-offset-2 hover:underline">
+          {t("review.statementLink")}
+        </a>
+        <FilterMenu
+          categories={options}
+          accounts={accounts.map((a) => ({ value: a.id, label: a.name }))}
+          selectedCategories={filters.cats}
+          selectedAccounts={filters.accs}
+          onCategories={(cats) => onFilters((f) => ({ ...f, cats }))}
+          onAccounts={(accs) => onFilters((f) => ({ ...f, accs }))}
+        />
+      </div>
 
       {data && (data.count === 0 ? <EmptyState title={t("review.emptyTitle")} body={t("review.emptyBody")} action={activeFilters === 0 && emptyAction} /> : <Body data={data} categories={categories} />)}
     </div>
@@ -209,21 +186,3 @@ function Bars({ data }: { data: Review }) {
     </div>
   );
 }
-
-function ChipGroup({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-ink-faint">{title}</p>
-      <div className="flex flex-wrap gap-1.5">{children}</div>
-    </div>
-  );
-}
-
-function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${on ? "border-brand-600 bg-brand-600 text-white" : "border-stone-200 bg-white text-ink-soft hover:border-brand-300"}`}>
-      {children}
-    </button>
-  );
-}
-

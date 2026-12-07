@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { periodLabel, rangeFor, shiftAnchor } from "./period";
+import { clampToCurrentPeriod, periodLabel, rangeFor, shiftAnchor } from "./period";
 
 const d = (s: string) => {
   const [y, m, day] = s.split("-").map(Number);
@@ -37,10 +37,29 @@ describe("shiftAnchor", () => {
 });
 
 describe("periodLabel", () => {
-  it("names a month, a year and a range", () => {
-    expect(periodLabel("month", { from: "2026-12-01", to: "2026-12-31" }, "en-GB")).toBe("December 2026");
-    expect(periodLabel("year", { from: "2026-01-01", to: "2026-12-31" }, "en-GB")).toBe("2026");
-    expect(periodLabel("3m", { from: "2026-10-01", to: "2026-12-31" }, "en-GB")).toBe("Oct 2026 – Dec 2026");
-    expect(periodLabel("week", { from: "2026-12-07", to: "2026-12-13" }, "en-GB")).toBe("7 Dec 2026 – 13 Dec 2026");
+  it("names a month and a year", () => {
+    expect(periodLabel("month", d("2026-12-07"), "en-GB")).toBe("December 2026");
+    expect(periodLabel("year", d("2026-12-07"), "en-GB")).toBe("2026");
+  });
+});
+
+describe("clampToCurrentPeriod", () => {
+  const today = d("2026-07-07");
+  it("blocks future months and years, including December to January", () => {
+    expect(clampToCurrentPeriod("month", d("2026-08-01"), today)).toBe(today);
+    expect(clampToCurrentPeriod("year", d("2027-01-01"), today)).toBe(today);
+    const december = d("2026-12-07");
+    expect(clampToCurrentPeriod("month", shiftAnchor("month", december, 1), december)).toBe(december);
+  });
+  it("allows past periods and the whole current period", () => {
+    for (const [period, date] of [["month", "2026-06-30"], ["month", "2026-07-31"], ["year", "2025-12-31"], ["year", "2026-12-31"]] as const) {
+      const anchor = d(date);
+      expect(clampToCurrentPeriod(period, anchor, today)).toBe(anchor);
+    }
+  });
+  it("clamps a later month when switching from the current year to month view", () => {
+    const anchor = shiftAnchor("year", d("2025-12-01"), 1);
+    expect(clampToCurrentPeriod("year", anchor, today)).toBe(anchor);
+    expect(clampToCurrentPeriod("month", anchor, today)).toBe(today);
   });
 });

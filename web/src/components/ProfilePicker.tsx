@@ -4,6 +4,7 @@ import { api } from "../api/client";
 import { navigate } from "../lib/router";
 import { useAppState } from "../lib/appState";
 import { Button, ErrorBanner, Field, useConfirm, useToast } from "./ui";
+import DateInput from "./DateInput";
 
 /** "Who's using JimatKu?": pick a profile, open the Demo, or create a new empty profile. */
 export default function ProfilePicker() {
@@ -135,7 +136,7 @@ export default function ProfilePicker() {
               <input id="new-name" className="input-base" required maxLength={120} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </Field>
             <Field label={t("profiles.dob")} htmlFor="new-dob">
-              <input id="new-dob" type="date" className="input-base" required value={form.dob} onChange={(e) => setForm({ ...form, dob: e.target.value })} />
+              <DateInput id="new-dob" required value={form.dob} onChange={(e) => setForm({ ...form, dob: e.target.value })} />
             </Field>
             <Field label={t("profiles.employer")} htmlFor="new-employer" hint={t("profiles.employerHint")}>
               <input id="new-employer" className="input-base" maxLength={200} value={form.employerName} onChange={(e) => setForm({ ...form, employerName: e.target.value })} />

@@ -56,14 +56,12 @@ function clampMonth(anchor: Date, months: number): Date {
   return new Date(first.getFullYear(), first.getMonth(), Math.min(anchor.getDate(), last));
 }
 
-/** "December 2026", "2026", "7 Dec 2026", "Oct 2026 – Dec 2026" or "1 Oct 2026 – 5 Oct 2026" in the given language. */
-export function periodLabel(period: Period, range: { from: string; to: string }, lang: string): string {
-  const from = new Date(`${range.from}T00:00:00`);
-  const to = new Date(`${range.to}T00:00:00`);
-  if (period === "day") return from.toLocaleDateString(lang, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-  if (period === "month") return from.toLocaleDateString(lang, { month: "long", year: "numeric" });
-  if (period === "year") return String(from.getFullYear());
-  // 3 and 6 months always cover whole months, so the days add nothing.
-  const o: Intl.DateTimeFormatOptions = { day: period === "3m" || period === "6m" ? undefined : "numeric", month: "short", year: "numeric" };
-  return `${from.toLocaleDateString(lang, o)} – ${to.toLocaleDateString(lang, o)}`;
+/** "December 2026" or "2026" in the given language. */
+export function periodLabel(period: "month" | "year", anchor: Date, lang: string): string {
+  return period === "year" ? String(anchor.getFullYear()) : anchor.toLocaleDateString(lang, { month: "long", year: "numeric" });
+}
+
+/** Keep month/year selections at or before the period of `today`. */
+export function clampToCurrentPeriod(period: "month" | "year", anchor: Date, today = new Date()): Date {
+  return rangeFor(period, anchor).from > rangeFor(period, today).from ? today : anchor;
 }

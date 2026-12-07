@@ -14,6 +14,7 @@ import VersionHistory from "../components/VersionHistory";
 import { useAppState, useLoad } from "../lib/appState";
 import { formatDate, formatRM } from "../lib/format";
 import { resolvePath, pathId, setAt } from "../lib/paths";
+import DateInput from "../components/DateInput";
 
 const ACCEPT = ["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif"];
 
@@ -391,7 +392,7 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
                     {running && <div className="scan-beam" />}
                   </div>
                   <input aria-label="Title" className="input-base min-w-[160px] flex-1 py-1.5" defaultValue={d.title} onBlur={(e) => e.target.value.trim() && e.target.value !== d.title && updateDoc(d, { title: e.target.value.trim() })} />
-                  <input aria-label="Issued on" type="date" className="input-base w-auto py-1.5" defaultValue={d.issuedOn ?? ""} onBlur={(e) => (e.target.value || null) !== d.issuedOn && updateDoc(d, { issuedOn: e.target.value || null })} />
+                  <DateInput aria-label="Issued on" compact defaultValue={d.issuedOn ?? ""} onBlur={(e) => (e.target.value || null) !== d.issuedOn && updateDoc(d, { issuedOn: e.target.value || null })} />
                   <a href={d.fileUrl} target="_blank" rel="noreferrer" className="rounded-lg p-2 text-ink-faint hover:bg-stone-100" aria-label={`Open ${d.title}`}>
                     <ExternalIcon className="h-4 w-4" />
                   </a>

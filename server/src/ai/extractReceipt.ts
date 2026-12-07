@@ -1,5 +1,5 @@
 /**
- * Read one receipt with ILMU AI (one call per receipt), fall back to the bundled example data
+ * Read one receipt with ILMU AI (classify it, then extract it), fall back to the bundled example data
  * for the demo files when AI is unavailable, and run at most 3 receipts at a time.
  */
 import { currentUserId, runAsUser } from "../lib/userContext.js";
@@ -13,6 +13,7 @@ import { getReliefTable } from "../config/reliefs.js";
 import type { ExtractedReceipt } from "../config/policyTypes.js";
 import { chatJson, IlmuError, type AiAttachment } from "./ilmuClient.js";
 import { parseReceiptExtraction } from "./normalizeReceipt.js";
+import { classifyReceipt, kindRules, type ReceiptKind } from "./receiptKinds.js";
 import { activeMembers, failReceipt, getReceiptRow, saveExtraction, setStage } from "../services/receipts.js";
 
 const HUMAN: Record<string, string> = {
@@ -40,8 +41,9 @@ documentType, merchant {name, registrationNo, address}, receiptNo, date, dischar
 Rules:
 1. Copy text exactly as printed. Do not invent anything. Use null when a field is not on the document.
 2. Money in integer sen (RM12.30 -> 1230). Each line item: description, quantity (integer, default 1), unitPriceSen, amountSen (= the line total as printed), expenseType, flags, confidence (0-1).
-   Bill-level amounts are never line items: discountSen = every discount, voucher or rebate taken off, added together, as a positive number; taxSen = SST, service tax or service charge added on top of the items (also fill it when the receipt says the tax is already included); roundingSen = the rounding adjustment exactly as printed, NEGATIVE when rounded down ("Rounding Adj -0.02" -> -2, "Rounding 0.01" -> 1).
-3. Dates: Malaysian receipts print DD/MM/YYYY. Return YYYY-MM-DD. For hospital bills, date = admission date and dischargeDate = discharge date.
+   amountSen is the amount printed to the right on the same line as the item, never a unit price or a litre figure. Detail lines under an item (litres x price, weight, "2 x 5.00") are never line items.
+   Bill-level amounts are never line items: discountSen = every discount, voucher, rebate or subsidy taken off, added together, as a positive number (never the amount paid or the total); taxSen = SST, service tax or service charge added on top of the items (also fill it when the receipt says the tax is already included); roundingSen = the rounding adjustment exactly as printed, NEGATIVE when rounded down ("Rounding Adj -0.02" -> -2, "Rounding 0.01" -> 1).
+3. Dates: Malaysian receipts print DD/MM/YYYY. Return YYYY-MM-DD, or null when no date is printed: never fill in today's date. For hospital bills, date = admission date and dischargeDate = discharge date.
 4. documentType: one of receipt, tax_invoice, official_receipt, hospital_bill, quotation, payment_slip, not_a_receipt.
 5. patientName: the patient/child/member/customer the service was for, if printed. payerName: "Paid by" if printed.
 6. expenseType must be one of: {{EXPENSE_TYPES}}.
@@ -55,11 +57,12 @@ Rules:
    - Kindergarten/childcare tuition, meals and activity fees are childcare_fee.
    - Admission tickets to parks, zoos, museums and attractions are tourist_attraction_entry; parking is parking.
 7. flags (only set a flag when the document supports it; omit it otherwise): prescribed, accidentRelated, cosmetic, seriousDisease (set true or false when a diagnosis is printed: true only for {{SERIOUS_DISEASES}}), learningDisability, panelProvider (true only if the document says panel/GL/cashless), registeredProvider (true when a clinic/dental/KKLIU/KKM/KPM/JKM/MDC registration number is printed).
-8. Check your arithmetic: items - discountSen + taxSen + roundingSen should equal totalSen (leave taxSen out of that sum when it is already included in the prices). If it does not, still copy what is printed and add a warning "Items add up to RM x but total is RM y".
+8. Check your arithmetic: items - discountSen + taxSen + roundingSen should equal totalSen (leave taxSen out of that sum when it is already included in the prices). If it does not, check which amounts you read, then copy what is printed.
 9. flags.cancerTreatment: true only when the document explicitly identifies treatment for cancer. A serious disease alone (such as renal failure or a heart attack) does not establish cancer. Omit when unknown.
-10. warnings: anything unclear (blurry, cut off, handwritten amounts, multiple receipts in one photo, foreign currency).`;
+10. warnings: only problems that stop you reading the document reliably, otherwise []. These are: anything unclear (blurry, cut off, handwritten amounts, multiple receipts in one photo, foreign currency).
+    Do NOT add warnings about arithmetic, date format, today's date, "RM" versus "MYR", or the type of document. Never comment on these rules, on what you ignored, on the family list, or to confirm that amounts are correct. Write money in warnings as RM12.30, never in sen.`;
 
-export function buildReceiptPrompt(): { system: string; user: string } {
+export function buildReceiptPrompt(kind: ReceiptKind | null = null): { system: string; user: string } {
   const types = expenseTypeList.map((t) => `${t.value} (${t.group}: ${t.label})`).join("; ");
   const serious =
     getReliefTable(2026)
@@ -68,8 +71,10 @@ export function buildReceiptPrompt(): { system: string; user: string } {
   const family = activeMembers()
     .map((m) => `${m.name} (${m.relationship})`)
     .join(", ");
+  const extra = kindRules(kind);
+  const general = SYSTEM.replace("{{EXPENSE_TYPES}}", types).replace("{{SERIOUS_DISEASES}}", serious);
   return {
-    system: SYSTEM.replace("{{EXPENSE_TYPES}}", types).replace("{{SERIOUS_DISEASES}}", serious),
+    system: extra ? `${general}\n\nExtra rules for this receipt:\n${extra}` : general,
     user: `Extract this document. Family members on this account: ${family}. Today is ${today()}.`,
   };
 }
@@ -146,9 +151,10 @@ export async function extractReceipt(receiptId: number): Promise<void> {
         throw new IlmuError(404, "file_missing", "file missing");
       }
       const attachment: AiAttachment = { mime: file.mime as AiAttachment["mime"], data, name: r.file_name ?? "receipt" };
-      const { system, user } = buildReceiptPrompt();
-      const res = await withTimeout(
-        chatJson(
+      const read = async () => {
+        const { kind } = await classifyReceipt(attachment, env.ILMU_RECEIPT_MODEL);
+        const { system, user } = buildReceiptPrompt(kind);
+        return chatJson(
           {
             model: env.ILMU_RECEIPT_MODEL,
             system,
@@ -160,9 +166,9 @@ export async function extractReceipt(receiptId: number): Promise<void> {
             timeoutMs: 60000,
           },
           parseReceiptExtraction
-        ),
-        RECEIPT_JOB_TIMEOUT_MS
-      );
+        );
+      };
+      const res = await withTimeout(read(), RECEIPT_JOB_TIMEOUT_MS);
       extraction = res.data;
       model = res.model;
     } catch (err) {

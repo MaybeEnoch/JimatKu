@@ -309,7 +309,7 @@
     "pendingCount": "待处理——等待纸质收据"
   },
   "packs": {
-    "title": "报销包（报账）",
+    "title": "报销包",
     "hint": "勾选收据，提交给公司，跟踪 草稿 → 已提交 → 已支付。",
     "new": "新建报销包",
     "empty": "还没有报销包。从你的收据创建一个。",
@@ -435,13 +435,13 @@
     "created": "目标已创建",
     "deleted": "目标已删除",
     "emptyTitle": "还没有目标",
-    "emptyBody": "设定目标，并从某个账户里预留资金。",
+    "emptyBody": "设定目标，再从某个账户向它存入资金。",
     "putAway": "存入",
-    "takeBack": "取回",
-    "putAwayTitle": "为 {{name}} 存入资金",
-    "takeBackTitle": "从 {{name}} 取回资金",
+    "takeBack": "取出",
+    "putAwayTitle": "向 {{name}} 存入资金",
+    "takeBackTitle": "从 {{name}} 取出资金",
     "putAwayDone": "已存入",
-    "tookBackDone": "已取回",
+    "tookBackDone": "已取出",
     "stays": "钱仍在 {{account}} 里，只是预留给这个目标。",
     "notEnough": "该账户的可用资金不足。",
     "belowZero": "超过了已存入的金额。",
@@ -458,8 +458,8 @@
     "companyPays": "公司支付",
     "taxReliefYa": "税务减免 YA{{ya}}",
     "reliefDisclaimer": "税务减免降低你的应课税收入，并非现金返还。数字均为估算。",
-    "receiptsCount": "{{count}} 张收据 · 你自付 {{amount}}",
-    "receiptOne": "1 张收据 · 你自付 {{amount}}",
+    "receiptsCount": "{{count}} 张收据 · 你支付 {{amount}}",
+    "receiptOne": "1 张收据 · 你支付 {{amount}}",
     "missingLink": "{{count}} 条潜在减免记录缺收据",
     "missingLinkOne": "1 条潜在减免记录缺收据",
     "needReview": "{{count}} 张待检查",
@@ -895,6 +895,9 @@
     "categories": "类别",
     "accounts": "账户",
     "clear": "清除筛选",
+    "allCategories": "全部类别",
+    "allAccounts": "全部账户",
+    "selected": "已选 {{count}} 项",
     "badRange": "开始日期不能晚于结束日期。",
     "emptyTitle": "此期间没有记录",
     "emptyBody": "试试其他期间，或清除筛选。",
@@ -905,9 +908,9 @@
     "avgDay": "日均",
     "vsPrev": "较上期 {{percent}}%",
     "overTime": "趋势",
-    "byCategory": "花在哪里",
+    "byCategory": "类别",
     "noSpending": "此期间没有支出。",
-    "byAccount": "按账户",
+    "byAccount": "账户",
     "noAccount": "无账户（收据）",
     "largest": "最大支出",
     "statementLink": "月度对账单"
@@ -1032,11 +1035,11 @@
     },
     "goals": {
       "title": "储蓄目标",
-      "body": "创建目标并为它预留资金。钱仍留在账户里，目标只是把它预留起来，免得不小心花掉。"
+      "body": "创建目标，然后向它存入或取出资金。钱仍留在账户里，目标只是把它预留起来，免得不小心花掉。"
     },
     "review": {
       "title": "回顾支出",
-      "body": "在首页打开“分析”，看看钱花到了哪里。可在日、周、月、3 个月、6 个月和年之间切换，或选择日期范围，并按类别或账户筛选。"
+      "body": "在首页打开“分析”，看看钱花到了哪里。可在月和年之间切换，并用“筛选”按类别或账户查看。"
     },
     "recurring": {
       "title": "设置定期付款",
@@ -1048,7 +1051,7 @@
     },
     "theme": {
       "title": "浅色与深色",
-      "body": "点击顶部的太阳或月亮图标，或在设置中选择主题。"
+      "body": "点击顶部的太阳或月亮图标。"
     }
   },
   "whatsNew": {
@@ -1060,8 +1063,8 @@
         "四个标签：首页、账户、税务和设置",
         "首页按月列出您的交易，圆形 + 按钮可扫描收据，或添加支出、收入、转账",
         "账户：现金、银行、银行卡、储蓄、充值、投资和未还余额，并显示净资产",
-        "可在账户里预留资金的目标",
-        "首页的“分析”按日、周、月、3 个月、6 个月或年回顾支出，并可按类别和账户筛选",
+        "可在账户里预留资金的储蓄目标",
+        "首页的“分析”按月或年回顾支出，并可按类别和账户筛选",
         "设置里有预算、分组、货币、类别、定期交易和分期",
         "把对账单导入账户，以及数据导出与导入",
         "浅色与深色主题"

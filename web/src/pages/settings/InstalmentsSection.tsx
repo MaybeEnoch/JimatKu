@@ -7,6 +7,7 @@ import { useLoad } from "../../lib/appState";
 import { formatDate, formatMoney } from "../../lib/format";
 import { categoryLabel, todayIso } from "../../lib/ledger";
 import { AddButton, errorText } from "./shared";
+import DateInput from "../../components/DateInput";
 
 /** A purchase paid over several months: one transaction per month, the last one takes the rounding. */
 export default function InstalmentsSection({ accounts, categories, currencies, onAccountsChanged }: { accounts: Account[]; categories: Category[]; currencies: string[]; onAccountsChanged: () => void }) {
@@ -145,7 +146,7 @@ function InstalmentModal({ accounts, categories, currencies, onAccountsChanged, 
           </Field>
         </div>
         <Field label={t("instalments.firstPayment")} htmlFor="ins-start" hint={t("recurring.startsHint")}>
-          <input id="ins-start" type="date" className="input-base" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+          <DateInput id="ins-start" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
         </Field>
         {error && <p className="text-sm font-semibold text-rose-600">{error}</p>}
       </div>

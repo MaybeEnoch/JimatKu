@@ -6,16 +6,17 @@ import Insights, { NO_FILTERS } from "../components/Insights";
 import PayReceiptModal from "../components/PayReceiptModal";
 import TransactionModal from "../components/TransactionModal";
 import { AlertIcon, ArrowDownIcon, ArrowUpIcon, CameraIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, ReceiptIcon, SearchIcon, TransferIcon } from "../components/Icons";
-import { Button, EmptyState, ErrorBanner, Field, SkeletonList } from "../components/ui";
+import { Button, EmptyState, ErrorBanner, SkeletonList } from "../components/ui";
 import { useAppState, useLoad } from "../lib/appState";
 import { formatMoney, formatRM } from "../lib/format";
 import { categoryLabel, dayLabel } from "../lib/ledger";
-import { PERIODS, periodLabel, rangeFor, shiftAnchor, type Period } from "../lib/period";
+import { clampToCurrentPeriod, periodLabel, rangeFor, shiftAnchor } from "../lib/period";
 import { navigate } from "../lib/router";
 import { useLedgerRefs } from "../lib/useLedgerRefs";
 
 const PAGE = 120;
 type Filter = "all" | TxType;
+type HomePeriod = "month" | "year";
 export type HomeView = "transactions" | "insights";
 const VIEWS: { id: HomeView; href: string }[] = [
   { id: "transactions", href: "#/home" },
@@ -23,19 +24,18 @@ const VIEWS: { id: HomeView; href: string }[] = [
 ];
 
 /** The period last looked at, so coming back from a receipt does not jump to the current month. */
-let remembered: { profileId: number | undefined; period: Period; anchor: Date; custom: { from: string; to: string } } | null = null;
+let remembered: { profileId: number | undefined; period: HomePeriod; anchor: Date } | null = null;
 
 /** One period and its totals on top; below, either the transactions or the charts. */
 export default function HomePage({ view }: { view: HomeView }) {
   const { t, i18n } = useTranslation();
   const profileId = useAppState().activeProfile?.id;
   const start = remembered?.profileId === profileId ? remembered : null;
-  const [period, setPeriod] = useState<Period>(start?.period ?? "month");
+  const [period, setPeriod] = useState<HomePeriod>(start?.period ?? "month");
   const [anchor, setAnchor] = useState(() => start?.anchor ?? new Date());
-  const [custom, setCustom] = useState(() => start?.custom ?? rangeFor("month", new Date()));
   useEffect(() => {
-    remembered = { profileId, period, anchor, custom };
-  }, [profileId, period, anchor, custom]);
+    remembered = { profileId, period, anchor };
+  }, [profileId, period, anchor]);
   const [insightFilters, setInsightFilters] = useState(NO_FILTERS);
   const [onlyUnassigned, setOnlyUnassigned] = useState(false);
   const refs = useLedgerRefs();
@@ -46,12 +46,11 @@ export default function HomePage({ view }: { view: HomeView }) {
   const [editing, setEditing] = useState<{ item: FeedItem | null; type: TxType; n: number } | null>(null);
   const [paying, setPaying] = useState<FeedItem | null>(null);
 
-  const range = period === "custom" ? custom : rangeFor(period, anchor);
-  const validRange = range.from.length === 10 && range.to.length === 10 && range.from <= range.to;
-  const label = validRange ? periodLabel(period, range, i18n.language) : "";
+  const range = rangeFor(period, anchor);
+  const label = periodLabel(period, anchor, i18n.language);
   // The filters belong to Insights, so the totals ignore them on the transactions view.
   const { cats, accs } = view === "insights" ? insightFilters : NO_FILTERS;
-  const review = useLoad(() => (validRange ? api.review({ ...range, categories: cats, accounts: accs }) : Promise.resolve(null)), [range.from, range.to, cats.join(","), accs.join(",")]);
+  const review = useLoad(() => api.review({ ...range, categories: cats, accounts: accs }), [range.from, range.to, cats.join(","), accs.join(",")]);
   const totals = review.data;
   const money = (sen: number | undefined) => (totals && sen !== undefined ? formatMoney(sen, totals.baseCurrency) : "—");
   const before = totals?.previous.expenseSen ?? 0;
@@ -70,13 +69,18 @@ export default function HomePage({ view }: { view: HomeView }) {
   );
   const latest = (view === "insights" ? all.find((i) => i.type !== "transfer") : ofType[0])?.date;
 
-  const pickPeriod = (p: Period) => {
-    if (p === "custom" && period !== "custom") setCustom(rangeFor(period, anchor));
+  // Future periods are closed, unless something is already dated there.
+  const today = new Date();
+  const newest = all[0] ? new Date(`${all[0].date}T00:00:00`) : today;
+  const lastDay = newest > today ? newest : today;
+  const canGoNext = rangeFor(period, shiftAnchor(period, anchor, 1)).from <= rangeFor(period, lastDay).from;
+  const pickPeriod = (p: HomePeriod) => {
+    setAnchor(clampToCurrentPeriod(p, anchor, lastDay));
     setPeriod(p);
     setShown(PAGE);
   };
   const move = (dir: -1 | 1) => {
-    if (period !== "custom") setAnchor(shiftAnchor(period, anchor, dir));
+    setAnchor(shiftAnchor(period, anchor, dir));
     setShown(PAGE);
   };
   const latestMonth = latest ? new Date(`${latest}T00:00:00`) : null;
@@ -89,7 +93,7 @@ export default function HomePage({ view }: { view: HomeView }) {
         setAnchor(latestMonth);
       }}
     >
-      {t("home.goTo", { period: periodLabel("month", rangeFor("month", latestMonth), i18n.language) })}
+      {t("home.goTo", { period: periodLabel("month", latestMonth, i18n.language) })}
     </Button>
   );
 
@@ -160,38 +164,29 @@ export default function HomePage({ view }: { view: HomeView }) {
 
       <section className="!-mb-2 space-y-3 pt-3" aria-label={t("review.period")}>
         <div className="flex items-center gap-1">
-          {period !== "custom" && (
-            <button type="button" className="-ml-3 rounded-xl p-3 text-ink-soft hover:bg-brand-50 hover:text-brand-700" aria-label={t("review.prev")} onClick={() => move(-1)}>
-              <ChevronLeftIcon className="h-5 w-5" />
-            </button>
-          )}
+          <button type="button" className="-ml-3 rounded-xl p-3 text-ink-soft hover:bg-brand-50 hover:text-brand-700" aria-label={t("review.prev")} onClick={() => move(-1)}>
+            <ChevronLeftIcon className="h-5 w-5" />
+          </button>
           <h2 className="min-w-0 text-lg font-extrabold tracking-tight text-ink sm:text-xl" aria-live="polite">
             {label}
           </h2>
-          {period !== "custom" && (
-            <button type="button" className="rounded-xl p-3 text-ink-soft hover:bg-brand-50 hover:text-brand-700" aria-label={t("review.next")} onClick={() => move(1)}>
-              <ChevronRightIcon className="h-5 w-5" />
-            </button>
-          )}
-          <select className="ml-auto min-h-11 shrink-0 cursor-pointer rounded-xl bg-transparent px-2 text-sm font-semibold text-ink-soft hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 [&>option]:bg-surface" aria-label={t("review.period")} value={period} onChange={(e) => pickPeriod(e.target.value as Period)}>
-            {PERIODS.map((p) => (
+          <button
+            type="button"
+            className="rounded-xl p-3 text-ink-soft hover:bg-brand-50 hover:text-brand-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-soft"
+            aria-label={t("review.next")}
+            disabled={!canGoNext}
+            onClick={() => move(1)}
+          >
+            <ChevronRightIcon className="h-5 w-5" />
+          </button>
+          <select className="ml-auto min-h-11 shrink-0 cursor-pointer rounded-xl bg-transparent px-2 text-sm font-semibold text-ink-soft hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 [&>option]:bg-surface" aria-label={t("review.period")} value={period} onChange={(e) => pickPeriod(e.target.value as HomePeriod)}>
+            {(["month", "year"] as const).map((p) => (
               <option key={p} value={p}>
                 {t(`review.periods.${p}`)}
               </option>
             ))}
           </select>
         </div>
-        {period === "custom" && (
-          <div className="grid grid-cols-2 gap-3">
-            <Field label={t("review.from")} htmlFor="rv-from">
-              <input id="rv-from" type="date" className="input-base" value={custom.from} onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value }))} />
-            </Field>
-            <Field label={t("review.to")} htmlFor="rv-to">
-              <input id="rv-to" type="date" className="input-base" value={custom.to} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))} />
-            </Field>
-          </div>
-        )}
-        {!validRange && <p className="text-sm font-semibold text-rose-600">{t("review.badRange")}</p>}
       </section>
 
       {review.error && <ErrorBanner message={review.error} onRetry={review.refresh} />}
@@ -243,7 +238,7 @@ export default function HomePage({ view }: { view: HomeView }) {
             ) : all.length === 0 ? (
               <EmptyState title={t("home.emptyTitle")} body={t(noAccounts ? "home.emptyNoAccount" : "home.emptyBody")} />
             ) : (
-              validRange && <EmptyState title={t("home.emptyPeriod", { period: label })} action={goToLatest} />
+              <EmptyState title={t("home.emptyPeriod", { period: label })} action={goToLatest} />
             ))}
 
           <div className="space-y-5">

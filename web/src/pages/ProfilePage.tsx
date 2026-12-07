@@ -6,6 +6,7 @@ import { FamilyIcon, PencilIcon, PlusIcon, QuestionIcon, TrashIcon } from "../co
 import { Button, Field, Modal, MoneyInput, PageHeader, SkeletonCard, Toggle, useConfirm, useToast } from "../components/ui";
 import { useAppState } from "../lib/appState";
 import { formatDate } from "../lib/format";
+import DateInput from "../components/DateInput";
 
 const EMPLOYMENT = [
   ["permanent_confirmed", "Permanent (confirmed)"],
@@ -89,7 +90,7 @@ export default function ProfilePage() {
           </select>
         </Field>
         <Field label="Employment start date" htmlFor="start">
-          <input id="start" type="date" className="input-base" value={user.employmentStartDate ?? ""} onChange={(e) => setUser({ ...user, employmentStartDate: e.target.value || null })} />
+          <DateInput id="start" value={user.employmentStartDate ?? ""} onChange={(e) => setUser({ ...user, employmentStartDate: e.target.value || null })} />
         </Field>
         <Field label="Estimated annual chargeable income" hint={`Marginal tax rate: ${previewRate(user.estAnnualChargeableIncomeSen)}% (used to estimate tax saved)`}>
           <MoneyInput valueSen={user.estAnnualChargeableIncomeSen} onChangeSen={(v) => setUser({ ...user, estAnnualChargeableIncomeSen: v ?? 0 })} />
@@ -199,7 +200,7 @@ function MemberDialog({ member, onClose, onSaved }: { member: Partial<Member>; o
           </select>
         </Field>
         <Field label="Date of birth" htmlFor="m-dob">
-          <input id="m-dob" type="date" className="input-base" value={m.dob ?? ""} onChange={(e) => setM({ ...m, dob: e.target.value })} />
+          <DateInput id="m-dob" value={m.dob ?? ""} onChange={(e) => setM({ ...m, dob: e.target.value })} />
         </Field>
         <div className="space-y-2">
           <label className="flex items-center justify-between text-sm">

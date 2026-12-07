@@ -5,6 +5,7 @@ import { Button, EmptyState, ErrorBanner, PageHeader, SkeletonList, StatusChip }
 import { useAppState, useLoad } from "../lib/appState";
 import { formatDate, formatRM } from "../lib/format";
 import { navigate } from "../lib/router";
+import DateInput from "../components/DateInput";
 
 export default function ReceiptsPage() {
   const { t } = useTranslation();
@@ -60,8 +61,8 @@ export default function ReceiptsPage() {
             </option>
           ))}
         </select>
-        <input aria-label={t("receiptsPage.fromDate")} type="date" className="input-base w-auto py-1.5" value={from} onChange={(e) => setFrom(e.target.value)} />
-        <input aria-label={t("receiptsPage.toDate")} type="date" className="input-base w-auto py-1.5" value={to} onChange={(e) => setTo(e.target.value)} />
+        <DateInput aria-label={t("receiptsPage.fromDate")} compact value={from} onChange={(e) => setFrom(e.target.value)} />
+        <DateInput aria-label={t("receiptsPage.toDate")} compact value={to} onChange={(e) => setTo(e.target.value)} />
       </div>
       {error ? (
         <ErrorBanner message={error} onRetry={refresh} />
