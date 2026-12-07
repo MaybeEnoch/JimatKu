@@ -1,3 +1,4 @@
+import { taxSaving } from "./taxSavings.js";
 import { db } from "../db/index.js";
 import { DEFAULT_USER_ID } from "../db/seed.js";
 import { today } from "../lib/dates.js";
@@ -291,6 +292,8 @@ export function checkReceipt(receiptId: number): CheckResult {
     if (dateIssues.length > 0) throw new AppError(422, "receipt_incomplete", "review the receipt dates before checking it", dateIssues);
     const input = buildEngineInput(r, items);
     const { result, claims, reliefs } = runCheck(input);
+    result.estTaxSavedSen = taxSaving(Number(r.receipt_date!.slice(0, 4)), result.reliefSen, receiptId);
+    result.channels.tax.estTaxSavedSen = result.estTaxSavedSen;
 
     // Financial invariant before anything is persisted: the three amounts sum to the
     // receipt's printed total, and planned + locked claims match the channel totals.
@@ -393,5 +396,9 @@ export function checkReceipt(receiptId: number): CheckResult {
 export function currentCheck(r: ReceiptRow): CheckResult | null {
   if (!r.current_check_id) return null;
   const row = db.prepare("SELECT result_json FROM check_results WHERE id = ?").get(r.current_check_id) as { result_json: string } | undefined;
-  return row ? (JSON.parse(row.result_json) as CheckResult) : null;
+  if (!row) return null;
+  const result = JSON.parse(row.result_json) as CheckResult;
+  result.estTaxSavedSen = taxSaving(Number(r.receipt_date?.slice(0, 4)), result.reliefSen, r.id);
+  result.channels.tax.estTaxSavedSen = result.estTaxSavedSen;
+  return result;
 }

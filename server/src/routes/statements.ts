@@ -74,8 +74,8 @@ statementsRouter.get(
 
     // Income: monthly employment income from the EA record if present (annual / 12).
     const ea = db
-      .prepare("SELECT * FROM ea_records WHERE user_id = ? ORDER BY id DESC LIMIT 1")
-      .get(DEFAULT_USER_ID) as
+      .prepare("SELECT * FROM ea_records WHERE user_id = ? AND ya = ? ORDER BY id DESC LIMIT 1")
+      .get(DEFAULT_USER_ID, ya) as
       | {
           gross_salary_sen: number;
           bonus_sen: number;
@@ -184,7 +184,7 @@ statementsRouter.get(
     const facts = getTaxFacts();
     let setAsideSen: number | null = null;
     let estimateNote: "balance" | "refund" | null = null;
-    if (facts && ea) {
+    if (facts && ea && facts.taxYear === ya) {
       const reliefRecordSen = db
         .prepare(
           `SELECT COALESCE(SUM(amount_sen), 0) AS s FROM tax_relief_records WHERE user_id = ? AND ya = ? AND status IN ('planned','kept','filed')`

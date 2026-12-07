@@ -56,14 +56,15 @@ function receiptReliefSen(ya: number): number {
 // GET /api/tax/cheatsheet — ordered values for filing day.
 cheatsheetRouter.get(
   "/",
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     const facts = getTaxFacts();
     const file = getTaxFactsFile();
     if (!facts || !file) throw unprocessable("facts_unavailable", "config/tax_facts.json failed to load");
 
+    if (req.query.ya != null && Number(req.query.ya) !== facts.taxYear) throw unprocessable("unsupported_year", "tax rules are not available for this year");
     const ea = db
-      .prepare("SELECT * FROM ea_records WHERE user_id = ? ORDER BY id DESC LIMIT 1")
-      .get(DEFAULT_USER_ID) as EaRow | undefined;
+      .prepare("SELECT * FROM ea_records WHERE user_id = ? AND ya = ? ORDER BY id DESC LIMIT 1")
+      .get(DEFAULT_USER_ID, facts.taxYear) as EaRow | undefined;
     const ya = ea?.ya ?? facts.taxYear;
 
     const employmentIncomeSen = ea
