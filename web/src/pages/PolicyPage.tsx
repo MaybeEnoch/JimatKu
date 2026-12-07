@@ -16,6 +16,7 @@ import { formatDate, formatRM } from "../lib/format";
 import { resolvePath, setAt } from "../lib/paths";
 import { policyFieldLabel, policyFeedbackMessage, refreshPolicyReview, revealPolicyField, stabilizePolicyReview } from "../lib/policyFeedback";
 import DateInput from "../components/DateInput";
+import { usePolling } from "../lib/usePolling";
 
 const ACCEPT = ["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif"];
 
@@ -51,6 +52,8 @@ interface Draft {
   scratch?: boolean;
 }
 
+type PolicyDropItem = DropItem & { documentId?: string };
+
 export default function PolicyPage({ kind }: { kind: PolicyKind }) {
   const papi = useMemo(() => policyApi(kind), [kind]);
   const toast = useToast();
@@ -59,7 +62,7 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
   const active = useLoad(() => papi.active(), [kind]);
   const catalog = useLoad(() => papi.catalog(), [kind]);
   const [docs, setDocs] = useState<PolicyDocument[]>([]);
-  const [items, setItems] = useState<DropItem[]>([]);
+  const [items, setItems] = useState<PolicyDropItem[]>([]);
   const [job, setJob] = useState<ExtractionJob | null>(null);
   const [jobStart, setJobStart] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -85,22 +88,19 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
 
   // Poll the extraction job.
   const running = job && (job.status === "queued" || job.status === "running");
-  useEffect(() => {
-    if (!running || !job) return;
-    const t = setInterval(async () => {
-      try {
-        const j = await papi.job(job.id);
-        setJob(j.result ? { ...j, result: stabilizePolicyReview(j.result) } : j);
-        if (j.status === "succeeded" && j.result) {
-          setDraft({ versionId: j.result.draftVersionId, config: j.result.config });
-          toast.success(j.usedFallback ? "Read with saved demo results" : "ILMU AI read your documents");
-        } else if (j.status === "failed") toast.error(j.error?.message ?? "Reading failed");
-      } catch {
-        // retry next tick
-      }
-    }, 1000);
-    return () => clearInterval(t);
-  }, [running, job, papi, toast]);
+  usePolling(
+    () => papi.job(job!.id),
+    j => {
+      if (j.id !== job?.id) return false;
+      setJob(j.result ? { ...j, result: stabilizePolicyReview(j.result) } : j);
+      if (j.status === "succeeded" && j.result) {
+        setDraft({ versionId: j.result.draftVersionId, config: j.result.config });
+        toast.success(j.usedFallback ? "Read with saved demo results" : "ILMU AI read your documents");
+      } else if (j.status === "failed") toast.error(j.error?.message ?? "Reading failed");
+      return j.status === "succeeded" || j.status === "failed";
+    },
+    !!running
+  );
 
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
@@ -137,7 +137,7 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
           const i = fresh.findIndex((f) => f.key === it.key);
           if (i < 0) return it;
           const u = res.uploaded[i];
-          return { ...it, phase: "done", progress: 100, detail: u?.title, badge: u?.duplicate ? "Already uploaded" : null };
+          return { ...it, phase: "done", progress: 100, documentId: u?.id, detail: u?.title, badge: u?.duplicate ? "Already uploaded" : null };
         })
       );
     } catch (e) {
@@ -182,9 +182,22 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
     try {
       await papi.deleteDocument(d.id);
       setDocs((l) => l.filter((x) => x.id !== d.id));
+      setItems((l) => l.filter((item) => item.documentId !== d.id));
     } catch (e) {
       toast.error((e as Error).message);
     }
+  };
+
+  const removeUpload = async (key: string) => {
+    const item = items.find(item => item.key === key);
+    if (!item) return;
+    if (item.phase === "uploading") {
+      toast.info("Wait for the upload to finish before removing this document.");
+      return;
+    }
+    const doc = docs.find(doc => doc.id === item.documentId);
+    if (doc) await deleteDoc(doc);
+    else setItems(list => list.filter(item => item.key !== key));
   };
 
   // ---------- Extraction ----------
@@ -374,7 +387,7 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
           maxSizeBytes={10 * 1024 * 1024}
           items={items}
           onFilesAdded={(acc, rej, origin) => upload(acc, origin, rej)}
-          onRemove={(key) => setItems((l) => l.filter((i) => i.key !== key))}
+          onRemove={removeUpload}
           label={kind === "company" ? "Drop your handbook, benefit summary and HR memos" : "Drop your policy schedule and wording"}
         >
           <Button variant="secondary" onClick={useDemo} busy={busy === "demo"}>
