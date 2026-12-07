@@ -37,6 +37,10 @@ scripts/  smoke.mjs (end-to-end check)
 docs/     this file, API.md, DECISIONS.md
 ```
 
+## Profiles
+
+Every row is owned by a profile (`users.id`). Code never hard-codes the user: it calls `currentUserId()` from `server/src/lib/userContext.ts`, which reads an `AsyncLocalStorage` set per request by `profileContext` (`routes/profiles.ts`) from the `X-Profile-Id` header or the `jimatku_profile` cookie, and falls back to profile 1 when neither is present (tests, scripts). Work that outlives the request (the receipt extraction queue) carries the profile with it via `runAsUser`; multer re-enters it after the upload (`lib/files.ts`). `DEMO_ONLY=1` seeds only the Demo and blocks creating or deleting real profiles.
+
 ## Commands
 
 | What | Where | Command |
@@ -45,7 +49,8 @@ docs/     this file, API.md, DECISIONS.md
 | Web dev server | `web/` | `npm run dev` |
 | Type-check and build | both | `npm run build` |
 | Tests | both | `npm test` |
-| Reset demo data and uploads | `server/` | `npm run reset` (or `POST /api/dev/reset`) |
+| Reset ALL data and uploads, re-seed the Demo as profile 1 | `server/` | `npm run reset` (or `POST /api/dev/reset`) |
+| Fill the Demo profile with a full year of data | `server/` | `npm run seed:demo` |
 | End-to-end check (resets data) | `server/` | `npm run smoke` (`JIMATKU_URL` to point elsewhere) |
 
 The web dev server proxies `/api` to `http://localhost:4000`; set `JIMATKU_API_URL` to use another API address.
@@ -94,4 +99,4 @@ Each line item keeps a ledger of who paid what, so the three channels never pay 
 
 ## Not in scope
 
-No login or multiple users, no production deployment, no real LHDN e-Filing, no HR admin side. Tax figures are estimates.
+No login (profiles are a picker, not accounts, so anyone can open any profile), no production deployment beyond the Demo-only Railway image, no real LHDN e-Filing, no HR admin side. Tax figures are estimates.

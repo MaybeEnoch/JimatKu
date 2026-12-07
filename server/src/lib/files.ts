@@ -1,15 +1,33 @@
 import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import type { RequestHandler } from "express";
 import multer from "multer";
+import { currentUserId, runAsUser } from "./userContext.js";
 import { db } from "../db/index.js";
 import { env } from "../config/env.js";
 import { AppError, unprocessable } from "./errors.js";
 
-export const upload = multer({
+const multerUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024, files: 20 },
 });
+
+/**
+ * multer finishes in a stream callback, which no longer carries the request's profile.
+ * Re-enter it so the route handler after the upload still acts for the right profile.
+ */
+function keepProfile(mw: RequestHandler): RequestHandler {
+  return (req, res, next) => {
+    const userId = currentUserId();
+    mw(req, res, (err?: unknown) => runAsUser(userId, () => next(err)));
+  };
+}
+
+export const upload = {
+  single: (field: string) => keepProfile(multerUpload.single(field)),
+  array: (field: string, maxCount?: number) => keepProfile(multerUpload.array(field, maxCount)),
+};
 
 const MAGIC: { mime: string; test: (b: Buffer) => boolean }[] = [
   { mime: "image/png", test: (b) => b.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47])) },

@@ -441,6 +441,14 @@ const migrations: Migration[] = [
       if (!columns.some((c) => c.name === "rounding_sen")) db.exec("ALTER TABLE receipts ADD COLUMN rounding_sen INTEGER");
     },
   },
+  {
+    version: 11,
+    name: "profiles: mark the built-in demo profile",
+    up: (db) => {
+      const columns = db.prepare("PRAGMA table_info(users)").all() as { name: string }[];
+      if (!columns.some((c) => c.name === "is_demo")) db.exec("ALTER TABLE users ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0");
+    },
+  },
 ];
 
 function tableExists(db: Database.Database, name: string): boolean {

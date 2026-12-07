@@ -5,7 +5,7 @@ import { db } from "../db/index.js";
 import { env } from "../config/env.js";
 import { notFound } from "../lib/errors.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
-import { DEFAULT_USER_ID } from "../db/seed.js";
+import { currentUserId } from "../lib/userContext.js";
 
 export const filesRouter = Router();
 
@@ -15,7 +15,7 @@ filesRouter.get(
   asyncHandler(async (req, res) => {
     const row = db
       .prepare("SELECT * FROM files WHERE id = ? AND user_id = ?")
-      .get(req.params.id, DEFAULT_USER_ID) as
+      .get(req.params.id, currentUserId()) as
       | { id: string; original_name: string; mime: string; storage_name: string }
       | undefined;
     if (!row) throw notFound("not_found", "file not found");

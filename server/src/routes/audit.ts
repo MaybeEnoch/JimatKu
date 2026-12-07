@@ -6,7 +6,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/index.js";
-import { DEFAULT_USER_ID } from "../db/seed.js";
+import { currentUserId } from "../lib/userContext.js";
 import { getTaxFacts } from "../config/taxFacts.js";
 import { getReliefTable } from "../config/reliefs.js";
 import { runPrefilingChecks, ruleSeverity, type PrefilingInput } from "../engine/prefiling.js";
@@ -66,7 +66,7 @@ function gatherInput(ya: number): PrefilingInput | null {
            FROM tax_relief_records tr JOIN receipts r ON r.id = tr.receipt_id
           WHERE tr.user_id = ? AND tr.ya = ?`
       )
-      .all(DEFAULT_USER_ID, ya) as ReliefRow[]
+      .all(currentUserId(), ya) as ReliefRow[]
   ).map((r) => ({
     id: r.id,
     receiptId: r.receipt_id,
@@ -82,14 +82,14 @@ function gatherInput(ya: number): PrefilingInput | null {
       `SELECT id, receipt_date, merchant_name, receipt_no, total_sen FROM receipts
         WHERE user_id = ? AND status IN ('needs_review','ready','checked')`
     )
-    .all(DEFAULT_USER_ID) as ReceiptRow[];
+    .all(currentUserId()) as ReceiptRow[];
 
   const lineItems = db
     .prepare(
       `SELECT id, receipt_id, expense_type, amount_sen, flags_json FROM receipt_line_items
         WHERE receipt_id IN (SELECT id FROM receipts WHERE user_id = ?)`
     )
-    .all(DEFAULT_USER_ID) as LineItemRow[];
+    .all(currentUserId()) as LineItemRow[];
 
   const byReceipt = new Map<number, LineItemRow[]>();
   for (const li of lineItems) {
@@ -101,7 +101,7 @@ function gatherInput(ya: number): PrefilingInput | null {
       .prepare(
         `SELECT id, receipt_id, channel, amount_sen, status FROM claims WHERE user_id = ?`
       )
-      .all(DEFAULT_USER_ID) as ClaimRow[]
+      .all(currentUserId()) as ClaimRow[]
   ).map((c) => ({ id: c.id, receiptId: c.receipt_id, channel: c.channel as "company" | "insurance", amountSen: c.amount_sen, status: c.status }));
 
   const limits: PrefilingInput["limits"] = table
@@ -151,7 +151,7 @@ auditRouter.get(
     // ("I have the paper receipt, I'll upload it later" — pending, not high).
     const stateRows = db
       .prepare(`SELECT finding_id, dismissed, later FROM audit_findings WHERE user_id = ? AND ya = ?`)
-      .all(DEFAULT_USER_ID, year) as { finding_id: string; dismissed: number; later: number }[];
+      .all(currentUserId(), year) as { finding_id: string; dismissed: number; later: number }[];
     const dismissed = new Set(stateRows.filter((r) => r.dismissed === 1).map((r) => r.finding_id));
     const later = new Set(stateRows.filter((r) => r.later === 1 && r.dismissed === 0).map((r) => r.finding_id));
 
@@ -180,7 +180,7 @@ auditRouter.post(
     db.prepare(
       `INSERT INTO audit_findings (user_id, ya, finding_id, dismissed, later) VALUES (?, ?, ?, 1, 0)
        ON CONFLICT(user_id, ya, finding_id) DO UPDATE SET dismissed = 1, later = 0`
-    ).run(DEFAULT_USER_ID, getTaxFacts()?.taxYear ?? 2026, findingId);
+    ).run(currentUserId(), getTaxFacts()?.taxYear ?? 2026, findingId);
     res.json({ status: "ok" });
   })
 );
@@ -193,7 +193,7 @@ auditRouter.post(
     db.prepare(
       `INSERT INTO audit_findings (user_id, ya, finding_id, dismissed, later) VALUES (?, ?, ?, 0, 1)
        ON CONFLICT(user_id, ya, finding_id) DO UPDATE SET later = 1, dismissed = 0`
-    ).run(DEFAULT_USER_ID, getTaxFacts()?.taxYear ?? 2026, findingId);
+    ).run(currentUserId(), getTaxFacts()?.taxYear ?? 2026, findingId);
     res.json({ status: "ok" });
   })
 );
@@ -206,7 +206,7 @@ auditRouter.post(
     db.prepare(
       `INSERT INTO audit_findings (user_id, ya, finding_id, dismissed, later) VALUES (?, ?, ?, 0, 0)
        ON CONFLICT(user_id, ya, finding_id) DO UPDATE SET dismissed = 0, later = 0`
-    ).run(DEFAULT_USER_ID, getTaxFacts()?.taxYear ?? 2026, findingId);
+    ).run(currentUserId(), getTaxFacts()?.taxYear ?? 2026, findingId);
     res.json({ status: "ok" });
   })
 );

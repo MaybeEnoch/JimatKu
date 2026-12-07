@@ -5,7 +5,7 @@
  */
 import { Router } from "express";
 import { db } from "../db/index.js";
-import { DEFAULT_USER_ID } from "../db/seed.js";
+import { currentUserId } from "../lib/userContext.js";
 import { getTaxFacts, getTaxFactsFile } from "../config/taxFacts.js";
 import { estimateTax } from "../engine/estimateTax.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
@@ -38,7 +38,7 @@ function receiptReliefSplit(ya: number): { provenSen: number; unprovenSen: numbe
          FROM tax_relief_records tr JOIN receipts r ON r.id = tr.receipt_id
         WHERE tr.user_id = ? AND tr.ya = ? AND tr.status IN ('planned','kept','filed')`
     )
-    .get(DEFAULT_USER_ID, ya) as { total: number; proven: number };
+    .get(currentUserId(), ya) as { total: number; proven: number };
   return { provenSen: row.proven, unprovenSen: row.total - row.proven };
 }
 
@@ -49,7 +49,7 @@ function receiptReliefSen(ya: number): number {
       `SELECT COALESCE(SUM(amount_sen), 0) AS total FROM tax_relief_records
        WHERE user_id = ? AND ya = ? AND status IN ('planned','kept','filed')`
     )
-    .get(DEFAULT_USER_ID, ya) as { total: number };
+    .get(currentUserId(), ya) as { total: number };
   return row.total;
 }
 
@@ -63,7 +63,7 @@ cheatsheetRouter.get(
 
     const ea = db
       .prepare("SELECT * FROM ea_records WHERE user_id = ? ORDER BY id DESC LIMIT 1")
-      .get(DEFAULT_USER_ID) as EaRow | undefined;
+      .get(currentUserId()) as EaRow | undefined;
     const ya = ea?.ya ?? facts.taxYear;
 
     const employmentIncomeSen = ea

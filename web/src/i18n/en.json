@@ -1,4 +1,28 @@
 {
+  "profiles": {
+    "title": "Who's using JimatKu?",
+    "subtitle": "Pick a profile, try the Demo, or add a new one. Each profile keeps its own receipts, policies and claims.",
+    "demoOnlyNote": "This is a public demo, so only the Demo profile is available.",
+    "demoBadge": "Demo",
+    "current": "Current",
+    "noEmployer": "No employer yet",
+    "demoHint": "Explore with Aina's sample family, company handbook and insurance policy. Nothing in it is real.",
+    "openDemo": "Try the Demo",
+    "add": "Add a profile",
+    "newTitle": "Create a profile",
+    "name": "Your name",
+    "dob": "Date of birth",
+    "employer": "Employer",
+    "employerHint": "Optional. You can fill in the rest next.",
+    "create": "Create profile",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteBody": "This permanently deletes this profile's receipts, claims, policies and uploaded files. It cannot be undone.",
+    "deleted": "Profile deleted",
+    "switch": "Switch profile",
+    "localNote": "Your profile and receipts stay on the server you run, not in the code on GitHub."
+  },
   "lang": {
     "en": "English",
     "ms": "Bahasa Melayu",

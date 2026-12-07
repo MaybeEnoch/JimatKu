@@ -1,5 +1,5 @@
 import { db } from "../db/index.js";
-import { DEFAULT_USER_ID } from "../db/seed.js";
+import { currentUserId } from "../lib/userContext.js";
 import { today } from "../lib/dates.js";
 import { AppError } from "../lib/errors.js";
 import { matchMember } from "../domain/matchMember.js";
@@ -109,7 +109,7 @@ export function buildUsage(
   insurance: InsurancePolicy | null
 ): UsageSnapshot {
   const u = emptyUsage();
-  const uid = DEFAULT_USER_ID;
+  const uid = currentUserId();
   const ACTIVE = "('pending','submitted','paid')";
 
   if (company) {
@@ -212,7 +212,7 @@ export function buildEngineInput(r: ReceiptRow, items: LineItemRow[]): EngineInp
   const insurance = (insuranceV?.config as InsurancePolicy | undefined) ?? null;
   const user = db
     .prepare("SELECT employment_type, employment_start_date, est_annual_chargeable_income_sen FROM users WHERE id = ?")
-    .get(DEFAULT_USER_ID) as UserRow;
+    .get(currentUserId()) as UserRow;
   const ya = Number(r.receipt_date.slice(0, 4));
   const table = getReliefTable(ya);
   const rateTable = table ?? getReliefTable(2026);
@@ -344,7 +344,7 @@ export function checkReceipt(receiptId: number): CheckResult {
           `INSERT INTO claims (user_id, receipt_id, check_id, channel, benefit_id, policy_version_id, period_key, pool_key, member_id,
                                amount_sen, status, deadline, insured_share_sen, month_key)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`
-        ).run(DEFAULT_USER_ID, receiptId, checkId, c.channel, c.benefitId, c.policyVersionId, c.periodKey, c.poolKey, input.member.id, c.amountSen, c.deadline, c.insuredShareSen, c.monthKey);
+        ).run(currentUserId(), receiptId, checkId, c.channel, c.benefitId, c.policyVersionId, c.periodKey, c.poolKey, input.member.id, c.amountSen, c.deadline, c.insuredShareSen, c.monthKey);
       }
     }
     for (const p of pending) {
@@ -372,7 +372,7 @@ export function checkReceipt(receiptId: number): CheckResult {
         db.prepare(
           `INSERT INTO tax_relief_records (user_id, receipt_id, check_id, ya, pool_code, item_code, member_id, amount_sen, status)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'planned')`
-        ).run(DEFAULT_USER_ID, receiptId, checkId, rr.ya, rr.poolCode, rr.itemCode, input.member.id, rr.amountSen);
+        ).run(currentUserId(), receiptId, checkId, rr.ya, rr.poolCode, rr.itemCode, input.member.id, rr.amountSen);
       }
     }
     for (const p of planned) {

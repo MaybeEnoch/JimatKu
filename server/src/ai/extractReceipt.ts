@@ -2,6 +2,7 @@
  * Read one receipt with ILMU AI (one call per receipt), fall back to the bundled example data
  * for the demo files when AI is unavailable, and run at most 3 receipts at a time.
  */
+import { currentUserId, runAsUser } from "../lib/userContext.js";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { db } from "../db/index.js";
@@ -208,12 +209,14 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 // ---------------------------------------------------------------------------
 
 const MAX_CONCURRENT = 3;
-const queue: number[] = [];
+const queue: { id: number; userId: number }[] = [];
 let running = 0;
 const idleWaiters: (() => void)[] = [];
 
 export function enqueueExtraction(receiptIds: number[]): void {
-  queue.push(...receiptIds);
+  // A worker may pick this up while serving another profile's request, so carry the profile along.
+  const userId = currentUserId();
+  queue.push(...receiptIds.map((id) => ({ id, userId })));
   setImmediate(pump);
 }
 
@@ -222,11 +225,16 @@ export function cancelQueuedExtractions(): void {
   queue.length = 0;
 }
 
+/** Drop this profile's queued receipts (the profile is being deleted or reset). */
+export function cancelQueuedExtractionsFor(userId: number): void {
+  for (let i = queue.length - 1; i >= 0; i--) if (queue[i].userId === userId) queue.splice(i, 1);
+}
+
 function pump(): void {
   while (running < MAX_CONCURRENT && queue.length > 0) {
-    const id = queue.shift()!;
+    const job = queue.shift()!;
     running += 1;
-    extractReceipt(id).finally(() => {
+    runAsUser(job.userId, () => extractReceipt(job.id)).finally(() => {
       running -= 1;
       if (running === 0 && queue.length === 0) idleWaiters.splice(0).forEach((fn) => fn());
       pump();

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/index.js";
-import { DEFAULT_USER_ID } from "../db/seed.js";
+import { currentUserId } from "../lib/userContext.js";
 import { getReliefTable, marginalTaxRatePercent } from "../config/reliefs.js";
 import { relationshipSchema } from "../config/policySchemas.js";
 import { ageOn, isRealDate } from "../lib/dates.js";
@@ -57,13 +57,13 @@ const userApi = (u: {
 };
 
 const getUser = () =>
-  db.prepare("SELECT * FROM users WHERE id = ?").get(DEFAULT_USER_ID) as
+  db.prepare("SELECT * FROM users WHERE id = ?").get(currentUserId()) as
     | (Parameters<typeof userApi>[0] & { id: number })
     | undefined;
 const listMembers = (includeArchived = false) =>
   db
     .prepare(`SELECT * FROM family_members WHERE user_id = ? ${includeArchived ? "" : "AND archived = 0"} ORDER BY id`)
-    .all(DEFAULT_USER_ID) as MemberRow[];
+    .all(currentUserId()) as MemberRow[];
 
 profileRouter.get(
   "/",
@@ -114,7 +114,7 @@ profileRouter.patch(
       values.push(column === "tax_resident" ? (value ? 1 : 0) : value);
     }
     if (sets.length > 0) {
-      db.prepare(`UPDATE users SET ${sets.join(", ")} WHERE id = ?`).run(...values, DEFAULT_USER_ID);
+      db.prepare(`UPDATE users SET ${sets.join(", ")} WHERE id = ?`).run(...values, currentUserId());
     }
     const updated = getUser()!;
     res.json({ user: userApi(updated), members: listMembers().map(memberApi) });
@@ -137,7 +137,7 @@ profileRouter.post(
     if (body.relationship === "self") {
       const existingSelf = db
         .prepare("SELECT 1 FROM family_members WHERE user_id = ? AND relationship = 'self' AND archived = 0")
-        .get(DEFAULT_USER_ID);
+        .get(currentUserId());
       if (existingSelf) throw conflict("self_exists", "there is already a self member");
     }
     const info = db
@@ -146,7 +146,7 @@ profileRouter.post(
          VALUES (?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
-        DEFAULT_USER_ID,
+        currentUserId(),
         body.name,
         body.relationship,
         body.dob,
@@ -166,7 +166,7 @@ profileRouter.patch(
     if (!Number.isInteger(id)) throw badRequest("bad_request", "invalid member id");
     const row = db
       .prepare("SELECT * FROM family_members WHERE id = ? AND user_id = ? AND archived = 0")
-      .get(id, DEFAULT_USER_ID) as MemberRow | undefined;
+      .get(id, currentUserId()) as MemberRow | undefined;
     if (!row) throw notFound("not_found", "member not found");
     const patch = memberBodySchema.partial().parse(req.body ?? {});
     if (patch.relationship && patch.relationship !== row.relationship && row.relationship === "self") {
@@ -204,7 +204,7 @@ profileRouter.delete(
     if (!Number.isInteger(id)) throw badRequest("bad_request", "invalid member id");
     const row = db
       .prepare("SELECT * FROM family_members WHERE id = ? AND user_id = ? AND archived = 0")
-      .get(id, DEFAULT_USER_ID) as MemberRow | undefined;
+      .get(id, currentUserId()) as MemberRow | undefined;
     if (!row) throw notFound("not_found", "member not found");
     if (row.relationship === "self") {
       throw conflict("self_undeletable", "the self member cannot be archived");
@@ -213,7 +213,7 @@ profileRouter.delete(
       .prepare(
         "SELECT 1 FROM claims WHERE user_id = ? AND member_id = ? AND status IN ('submitted','paid') LIMIT 1"
       )
-      .get(DEFAULT_USER_ID, id);
+      .get(currentUserId(), id);
     if (activeClaim) {
       throw conflict("member_has_claims", "member has submitted or paid claims and cannot be archived");
     }
