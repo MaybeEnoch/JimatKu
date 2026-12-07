@@ -546,7 +546,7 @@ function TinCard({ onActed }: { onActed: () => void }) {
           href="https://mytax.hasil.gov.my/"
           target="_blank"
           rel="noreferrer"
-          className="font-bold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:text-brand-800"
+          className="ml-1 font-boldtext-brand-700 underline decoration-brand-300 underline-offset-2 hover:text-brand-800"
         >
           {t("journey.tinFallbackLink")}
         </a>
