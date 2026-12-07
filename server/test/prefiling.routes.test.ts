@@ -80,7 +80,7 @@ describe("GET /api/audit/prefiling", () => {
 
   it("R3: reimbursed (paid company claim) counted again as relief (high)", async () => {
     const id = addReceipt({ fileId: fileRow(), totalSen: 45000 });
-    addRelief(id, "MED_DENTAL", 15000);
+    addRelief(id, "MED_DENTAL", 45000);
     db.prepare(
       `INSERT INTO claims (user_id, receipt_id, channel, benefit_id, period_key, pool_key, amount_sen, status)
        VALUES (?, ?, 'company', 'benefit', 'p', 'k', 30000, 'paid')`
