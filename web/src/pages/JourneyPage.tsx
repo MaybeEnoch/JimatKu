@@ -249,8 +249,8 @@ function GuideOverview({ t, lessonFile, progress, completedSteps, facts, learnOp
               <h3 className="text-lg font-extrabold text-ink">{t("journey.learnMoreTitle")}</h3>
             </div>
             {background.map((lesson) => (
-              <div key={lesson.step} className="mt-4 first:mt-3">
-                {lesson.step !== 0 && <h4 className="label-base">{lesson.title}</h4>}
+              <div key={lesson.step} className={lesson.step === 0 ? "mt-4" : "mt-10"}>
+                {lesson.step !== 0 && <h4 className="label-base mb-3 underline decoration-1 underline-offset-4">{lesson.title}</h4>}
                 <div className="space-y-2.5 text-base leading-relaxed text-ink-soft">
                   {lesson.learn.map((para, i) => (
                     <RichText key={i} text={para} />

@@ -2,10 +2,25 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ApiError, type Account, type FeedItem } from "../api/client";
 import { formatMoney } from "../lib/format";
+import AccountSelect from "./AccountSelect";
 import { Button, Field, Modal, useToast } from "./ui";
 
 /** A receipt in the feed has no account yet: choose where the money came from. */
-export default function PayReceiptModal({ item, accounts, onClose, onSaved }: { item: FeedItem | null; accounts: Account[]; onClose: () => void; onSaved: () => void }) {
+export default function PayReceiptModal({
+  item,
+  accounts,
+  currencies,
+  onAccountsChanged,
+  onClose,
+  onSaved,
+}: {
+  item: FeedItem | null;
+  accounts: Account[];
+  currencies: string[];
+  onAccountsChanged: () => void;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const { t } = useTranslation();
   const toast = useToast();
   const live = accounts.filter((a) => !a.archived);
@@ -48,13 +63,7 @@ export default function PayReceiptModal({ item, accounts, onClose, onSaved }: { 
         <div className="space-y-4">
           <p className="text-sm text-ink-soft">{t("money.pay.body", { merchant: item.note || t("money.pay.thisReceipt"), amount: formatMoney(item.amountSen) })}</p>
           <Field label={t("money.tx.paidFrom")} htmlFor="pay-acc">
-            <select id="pay-acc" className="input-base" value={accountId} onChange={(e) => setAccountId(e.target.value ? Number(e.target.value) : "")}>
-              {live.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
+            <AccountSelect id="pay-acc" accounts={live} value={accountId} currencies={currencies} onChange={setAccountId} onAccountsChanged={onAccountsChanged} />
           </Field>
           {error && <p className="text-sm font-semibold text-rose-600">{error}</p>}
         </div>

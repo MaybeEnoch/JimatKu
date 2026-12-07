@@ -16,7 +16,8 @@ export default function AccountModal({
   account: Account | null;
   currencies: string[];
   onClose: () => void;
-  onSaved: () => void;
+  /** Gets the new account when one was created. */
+  onSaved: (created?: Account) => void;
 }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -40,10 +41,11 @@ export default function AccountModal({
     const openingSen = (opening ?? 0) * (isDebt ? -1 : 1);
     try {
       const body = { name: name.trim(), type, cardKind: type === "card" ? cardKind : null, currency, openingSen, creditLimitSen: type === "card" && cardKind === "credit" ? limit : null, note: note.trim() || null };
+      let created: Account | undefined;
       if (account) await api.updateAccount(account.id, body);
-      else await api.createAccount({ ...body, cardKind: body.cardKind ?? undefined });
+      else created = await api.createAccount({ ...body, cardKind: body.cardKind ?? undefined });
       toast.success(t(account ? "money.account.saved" : "money.account.added"));
-      onSaved();
+      onSaved(created);
       onClose();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : String(e));

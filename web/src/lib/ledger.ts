@@ -34,7 +34,6 @@ export function categoryLabel(t: TFunction, key: string, categories?: Category[]
 export const pad = (n: number) => String(n).padStart(2, "0");
 export const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const todayIso = () => isoOf(new Date());
-export const monthRange = (d = new Date()) => ({ from: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-01`, to: isoOf(new Date(d.getFullYear(), d.getMonth() + 1, 0)) });
 
 /** "Today", "Yesterday" or "Mon, 7 Dec 2026". */
 export function dayLabel(t: TFunction, iso: string, lang: string): string {

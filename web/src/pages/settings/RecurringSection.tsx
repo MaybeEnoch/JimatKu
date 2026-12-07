@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, type Account, type Category, type RecurringRule, type TxType } from "../../api/client";
+import AccountSelect from "../../components/AccountSelect";
 import { Button, EmptyState, ErrorBanner, Field, Modal, MoneyInput, Pill, SkeletonList, useConfirm, useToast } from "../../components/ui";
 import { useLoad } from "../../lib/appState";
 import { formatDate, formatMoney } from "../../lib/format";
@@ -9,7 +10,7 @@ import { AddButton, errorText, Row, RowList } from "./shared";
 import DateInput from "../../components/DateInput";
 
 /** Rent, salary, subscriptions: set it once and the transactions appear on their dates. */
-export default function RecurringSection({ accounts, categories }: { accounts: Account[]; categories: Category[] }) {
+export default function RecurringSection({ accounts, categories, currencies, onAccountsChanged }: { accounts: Account[]; categories: Category[]; currencies: string[]; onAccountsChanged: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const { confirm, dialog } = useConfirm();
@@ -62,13 +63,13 @@ export default function RecurringSection({ accounts, categories }: { accounts: A
         </RowList>
       )}
       <AddButton label={t("recurring.add")} onClick={() => setAdding(Date.now())} />
-      {adding !== null && <RecurringModal key={adding} accounts={accounts} categories={categories} onClose={() => setAdding(null)} onSaved={rules.refresh} />}
+      {adding !== null && <RecurringModal key={adding} accounts={accounts} categories={categories} currencies={currencies} onAccountsChanged={onAccountsChanged} onClose={() => setAdding(null)} onSaved={rules.refresh} />}
       {dialog}
     </div>
   );
 }
 
-function RecurringModal({ accounts, categories, onClose, onSaved }: { accounts: Account[]; categories: Category[]; onClose: () => void; onSaved: () => void }) {
+function RecurringModal({ accounts, categories, currencies, onAccountsChanged, onClose, onSaved }: { accounts: Account[]; categories: Category[]; currencies: string[]; onAccountsChanged: () => void; onClose: () => void; onSaved: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const live = accounts.filter((a) => !a.archived);
@@ -153,24 +154,11 @@ function RecurringModal({ accounts, categories, onClose, onSaved }: { accounts: 
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t(type === "transfer" ? "money.tx.fromAccount" : type === "income" ? "money.tx.intoAccount" : "money.tx.paidFrom")} htmlFor="rec-acc">
-            <select id="rec-acc" className="input-base" value={accountId} onChange={(e) => setAccountId(Number(e.target.value))}>
-              {live.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
+            <AccountSelect id="rec-acc" accounts={live} value={accountId} currencies={currencies} onChange={setAccountId} onAccountsChanged={onAccountsChanged} />
           </Field>
           {type === "transfer" ? (
             <Field label={t("money.tx.toAccount")} htmlFor="rec-to">
-              <select id="rec-to" className="input-base" value={toAccountId} onChange={(e) => setToAccountId(e.target.value ? Number(e.target.value) : "")}>
-                <option value="">{t("money.tx.choose")}</option>
-                {live.filter((a) => a.id !== accountId).map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
+              <AccountSelect id="rec-to" accounts={live} exclude={accountId} value={toAccountId} currencies={currencies} onChange={setToAccountId} onAccountsChanged={onAccountsChanged} />
             </Field>
           ) : (
             <Field label={t("money.tx.category")} htmlFor="rec-cat">

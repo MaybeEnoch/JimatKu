@@ -1,22 +1,42 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { api, type FeedItem, type TxType } from "../api/client";
+import Insights, { NO_FILTERS } from "../components/Insights";
 import PayReceiptModal from "../components/PayReceiptModal";
 import TransactionModal from "../components/TransactionModal";
-import { ArrowDownIcon, ArrowUpIcon, CameraIcon, PlusIcon, ReceiptIcon, SearchIcon, TransferIcon } from "../components/Icons";
-import { EmptyState, ErrorBanner, SkeletonList } from "../components/ui";
-import { useLoad } from "../lib/appState";
+import { ArrowDownIcon, ArrowUpIcon, CameraIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, ReceiptIcon, SearchIcon, TransferIcon } from "../components/Icons";
+import { Button, EmptyState, ErrorBanner, SkeletonList } from "../components/ui";
+import { useAppState, useLoad } from "../lib/appState";
 import { formatMoney, formatRM } from "../lib/format";
-import { categoryLabel, dayLabel, monthRange } from "../lib/ledger";
+import { categoryLabel, dayLabel } from "../lib/ledger";
+import { clampToCurrentPeriod, periodLabel, rangeFor, shiftAnchor } from "../lib/period";
 import { navigate } from "../lib/router";
 import { useLedgerRefs } from "../lib/useLedgerRefs";
 
 const PAGE = 120;
-type Filter = "all" | TxType;
+type Filter = "all" | TxType | "unassigned";
+type HomePeriod = "month" | "year";
+export type HomeView = "transactions" | "insights";
+const VIEWS: { id: HomeView; href: string }[] = [
+  { id: "transactions", href: "#/home" },
+  { id: "insights", href: "#/dashboard" },
+];
 
-export default function HomePage() {
+/** The period last looked at, so coming back from a receipt does not jump to the current month. */
+let remembered: { profileId: number | undefined; period: HomePeriod; anchor: Date } | null = null;
+
+/** One period and its totals on top; below, either the transactions or the charts. */
+export default function HomePage({ view }: { view: HomeView }) {
   const { t, i18n } = useTranslation();
+  const profileId = useAppState().activeProfile?.id;
+  const start = remembered?.profileId === profileId ? remembered : null;
+  const [period, setPeriod] = useState<HomePeriod>(start?.period ?? "month");
+  const [anchor, setAnchor] = useState(() => start?.anchor ?? new Date());
+  useEffect(() => {
+    remembered = { profileId, period, anchor };
+  }, [profileId, period, anchor]);
+  const [insightFilters, setInsightFilters] = useState(NO_FILTERS);
   const refs = useLedgerRefs();
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -25,21 +45,64 @@ export default function HomePage() {
   const [editing, setEditing] = useState<{ item: FeedItem | null; type: TxType; n: number } | null>(null);
   const [paying, setPaying] = useState<FeedItem | null>(null);
 
-  const feed = useLoad(() => api.transactions({ types: filter === "all" ? undefined : [filter], q: query.trim() || undefined }), [filter, query]);
-  const month = useLoad(() => {
-    const r = monthRange();
-    return api.review({ ...r, bucket: "day" });
-  }, []);
+  const range = rangeFor(period, anchor);
+  const label = periodLabel(period, anchor, i18n.language);
+  // The filters belong to Insights, so the totals ignore them on the transactions view.
+  const { cats, accs } = view === "insights" ? insightFilters : NO_FILTERS;
+  const review = useLoad(() => api.review({ ...range, categories: cats, accounts: accs }), [range.from, range.to, cats.join(","), accs.join(",")]);
+  const totals = review.data;
+  const money = (sen: number | undefined) => (totals && sen !== undefined ? formatMoney(sen, totals.baseCurrency) : "—");
+  const before = totals?.previous.expenseSen ?? 0;
+  const change = totals && before > 0 ? Math.round(((totals.expenseSen - before) / before) * 100) : null;
+
+  // Every transaction, or every match while searching: a search is never limited to the period.
+  const search = query.trim();
+  const feed = useLoad(() => api.transactions({ q: search || undefined }), [search]);
+  const all = useMemo(() => feed.data?.items ?? [], [feed.data]);
+  const ofType = useMemo(() => (filter === "all" ? all : all.filter((i) => (filter === "unassigned" ? i.kind === "receipt" : i.type === filter))), [all, filter]);
+  const items = useMemo(
+    () => (search ? ofType : ofType.filter((i) => i.date >= range.from && i.date <= range.to)),
+    [search, ofType, range.from, range.to]
+  );
+  const latest = (view === "insights" ? all.find((i) => i.type !== "transfer") : ofType[0])?.date;
+
+  // Future periods are closed, unless something is already dated there.
+  const today = new Date();
+  const newest = all[0] ? new Date(`${all[0].date}T00:00:00`) : today;
+  const lastDay = newest > today ? newest : today;
+  const canGoNext = rangeFor(period, shiftAnchor(period, anchor, 1)).from <= rangeFor(period, lastDay).from;
+  const pickPeriod = (p: HomePeriod) => {
+    setAnchor(clampToCurrentPeriod(p, anchor, lastDay));
+    setPeriod(p);
+    setShown(PAGE);
+  };
+  const move = (dir: -1 | 1) => {
+    setAnchor(shiftAnchor(period, anchor, dir));
+    setShown(PAGE);
+  };
+  const latestMonth = latest ? new Date(`${latest}T00:00:00`) : null;
+  const goToLatest = latestMonth && (
+    <Button
+      variant="secondary"
+      size="sm"
+      onClick={() => {
+        setPeriod("month");
+        setAnchor(latestMonth);
+      }}
+    >
+      {t("home.goTo", { period: periodLabel("month", latestMonth, i18n.language) })}
+    </Button>
+  );
 
   const refresh = () => {
     feed.refresh();
-    month.refresh();
+    review.refresh();
     refs.refresh();
   };
 
   const days = useMemo(() => {
     const out: { date: string; items: FeedItem[]; spentSen: number }[] = [];
-    for (const item of (feed.data?.items ?? []).slice(0, shown)) {
+    for (const item of items.slice(0, shown)) {
       let day = out[out.length - 1];
       if (!day || day.date !== item.date) {
         day = { date: item.date, items: [], spentSen: 0 };
@@ -49,9 +112,9 @@ export default function HomePage() {
       if (item.type === "expense") day.spentSen += item.amountSen;
     }
     return out;
-  }, [feed.data, shown]);
+  }, [items, shown]);
 
-  const total = feed.data?.items.length ?? 0;
+  const total = items.length;
   const noAccounts = refs.accounts.length === 0 && !refs.loading;
   const openAdd = (type: TxType) => {
     setMenu(false);
@@ -59,69 +122,138 @@ export default function HomePage() {
   };
   const openItem = (item: FeedItem) => (item.kind === "receipt" ? navigate(`/receipts/${item.receiptId}`) : setEditing({ item, type: item.type, n: Date.now() }));
 
-  const FILTERS: Filter[] = ["all", "expense", "income", "transfer"];
+  const FILTERS: Filter[] = ["all", "expense", "income", "transfer", "unassigned"];
 
   return (
     <div className="space-y-5 pb-32">
-      <section className="grid grid-cols-3 gap-3" aria-label={t("home.thisMonth")}>
-        <Stat label={t("home.spent")} tone="text-rose-600" value={month.data ? formatRM(month.data.expenseSen) : "—"} sub={t("home.thisMonth")} />
-        <Stat label={t("home.earned")} tone="text-emerald-600" value={month.data ? formatRM(month.data.incomeSen) : "—"} sub={t("home.thisMonth")} />
-        <Stat label={t("home.net")} tone={(month.data?.netSen ?? 0) < 0 ? "text-rose-600" : "text-ink"} value={month.data ? formatRM(month.data.netSen) : "—"} sub={t("home.thisMonth")} />
+      {/* The page's one solid block: which view, and what the period adds up to. */}
+      <div className="rounded-3xl bg-panel p-2 text-white">
+        <nav aria-label={t("home.view")} className="flex gap-1">
+          {VIEWS.map((v) => (
+            <a
+              key={v.id}
+              href={v.href}
+              aria-current={view === v.id ? "page" : undefined}
+              className={`flex min-h-11 flex-1 items-center justify-center rounded-2xl px-4 text-sm font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${view === v.id ? "bg-white/15 text-white" : "text-panel-soft hover:bg-white/10 hover:text-white"}`}
+            >
+              {t(`home.views.${v.id}`)}
+            </a>
+          ))}
+        </nav>
+
+        <dl className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5 px-4 pb-5 pt-6 sm:px-5" aria-label={label}>
+          <div>
+            <dt className="text-sm font-semibold text-panel-soft">{t("home.spent")}</dt>
+            <dd className="mt-1 whitespace-nowrap text-4xl font-extrabold leading-none tabular-nums tracking-tight sm:text-5xl">{money(totals?.expenseSen)}</dd>
+            {change !== null && (
+              <dd className={`mt-2.5 flex items-center gap-1 text-xs font-semibold ${change > 0 ? "text-panel-bad" : "text-panel-good"}`}>
+                {change !== 0 && (change > 0 ? <ArrowUpIcon className="h-3.5 w-3.5" /> : <ArrowDownIcon className="h-3.5 w-3.5" />)}
+                {t("review.vsPrev", { percent: Math.abs(change) })}
+              </dd>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-x-8 gap-y-3">
+            <Total label={t("home.earned")} value={money(totals?.incomeSen)} />
+            <Total label={t("home.net")} value={money(totals?.netSen)} />
+          </div>
+        </dl>
+      </div>
+
+      <section className="!-mb-2 space-y-3 pt-3" aria-label={t("review.period")}>
+        <div className="flex items-center gap-1">
+          <button type="button" className="-ml-3 rounded-xl p-3 text-ink-soft hover:bg-brand-50 hover:text-brand-700" aria-label={t("review.prev")} onClick={() => move(-1)}>
+            <ChevronLeftIcon className="h-5 w-5" />
+          </button>
+          <h2 className="min-w-0 text-lg font-extrabold tracking-tight text-ink sm:text-xl" aria-live="polite">
+            {label}
+          </h2>
+          <button
+            type="button"
+            className="rounded-xl p-3 text-ink-soft hover:bg-brand-50 hover:text-brand-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-soft"
+            aria-label={t("review.next")}
+            disabled={!canGoNext}
+            onClick={() => move(1)}
+          >
+            <ChevronRightIcon className="h-5 w-5" />
+          </button>
+          <select className="ml-auto min-h-11 shrink-0 cursor-pointer rounded-xl bg-transparent px-2 text-sm font-semibold text-ink-soft hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 [&>option]:bg-surface" aria-label={t("review.period")} value={period} onChange={(e) => pickPeriod(e.target.value as HomePeriod)}>
+            {(["month", "year"] as const).map((p) => (
+              <option key={p} value={p}>
+                {t(`review.periods.${p}`)}
+              </option>
+            ))}
+          </select>
+        </div>
       </section>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
-          <input className="input-base pl-9" value={query} onChange={(e) => (setQuery(e.target.value), setShown(PAGE))} placeholder={t("home.search")} aria-label={t("home.search")} />
-        </div>
-        <div className="flex gap-1.5 overflow-x-auto" role="tablist" aria-label={t("home.filter")}>
-          {FILTERS.map((f) => (
-            <button
-              key={f}
-              role="tab"
-              aria-selected={filter === f}
-              onClick={() => (setFilter(f), setShown(PAGE))}
-              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${filter === f ? "border-brand-600 bg-brand-600 text-white" : "border-stone-200 bg-white text-ink-soft hover:border-brand-300"}`}
-            >
-              {f === "all" ? t("home.all") : t(`money.type.${f}`)}
-            </button>
-          ))}
-        </div>
-      </div>
+      {review.error && <ErrorBanner message={review.error} onRetry={review.refresh} />}
+      {view === "insights" ? (
+        <>
+          {review.loading && !totals && <SkeletonList rows={4} />}
+          <Insights data={totals} accounts={refs.accounts} categories={refs.categories} filters={insightFilters} onFilters={setInsightFilters} emptyAction={goToLatest} />
+        </>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="relative min-w-48 flex-1">
+              <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
+              <input className="input-base pl-9" value={query} onChange={(e) => (setQuery(e.target.value), setShown(PAGE))} placeholder={t("home.search")} aria-label={t("home.search")} />
+            </div>
+            <div className="flex flex-wrap sm:gap-1" role="tablist" aria-label={t("home.filter")}>
+              {FILTERS.map((f) => (
+                <button
+                  key={f}
+                  role="tab"
+                  aria-selected={filter === f}
+                  title={f === "unassigned" ? t("home.unassignedHint") : undefined}
+                  onClick={() => (setFilter(f), setShown(PAGE))}
+                  className={`min-h-9 shrink-0 rounded-full px-2 text-sm sm:px-3 font-semibold transition-colors ${filter === f ? "bg-brand-100 text-brand-800" : "text-ink-soft hover:bg-brand-50 hover:text-brand-700"}`}
+                >
+                  {f === "all" || f === "unassigned" ? t(`home.${f}`) : t(`money.type.${f}`)}
+                </button>
+              ))}
+            </div>
+          </div>
 
-      {feed.error && <ErrorBanner message={feed.error} onRetry={feed.refresh} />}
-      {feed.loading && !feed.data && <SkeletonList rows={5} />}
+          {feed.error && <ErrorBanner message={feed.error} onRetry={feed.refresh} />}
+          {feed.loading && !feed.data && <SkeletonList rows={5} />}
 
-      {feed.data && total === 0 && (
-        <EmptyState
-          title={t(query || filter !== "all" ? "home.noMatch" : "home.emptyTitle")}
-          body={query || filter !== "all" ? undefined : t(noAccounts ? "home.emptyNoAccount" : "home.emptyBody")}
-        />
+          {search && feed.data && <p className="text-xs text-ink-soft">{t("home.searchAll")}</p>}
+          {feed.data &&
+            total === 0 &&
+            (search ? (
+              <EmptyState title={t("home.noMatch")} />
+            ) : all.length === 0 ? (
+              <EmptyState title={t("home.emptyTitle")} body={t(noAccounts ? "home.emptyNoAccount" : "home.emptyBody")} />
+            ) : (
+              <EmptyState title={t("home.emptyPeriod", { period: label })} action={goToLatest} />
+            ))}
+
+          <div className="space-y-5">
+            {days.map((day) => (
+              <section key={day.date} aria-label={dayLabel(t, day.date, i18n.language)}>
+                <div className="mb-1.5 flex items-baseline justify-between px-1">
+                  <h3 className="text-xs font-extrabold uppercase tracking-wide text-ink-faint">{dayLabel(t, day.date, i18n.language)}</h3>
+                  {day.spentSen > 0 && <span className="text-xs font-semibold text-ink-faint tabular-nums">{t("home.daySpent", { amount: formatRM(day.spentSen) })}</span>}
+                </div>
+                <ul className="card divide-y divide-stone-100 overflow-hidden">
+                  {day.items.map((item) => (
+                    <Row key={item.id} item={item} categories={refs.categories} onOpen={() => openItem(item)} onPay={() => setPaying(item)} />
+                  ))}
+                </ul>
+              </section>
+            ))}
+            {total > shown && (
+              <button className="mx-auto block rounded-full border border-stone-300 px-5 py-2 text-sm font-semibold text-ink-soft hover:border-brand-400" onClick={() => setShown((n) => n + PAGE)}>
+                {t("home.showMore", { count: total - shown })}
+              </button>
+            )}
+          </div>
+        </>
       )}
 
-      <div className="space-y-5">
-        {days.map((day) => (
-          <section key={day.date} aria-label={dayLabel(t, day.date, i18n.language)}>
-            <div className="mb-1.5 flex items-baseline justify-between px-1">
-              <h3 className="text-xs font-extrabold uppercase tracking-wide text-ink-faint">{dayLabel(t, day.date, i18n.language)}</h3>
-              {day.spentSen > 0 && <span className="text-xs font-semibold text-ink-faint tabular-nums">{t("home.daySpent", { amount: formatRM(day.spentSen) })}</span>}
-            </div>
-            <ul className="card divide-y divide-stone-100 overflow-hidden">
-              {day.items.map((item) => (
-                <Row key={item.id} item={item} categories={refs.categories} onOpen={() => openItem(item)} onPay={() => setPaying(item)} />
-              ))}
-            </ul>
-          </section>
-        ))}
-        {total > shown && (
-          <button className="mx-auto block rounded-full border border-stone-300 px-5 py-2 text-sm font-semibold text-ink-soft hover:border-brand-400" onClick={() => setShown((n) => n + PAGE)}>
-            {t("home.showMore", { count: total - shown })}
-          </button>
-        )}
-      </div>
-
       {/* The round "+" : scan a receipt, or add an expense, income or transfer by hand. */}
-      <div className="fixed bottom-28 right-4 z-40 flex flex-col items-end gap-3 sm:right-8">
+      <div className="fixed bottom-[calc(5.875rem+env(safe-area-inset-bottom))] right-4 z-40 flex flex-col items-end gap-3 sm:bottom-28 sm:right-8 md:bottom-8">
         <AnimatePresence>
           {menu && (
             <motion.ul
@@ -140,7 +272,7 @@ export default function HomePage() {
                 ] as const
               ).map(({ id, label, Icon, tone, run }) => (
                 <li key={id} role="none">
-                  <button role="menuitem" onClick={() => (setMenu(false), run())} disabled={id !== "snap" && noAccounts} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-ink hover:bg-brand-50 disabled:opacity-40">
+                  <button role="menuitem" onClick={() => (setMenu(false), run())} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-ink hover:bg-brand-50">
                     <span className={`flex h-8 w-8 items-center justify-center rounded-full ${tone}`}>
                       <Icon className="h-4 w-4" />
                     </span>
@@ -173,21 +305,22 @@ export default function HomePage() {
           accounts={refs.accounts}
           categories={refs.categories}
           groups={refs.groups}
+          currencies={refs.currencyCodes}
+          onAccountsChanged={refs.refresh}
           onClose={() => setEditing(null)}
           onSaved={refresh}
         />
       )}
-      {paying && <PayReceiptModal key={paying.id} item={paying} accounts={refs.accounts} onClose={() => setPaying(null)} onSaved={refresh} />}
+      {paying && <PayReceiptModal key={paying.id} item={paying} accounts={refs.accounts} currencies={refs.currencyCodes} onAccountsChanged={refs.refresh} onClose={() => setPaying(null)} onSaved={refresh} />}
     </div>
   );
 }
 
-function Stat({ label, value, sub, tone }: { label: string; value: string; sub: string; tone: string }) {
+function Total({ label, value }: { label: string; value: string }) {
   return (
-    <div className="card p-2.5 sm:p-4">
-      <p className="text-[11px] font-bold uppercase tracking-wide text-ink-faint">{label}</p>
-      <p className={`mt-1 whitespace-nowrap text-[13px] font-extrabold tabular-nums tracking-tight min-[400px]:text-base sm:text-xl ${tone}`}>{value}</p>
-      <p className="hidden text-[11px] text-ink-faint sm:block">{sub}</p>
+    <div>
+      <dt className="text-sm font-semibold text-panel-soft">{label}</dt>
+      <dd className="mt-0.5 whitespace-nowrap text-lg font-bold tabular-nums sm:text-xl">{value}</dd>
     </div>
   );
 }

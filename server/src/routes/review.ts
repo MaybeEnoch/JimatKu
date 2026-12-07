@@ -1,4 +1,4 @@
-/** Spending review for the Dashboard tab: totals, categories, accounts and a trend for a period. */
+/** Spending review for Home: totals, categories, accounts and a trend for a period. */
 import { Router } from "express";
 import { z } from "zod";
 import { asyncHandler } from "../lib/asyncHandler.js";

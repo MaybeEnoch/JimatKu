@@ -1,92 +1,57 @@
-import { useMemo, useState } from "react";
+import { type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { api, type Category, type Review } from "../api/client";
-import FilterMenu from "../components/FilterMenu";
-import { ChevronLeftIcon, ChevronRightIcon } from "../components/Icons";
-import { EmptyState, ErrorBanner, SkeletonList } from "../components/ui";
-import { useLoad } from "../lib/appState";
+import type { Account, Category, Review } from "../api/client";
 import { formatDate, formatMoney } from "../lib/format";
 import { categoryLabel } from "../lib/ledger";
-import { clampToCurrentPeriod, rangeFor, shiftAnchor } from "../lib/period";
-import { useLedgerRefs } from "../lib/useLedgerRefs";
+import FilterMenu from "./FilterMenu";
+import { EmptyState } from "./ui";
 
 /** Palette for category slices: distinct hues that hold up in light and dark. */
 const SLICES = ["bg-brand-500", "bg-amber-500", "bg-sky-500", "bg-rose-500", "bg-violet-500", "bg-teal-500", "bg-orange-500", "bg-indigo-500", "bg-lime-500", "bg-pink-500"];
 
-export default function DashboardPage() {
-  const { t, i18n } = useTranslation();
-  const refs = useLedgerRefs();
-  const [period, setPeriod] = useState<"month" | "year">("month");
-  const [anchor, setAnchor] = useState(() => new Date());
-  const [cats, setCats] = useState<string[]>([]);
-  const [accs, setAccs] = useState<number[]>([]);
-  const range = rangeFor(period, anchor);
-  const canGoNext = rangeFor(period, shiftAnchor(period, anchor, 1)).from <= rangeFor(period, new Date()).from;
-  const review = useLoad(() => api.review({ ...range, categories: cats, accounts: accs }), [range.from, range.to, cats.join(","), accs.join(",")]);
-  const data = review.data;
-  const categoryOptions = [...refs.categories.filter((c) => c.kind === "expense"), ...refs.categories.filter((c) => c.kind === "income")].map((c) => ({
-    value: c.key,
-    label: categoryLabel(t, c.key, refs.categories),
-  }));
+export interface InsightFilters {
+  cats: string[];
+  accs: number[];
+}
+export const NO_FILTERS: InsightFilters = { cats: [], accs: [] };
 
-  const label = useMemo(() => {
-    const loc = i18n.language;
-    const f = new Date(`${range.from}T00:00:00`);
-    return period === "month"
-      ? f.toLocaleDateString(loc, { month: "long", year: "numeric" })
-      : String(f.getFullYear());
-  }, [range.from, period, i18n.language]);
+/** Home's second view: charts for the chosen period, with category and account filters. */
+export default function Insights({
+  data,
+  accounts,
+  categories,
+  filters,
+  onFilters,
+  emptyAction,
+}: {
+  data: Review | null;
+  accounts: Account[];
+  categories: Category[];
+  filters: InsightFilters;
+  onFilters: (update: (f: InsightFilters) => InsightFilters) => void;
+  emptyAction?: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const activeFilters = filters.cats.length + filters.accs.length;
+  const options = [...categories.filter((c) => c.kind === "expense"), ...categories.filter((c) => c.kind === "income")].map((c) => ({ value: c.key, label: categoryLabel(t, c.key, categories) }));
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2 className="text-2xl font-extrabold tracking-tight text-ink">{t("review.title")}</h2>
-          <p className="text-sm text-ink-soft">{t("review.subtitle")}</p>
-        </div>
-        <a href="#/statement" className="text-sm font-bold text-brand-700 hover:underline">
+      <div className="flex min-h-11 items-stretch justify-between gap-4">
+        <a href="#/statement" className="self-center px-1 text-sm font-bold text-brand-700 underline-offset-2 hover:underline">
           {t("review.statementLink")}
         </a>
-      </header>
-
-      <div className="flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label={t("review.period")}>
-        {(["month", "year"] as const).map((p) => (
-          <button
-            key={p}
-            role="tab"
-            aria-selected={period === p}
-            onClick={() => { setAnchor((a) => clampToCurrentPeriod(p, a)); setPeriod(p); }}
-            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${period === p ? "border-brand-600 bg-brand-600 text-white" : "border-stone-200 bg-white text-ink-soft hover:border-brand-300"}`}
-          >
-            {t(`review.periods.${p}`)}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex items-stretch gap-2">
-        <div className="flex min-w-0 flex-1 items-center justify-between rounded-2xl border border-stone-200 bg-white px-2 py-1.5">
-          <button className="rounded-xl p-2 text-ink-soft hover:bg-brand-50" aria-label={t("review.prev")} onClick={() => setAnchor((a) => shiftAnchor(period, a, -1))}>
-            <ChevronLeftIcon className="h-5 w-5" />
-          </button>
-          <span className="text-sm font-extrabold text-ink" aria-live="polite">{label}</span>
-          <button className="rounded-xl p-2 text-ink-soft hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent" aria-label={t("review.next")} disabled={!canGoNext} onClick={() => setAnchor((a) => clampToCurrentPeriod(period, shiftAnchor(period, a, 1)))}>
-            <ChevronRightIcon className="h-5 w-5" />
-          </button>
-        </div>
         <FilterMenu
-          categories={categoryOptions}
-          accounts={refs.accounts.map((a) => ({ value: a.id, label: a.name }))}
-          selectedCategories={cats}
-          selectedAccounts={accs}
-          onCategories={setCats}
-          onAccounts={setAccs}
+          categories={options}
+          accounts={accounts.map((a) => ({ value: a.id, label: a.name }))}
+          selectedCategories={filters.cats}
+          selectedAccounts={filters.accs}
+          onCategories={(cats) => onFilters((f) => ({ ...f, cats }))}
+          onAccounts={(accs) => onFilters((f) => ({ ...f, accs }))}
         />
       </div>
 
-      {review.error && <ErrorBanner message={review.error} onRetry={review.refresh} />}
-      {review.loading && !data && <SkeletonList rows={4} />}
-
-      {data && (data.count === 0 ? <EmptyState title={t("review.emptyTitle")} body={t("review.emptyBody")} /> : <Body data={data} categories={refs.categories} />)}
+      {data && (data.count === 0 ? <EmptyState title={t("review.emptyTitle")} body={t("review.emptyBody")} action={activeFilters === 0 && emptyAction} /> : <Body data={data} categories={categories} />)}
     </div>
   );
 }
@@ -95,27 +60,17 @@ function Body({ data, categories }: { data: Review; categories: Category[] }) {
   const { t } = useTranslation();
   const refs = { categories };
   const m = (sen: number) => formatMoney(sen, data.baseCurrency);
-  const delta = (now: number, before: number) => (before === 0 ? null : Math.round(((now - before) / before) * 100));
-  const spentDelta = delta(data.expenseSen, data.previous.expenseSen);
 
   return (
     <div className="space-y-5">
-      <section className="grid grid-cols-2 gap-3 2xl:grid-cols-4" aria-label={t("review.summary")}>
-        <Card label={t("review.spent")} value={m(data.expenseSen)} tone="text-rose-600">
-          {spentDelta !== null && (
-            <span className={`text-[11px] font-bold ${spentDelta > 0 ? "text-rose-600" : "text-emerald-600"}`}>
-              {spentDelta > 0 ? "▲" : spentDelta < 0 ? "▼" : "•"} {t("review.vsPrev", { percent: Math.abs(spentDelta) })}
-            </span>
-          )}
-        </Card>
-        <Card label={t("review.earned")} value={m(data.incomeSen)} tone="text-emerald-600" />
-        <Card label={t("review.net")} value={m(data.netSen)} tone={data.netSen < 0 ? "text-rose-600" : "text-ink"} />
-        <Card label={t("review.avgDay")} value={m(data.avgPerDaySen)} tone="text-ink" />
-      </section>
-
       <section className="card p-4">
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-sm font-extrabold text-ink">{t("review.overTime")}</h3>
+          <div>
+            <h3 className="text-sm font-extrabold text-ink">{t("review.overTime")}</h3>
+            <p className="text-xs text-ink-soft">
+              {t("review.avgDay")}: <span className="font-bold tabular-nums text-ink">{m(data.avgPerDaySen)}</span>
+            </p>
+          </div>
           <div className="flex gap-3 text-[11px] font-semibold text-ink-faint">
             <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-rose-500" />{t("review.spent")}</span>
             <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-emerald-500" />{t("review.earned")}</span>
@@ -197,28 +152,20 @@ function Body({ data, categories }: { data: Review; categories: Category[] }) {
   );
 }
 
-function Card({ label, value, tone, children }: { label: string; value: string; tone: string; children?: React.ReactNode }) {
-  return (
-    <div className="card p-3.5">
-      <p className="text-[11px] font-bold uppercase tracking-wide text-ink-faint">{label}</p>
-      <p className={`mt-1 whitespace-nowrap text-base font-extrabold tabular-nums sm:text-lg ${tone}`}>{value}</p>
-      <div className="min-h-4">{children}</div>
-    </div>
-  );
-}
-
 /** Grouped bars per bucket: what went out and what came in. */
 function Bars({ data }: { data: Review }) {
   const { t, i18n } = useTranslation();
   const top = Math.max(...data.series.map((s) => Math.max(s.expenseSen, s.incomeSen)), 1);
-  const dense = data.series.length > 16;
+  // Week labels ("7 Dec") are wider than day numbers, so fewer of them fit.
+  const fit = data.bucket === "week" ? 5 : 12;
+  const dense = data.series.length > (data.bucket === "week" ? 6 : 16);
   const name = (iso: string) => {
     const d = new Date(`${iso}T00:00:00`);
     if (data.bucket === "month") return d.toLocaleDateString(i18n.language, { month: "short" });
     if (data.bucket === "week") return d.toLocaleDateString(i18n.language, { day: "numeric", month: "short" });
     return String(d.getDate());
   };
-  const step = Math.ceil(data.series.length / 12);
+  const step = Math.ceil(data.series.length / fit);
   return (
     <div role="img" aria-label={t("review.overTime")}>
       <div className="flex h-40 items-end gap-[3px]">
@@ -231,7 +178,7 @@ function Bars({ data }: { data: Review }) {
       </div>
       <div className="mt-1.5 flex gap-[3px] text-[10px] text-ink-faint">
         {data.series.map((s, i) => (
-          <span key={s.start} className="min-w-0 flex-1 truncate text-center">
+          <span key={s.start} className="flex min-w-0 flex-1 justify-center whitespace-nowrap">
             {!dense || i % step === 0 ? name(s.start) : ""}
           </span>
         ))}

@@ -3,12 +3,13 @@ import { useTranslation } from "react-i18next";
 import { api, type Account, type Category, type ImportPreviewRow } from "../api/client";
 import { formatRM } from "../lib/format";
 import { categoryLabel } from "../lib/ledger";
+import AccountSelect from "./AccountSelect";
 import { Button, Field } from "./ui";
 
 type AmountSign = "positive_expenses" | "negative_expenses";
 
 /** Bring in a bank or e-wallet CSV: map the columns once, check the rows, and they become expenses on one account. */
-export default function CsvImport({ accounts, categories, onImported }: { accounts: Account[]; categories: Category[]; onImported: () => void }) {
+export default function CsvImport({ accounts, categories, currencies, onAccountsChanged, onImported }: { accounts: Account[]; categories: Category[]; currencies: string[]; onAccountsChanged: () => void; onImported: () => void }) {
   const { t } = useTranslation();
   const live = accounts.filter((a) => !a.archived);
   const [accountId, setAccountId] = useState<number | "">("");
@@ -79,13 +80,7 @@ export default function CsvImport({ accounts, categories, onImported }: { accoun
     <div className="card space-y-4 p-5">
       <p className="text-sm text-ink-soft">{t("import.hint")}</p>
       <Field label={t("import.account")} htmlFor="imp-acc" hint={t("import.accountHint")}>
-        <select id="imp-acc" className="input-base" value={account} onChange={(e) => setAccountId(Number(e.target.value))}>
-          {live.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
+        <AccountSelect id="imp-acc" accounts={live} value={account} currencies={currencies} onChange={setAccountId} onAccountsChanged={onAccountsChanged} />
       </Field>
       <input
         type="file"

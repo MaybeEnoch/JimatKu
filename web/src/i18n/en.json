@@ -25,8 +25,7 @@
   },
   "lang": {
     "en": "English",
-    "ms": "Bahasa Melayu",
-    "zh": "中文"
+    "ms": "Bahasa Melayu"
   },
   "header": {
     "tagline": "One receipt, three claims",
@@ -42,7 +41,6 @@
   },
   "nav": {
     "snap": "Snap",
-    "dashboard": "Dashboard",
     "receipts": "Receipts",
     "account": "Account",
     "journey": "Journey",
@@ -766,6 +764,7 @@
     "delete": "Delete",
     "account": {
       "addTitle": "Add an account",
+      "addNew": "Add new account",
       "editTitle": "Edit account",
       "name": "Name",
       "namePlaceholder": "e.g. Maybank Savings",
@@ -827,17 +826,26 @@
   "home": {
     "today": "Today",
     "yesterday": "Yesterday",
-    "thisMonth": "This month",
+    "view": "View",
+    "views": {
+      "transactions": "Transactions",
+      "insights": "Insights"
+    },
+    "emptyPeriod": "Nothing in {{period}}",
+    "goTo": "Go to {{period}}",
+    "searchAll": "Searching all dates.",
     "spent": "Spent",
     "earned": "Earned",
     "net": "Net",
     "search": "Search transactions",
     "filter": "Filter by type",
     "all": "All",
+    "unassigned": "Unassigned",
+    "unassignedHint": "Receipts not linked to an account yet",
     "noMatch": "Nothing matches.",
     "emptyTitle": "No transactions yet",
     "emptyBody": "Tap the + button to scan a receipt or add your first expense.",
-    "emptyNoAccount": "Add an account in the Accounts tab first, then tap + to log spending.",
+    "emptyNoAccount": "Tap + to scan a receipt or log spending. You can add your first account as you go.",
     "daySpent": "Spent {{amount}}",
     "showMore": "Show {{count}} more",
     "from": "from {{account}}",
@@ -867,8 +875,6 @@
     "restore": "Restore"
   },
   "review": {
-    "title": "Spending review",
-    "subtitle": "See where your money went in the period you pick.",
     "period": "Period",
     "periods": {
       "day": "Day",
@@ -1033,7 +1039,7 @@
     },
     "review": {
       "title": "Review your spending",
-      "body": "Dashboard shows where the money went. Switch between month and year, and use Filters to narrow by category or account."
+      "body": "Open Insights on Home to see where the money went. Switch between month and year, and use Filters to narrow by category or account."
     },
     "recurring": {
       "title": "Set up repeating payments",
@@ -1054,11 +1060,11 @@
       "title": "JimatKu 2.0: money tracking and tax, together",
       "date": "December 2026",
       "items": [
-        "Five tabs: Home, Accounts, Dashboard, Tax and Settings",
-        "Home shows every transaction by date, with a round + button to scan a receipt or add an expense, income or transfer",
+        "Four tabs: Home, Accounts, Tax and Settings",
+        "Home shows your transactions month by month, with a round + button to scan a receipt or add an expense, income or transfer",
         "Accounts: cash, bank, card, savings, top-up, investment and outstanding balances, with net assets",
         "Savings goals that reserve money in an account",
-        "Dashboard reviews your spending by month or year, with category and account filters",
+        "Insights on Home reviews your spending by month or year, with category and account filters",
         "Budgets, groups, currencies, categories, recurring transactions and instalments in Settings",
         "Statement import into an account, and data export and import",
         "Light and dark themes"

@@ -10,6 +10,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
   type ButtonHTMLAttributes,
@@ -337,13 +338,23 @@ export function MoneyInput({ valueSen, onChangeSen, invalid, signed = false, pre
 
 /* ---------- Modal ---------- */
 
-export function Modal({ open, onClose, title, children, wide, footer }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean; footer?: ReactNode }) {
+/** Open dialogs, oldest first: Esc closes only the one on top. */
+const openModals: symbol[] = [];
+
+export function Modal({ open, onClose, title, children, wide, footer }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean | "xl"; footer?: ReactNode }) {
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const me = Symbol();
+    openModals.push(me);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && openModals[openModals.length - 1] === me && close.current();
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      openModals.splice(openModals.indexOf(me), 1);
+    };
+  }, [open]);
   // Rendered into <body>: a parent with a backdrop blur or transform (the sticky header, the
   // animated page wrapper) would otherwise trap the fixed overlay inside itself.
   return createPortal(
@@ -354,7 +365,7 @@ export function Modal({ open, onClose, title, children, wide, footer }: { open: 
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            className={`flex max-h-[90vh] w-full flex-col overflow-hidden rounded-3xl bg-white shadow-2xl ${wide ? "max-w-4xl" : "max-w-lg"}`}
+            className={`flex max-h-[90vh] w-full flex-col overflow-hidden rounded-3xl bg-white shadow-2xl ${wide === "xl" ? "max-w-6xl" : wide ? "max-w-4xl" : "max-w-lg"}`}
             initial={{ y: 12, opacity: 0, scale: 0.96 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 12, opacity: 0, scale: 0.96 }}
@@ -369,6 +380,61 @@ export function Modal({ open, onClose, title, children, wide, footer }: { open: 
             </div>
             <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
             {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-stone-100 px-5 py-3">{footer}</div>}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body
+  );
+}
+
+/** A panel that slides in from the right edge for longer forms; full width on a phone. */
+export function SidePanel({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode }) {
+  const panel = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
+    panel.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      // A dialog opened from inside the panel sits above it and takes Esc first.
+      if (e.key === "Escape" && [...document.querySelectorAll('[role="dialog"]')].pop() === panel.current) close.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      before?.focus();
+    };
+  }, [open]);
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <motion.div className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-gray-900/60" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={onClose}>
+          <motion.div
+            ref={panel}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            className="flex h-full w-full max-w-2xl flex-col bg-mist shadow-2xl outline-none sm:rounded-l-3xl sm:overflow-hidden"
+            initial={{ x: "100%" }}
+            animate={{ x: 0 }}
+            exit={{ x: "100%" }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-stone-200 bg-white px-5 py-4">
+              <h3 id={titleId} className="flex flex-wrap items-center gap-2 text-lg font-extrabold text-ink">
+                {title}
+              </h3>
+              <button type="button" className="rounded-lg p-1.5 text-ink-faint hover:bg-stone-100" onClick={onClose} aria-label="Close">
+                <XIcon className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">{children}</div>
+            {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-stone-200 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">{footer}</div>}
           </motion.div>
         </motion.div>
       )}

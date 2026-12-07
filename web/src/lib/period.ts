@@ -56,7 +56,12 @@ function clampMonth(anchor: Date, months: number): Date {
   return new Date(first.getFullYear(), first.getMonth(), Math.min(anchor.getDate(), last));
 }
 
-/** Keep dashboard month/year selections at or before the current period. */
+/** "December 2026" or "2026" in the given language. */
+export function periodLabel(period: "month" | "year", anchor: Date, lang: string): string {
+  return period === "year" ? String(anchor.getFullYear()) : anchor.toLocaleDateString(lang, { month: "long", year: "numeric" });
+}
+
+/** Keep month/year selections at or before the period of `today`. */
 export function clampToCurrentPeriod(period: "month" | "year", anchor: Date, today = new Date()): Date {
   return rangeFor(period, anchor).from > rangeFor(period, today).from ? today : anchor;
 }

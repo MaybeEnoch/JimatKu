@@ -205,13 +205,13 @@ function SettingsSectionPage({ section }: { section: SettingsSection }) {
       case "categories":
         return <CategoriesSection />;
       case "recurring":
-        return <RecurringSection accounts={refs.accounts} categories={refs.categories} />;
+        return <RecurringSection accounts={refs.accounts} categories={refs.categories} currencies={refs.currencyCodes} onAccountsChanged={refs.refresh} />;
       case "instalments":
-        return <InstalmentsSection accounts={refs.accounts} categories={refs.categories} />;
+        return <InstalmentsSection accounts={refs.accounts} categories={refs.categories} currencies={refs.currencyCodes} onAccountsChanged={refs.refresh} />;
       case "claim-back":
         return <ClaimPacks />;
       case "statement-import":
-        return <CsvImport accounts={refs.accounts} categories={refs.categories} onImported={refs.refresh} />;
+        return <CsvImport accounts={refs.accounts} categories={refs.categories} currencies={refs.currencyCodes} onAccountsChanged={refs.refresh} onImported={refs.refresh} />;
       case "data":
         return <DataSection />;
       case "tutorials":

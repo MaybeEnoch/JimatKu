@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampToCurrentPeriod, rangeFor, shiftAnchor } from "./period";
+import { clampToCurrentPeriod, periodLabel, rangeFor, shiftAnchor } from "./period";
 
 const d = (s: string) => {
   const [y, m, day] = s.split("-").map(Number);
@@ -33,6 +33,13 @@ describe("shiftAnchor", () => {
     expect(shiftAnchor("day", d("2026-12-31"), 1).getFullYear()).toBe(2027);
     expect(rangeFor("week", shiftAnchor("week", d("2026-12-07"), -1)).from).toBe("2026-11-30");
     expect(rangeFor("year", shiftAnchor("year", d("2026-12-06"), -1)).from).toBe("2025-01-01");
+  });
+});
+
+describe("periodLabel", () => {
+  it("names a month and a year", () => {
+    expect(periodLabel("month", d("2026-12-07"), "en-GB")).toBe("December 2026");
+    expect(periodLabel("year", d("2026-12-07"), "en-GB")).toBe("2026");
   });
 });
 
