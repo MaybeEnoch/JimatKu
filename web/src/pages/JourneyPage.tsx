@@ -223,7 +223,6 @@ function GuideOverview({ t, lessonFile, progress, completedSteps, facts, learnOp
                 <span className="block text-sm font-bold text-ink">{lesson.title}</span>
                 <span className="block text-xs text-ink-faint">{t("journey.timeEstimate", { minutes: lesson.minutes })}</span>
               </span>
-              {isNext && <span className="chip bg-brand-600 text-white">{t("journey.next")}</span>}
             </button>
           );
         })}
