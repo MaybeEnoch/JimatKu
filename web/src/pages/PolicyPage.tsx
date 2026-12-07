@@ -14,7 +14,7 @@ import VersionHistory from "../components/VersionHistory";
 import { useAppState, useLoad } from "../lib/appState";
 import { formatDate, formatRM } from "../lib/format";
 import { resolvePath, setAt } from "../lib/paths";
-import { policyFieldLabel, policyFeedbackMessage, revealPolicyField } from "../lib/policyFeedback";
+import { policyFieldLabel, policyFeedbackMessage, refreshPolicyReview, revealPolicyField, stabilizePolicyReview } from "../lib/policyFeedback";
 import DateInput from "../components/DateInput";
 
 const ACCEPT = ["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif"];
@@ -90,7 +90,7 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
     const t = setInterval(async () => {
       try {
         const j = await papi.job(job.id);
-        setJob(j);
+        setJob(j.result ? { ...j, result: stabilizePolicyReview(j.result) } : j);
         if (j.status === "succeeded" && j.result) {
           setDraft({ versionId: j.result.draftVersionId, config: j.result.config });
           toast.success(j.usedFallback ? "Read with saved demo results" : "ILMU AI read your documents");
@@ -239,6 +239,9 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
       setDraft({ versionId: saved.id, config: saved.config, scratch: draft.scratch });
       setDraftDiff(saved.diffVsActive);
       setErrors(new Map());
+      setJob(current => current?.result?.draftVersionId === saved.id
+        ? { ...current, result: refreshPolicyReview(current.result, saved.config, saved.diffVsActive) }
+        : current);
       return true;
     } catch (e) {
       showErrors(e);

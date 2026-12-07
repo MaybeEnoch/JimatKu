@@ -1,4 +1,43 @@
 import { getAt, resolvePath } from "./paths";
+import type { DiffEntry, ExtractionJob, PolicyConfig } from "../api/client";
+
+type PolicyReview = NonNullable<ExtractionJob["result"]>;
+
+/** Keep AI feedback attached to the same benefit when the editor reorders its lists. */
+export function stabilizePolicyReview(result: PolicyReview): PolicyReview {
+  const stablePath = (path: string) => {
+    const parts = resolvePath(result.config, path);
+    if (!parts) return path;
+    return parts.map((part, i) => {
+      const item = typeof part === "number" ? getAt(result.config, parts.slice(0, i + 1)) as { id?: string } | undefined : undefined;
+      return item?.id ?? part;
+    }).join(".");
+  };
+  return {
+    ...result,
+    conflicts: result.conflicts.map(entry => ({ ...entry, path: stablePath(entry.path) })),
+    missing: result.missing.map(entry => ({ ...entry, path: stablePath(entry.path) })),
+    warnings: result.warnings.map(entry => ({ ...entry, path: entry.path ? stablePath(entry.path) : null })),
+  };
+}
+
+/** A successful save has passed server validation; retain only unresolved missing values and notices. */
+export function refreshPolicyReview(result: PolicyReview, config: PolicyConfig, diff: DiffEntry[]): PolicyReview {
+  const empty = (value: unknown): boolean => value == null || (typeof value === "string" && !value.trim())
+    || (Array.isArray(value) && value.length === 0)
+    || (typeof value === "object" && Object.keys(value).length === 0);
+  return {
+    ...result,
+    config,
+    diff,
+    missing: result.missing.filter(entry => {
+      const path = resolvePath(config, entry.path);
+      return path !== null && empty(getAt(config, path));
+    }),
+    conflicts: result.conflicts.filter(entry => resolvePath(config, entry.path) !== null),
+    warnings: result.warnings.filter(entry => entry.path === null),
+  };
+}
 
 /** Resolve catalogue labels and include the benefit/person name for repeated fields. */
 export function policyFieldLabel(entries: { path: string; label: string }[], config: unknown, path: string): string {
