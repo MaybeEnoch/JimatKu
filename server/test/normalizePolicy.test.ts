@@ -11,6 +11,26 @@ const acme = () =>
   JSON.parse(readFileSync(new URL("../src/config/defaults/acme-company-policy.json", import.meta.url), "utf8"));
 
 describe("normalizePolicy", () => {
+  it("does not request unstated optional insurance fields, but keeps required missing information", () => {
+    const raw = JSON.parse(readFileSync(new URL("../src/config/defaults/myhealth-plus-policy.json", import.meta.url), "utf8"));
+    raw.planCode = null;
+    raw.benefits[0].requires = null;
+    raw.benefits[0].timeWindow = { daysBeforeAdmission: 30, daysAfterDischarge: null };
+    raw.insuredPersons[0].dob = null;
+    raw.claimRules.submissionWindowDays = null;
+    raw.missing = [
+      "planCode", "insuredPersons[0].cardNo", "waitingPeriods.0.conditions",
+      "benefits.0.scheduleNo", "benefits.0.requires", "benefits.0.timeWindow.daysAfterDischarge",
+      `benefits.${raw.benefits[0].id}.scheduleNo`,
+      "insuredPersons.0.dob", "claimRules.submissionWindowDays",
+    ];
+    const result = normalizePolicy("insurance", raw, docs);
+    expect(result.valid).toBe(false);
+    expect(result.missing.map(field => field.path)).toEqual(["insuredPersons.0.dob", "claimRules.submissionWindowDays"]);
+    expect(result.warnings.map(field => field.path)).toEqual(["insuredPersons.0.dob", "claimRules.submissionWindowDays"]);
+    expect(raw.benefits[0].timeWindow.daysAfterDischarge).toBeNull();
+  });
+
   it("coerces RM strings, slugifies ids, drops unknown expense types and bad citations", () => {
     const raw = {
       benefits: [
@@ -46,7 +66,7 @@ describe("normalizePolicy", () => {
     expect(gp.confidence).toBe(0.5);
     expect(n.conflicts).toHaveLength(1);
     expect(n.conflicts[0].values[1].documentId).toBe("d2");
-    expect(n.missing.map((m) => m.path)).toEqual(["claimRules.paymentSchedule", "claimRules.yearEndCutoff"]);
+    expect(n.missing.map((m) => m.path)).toEqual(["claimRules.yearEndCutoff"]); // payment schedule is optional
     expect(n.valid).toBe(false); // employer, benefit year etc. are missing: never filled with guesses
     expect(n.warnings.some((w) => w.path === "employer")).toBe(true);
     expect((n.config as unknown as { documents: { id: string }[] }).documents.map((d) => d.id)).toEqual(["d1", "d2"]);

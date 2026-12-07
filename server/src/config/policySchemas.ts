@@ -416,10 +416,49 @@ export type PolicyValidation<K extends PolicyKind> =
   | { ok: true; config: K extends "company" ? CompanyPolicy : InsurancePolicy }
   | { ok: false; errors: PolicyValidationError[] };
 
+function unwrapSchema(schema: z.ZodTypeAny): z.ZodTypeAny {
+  if (schema instanceof z.ZodEffects) return unwrapSchema(schema.innerType());
+  if (schema instanceof z.ZodOptional || schema instanceof z.ZodNullable) return unwrapSchema(schema.unwrap());
+  if (schema instanceof z.ZodDefault) return unwrapSchema(schema.removeDefault());
+  return schema;
+}
+
+/** AI uses null for unstated fields; only optional, non-nullable values may be omitted. */
+function omitOptionalNulls(schema: z.ZodTypeAny, value: unknown): unknown {
+  if (value === null) return schema.isOptional() && !schema.isNullable() ? undefined : null;
+  const inner = unwrapSchema(schema);
+  if (inner instanceof z.ZodArray && Array.isArray(value)) {
+    return value.map((item) => omitOptionalNulls(inner.element, item));
+  }
+  if (inner instanceof z.ZodObject && typeof value === "object" && value !== null && !Array.isArray(value)) {
+    const result = { ...value } as Record<string, unknown>;
+    for (const [key, field] of Object.entries(inner.shape)) {
+      if (!(key in result)) continue;
+      const normalized = omitOptionalNulls(field as z.ZodTypeAny, result[key]);
+      if (normalized === undefined) delete result[key];
+      else result[key] = normalized;
+    }
+    return result;
+  }
+  return value;
+}
+
+/** Recognize optional fields in AI missing paths, including numeric or ID array paths. */
+export function isOptionalPolicyField(kind: PolicyKind, path: string): boolean {
+  let schema: z.ZodTypeAny = kind === "company" ? companyPolicySchema : insurancePolicySchema;
+  for (const part of path.replace(/\[(\d+)\]/g, ".$1").split(".")) {
+    const inner = unwrapSchema(schema);
+    if (inner instanceof z.ZodArray) schema = inner.element;
+    else if (inner instanceof z.ZodObject && inner.shape[part]) schema = inner.shape[part];
+    else return false;
+  }
+  return schema.isOptional();
+}
+
 /** Validate a full config; every error carries a dotted path such as "benefits.3.perVisitLimitSen". */
 export function validatePolicy<K extends PolicyKind>(kind: K, config: unknown): PolicyValidation<K> {
   const schema = kind === "company" ? companyPolicySchema : insurancePolicySchema;
-  const parsed = schema.safeParse(config);
+  const parsed = schema.safeParse(omitOptionalNulls(schema, config));
   if (parsed.success) {
     return { ok: true, config: parsed.data as K extends "company" ? CompanyPolicy : InsurancePolicy };
   }

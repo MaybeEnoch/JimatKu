@@ -103,6 +103,40 @@ it("explains missing extracted policy fields without exposing validator type nam
 });
 
 describe("insurance day limits", () => {
+  it("omits unstated optional fields while preserving unlimited caps, zero and explicit rules", () => {
+    const config = insurance();
+    config.planCode = null;
+    config.insuredPersons[0].cardNo = null;
+    config.waitingPeriods[0].conditions = null;
+    config.benefits[0].scheduleNo = null;
+    config.benefits[0].requires = null;
+    config.benefits[0].timeWindow = { daysBeforeAdmission: 0, daysAfterDischarge: null, hoursAfterAccident: null };
+    config.benefits[1].requires = { accidentRelated: true, prescribed: false, cosmetic: null };
+    config.lifetimeLimitSen = null;
+    const result = validatePolicy("insurance", config);
+    expect(result.ok ? [] : result.errors).toEqual([]);
+    if (!result.ok) return;
+    expect(result.config.planCode).toBeUndefined();
+    expect(result.config.insuredPersons[0].cardNo).toBeUndefined();
+    expect(result.config.waitingPeriods[0].conditions).toBeUndefined();
+    expect(result.config.benefits[0].scheduleNo).toBeUndefined();
+    expect(result.config.benefits[0].requires).toBeUndefined();
+    expect(result.config.benefits[0].timeWindow).toEqual({ daysBeforeAdmission: 0 });
+    expect(result.config.benefits[1].requires).toEqual({ accidentRelated: true, prescribed: false });
+    expect(result.config.lifetimeLimitSen).toBeNull();
+    expect(config.benefits[0].scheduleNo).toBeNull(); // input is not mutated
+  });
+
+  it("still requires birth dates and submission rules when optional fields are empty", () => {
+    const config = insurance();
+    config.planCode = null;
+    config.insuredPersons[0].dob = null;
+    config.claimRules.submissionWindowDays = null;
+    expect(errorsOf("insurance", config).map(e => e.path)).toEqual([
+      "insuredPersons.0.dob", "claimRules.submissionWindowDays",
+    ]);
+  });
+
   it("rejects negative and fractional benefit time windows", () => {
     for (const key of ["daysBeforeAdmission", "daysAfterDischarge", "hoursAfterAccident"]) {
       for (const value of [-1, 1.5]) {
