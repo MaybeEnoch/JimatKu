@@ -44,7 +44,7 @@ const ROUNDING = /round/i;
 const DETAIL_LINE = /^\s*[\d.,]+\s*(ltr|lt|l|litres?|liters?|kg|pcs?|x)\b\s*(@|x)/i;
 /** Model warnings that are wrong, or that repeat what the app checks itself. */
 const NOISE =
-  /add up to|date format|past or future|today is|currency is (rm|myr)\b|fuel station invoice|standard retail receipt|no (patient|payer)( ?(\/|or|and) ?(patient|payer))? name/i;
+  /add up to|date format|past or future|today is|currency is (rm|myr)\b|fuel station invoice|standard retail receipt|subsidy information|treated as (a )?discount|per (the )?(rules|instructions)|no (patient|payer)( ?(\/|or|and) ?(patient|payer))? name/i;
 
 /** Throws (so chatJson asks the model once more) when the reply is not a receipt-shaped object. */
 export function parseReceiptExtraction(raw: unknown): ExtractedReceipt {

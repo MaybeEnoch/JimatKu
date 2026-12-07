@@ -9,11 +9,12 @@ export type ReceiptKind = (typeof RECEIPT_KINDS)[number];
 
 export const KIND_RULES: Record<ReceiptKind, string> = {
   fuel: `This is a petrol station receipt.
-- Exactly one line item per fuel purchase, with the gross amount printed beside the fuel name.
+- Exactly one line item per fuel purchase, with the gross amount printed beside the fuel name. Keep the whole printed name, including the pump number.
 - Lines such as "26.270ltr@RM3.420/ltr" give litres and unit price. They are never line items.
 - A subsidy line (BUDI95, "Subsidy -RM37.57") goes into discountSen (3757), never into lineItems.
 - totalSen = items - discountSen: the amount actually paid.
-- Ignore the "SUBSIDY INFORMATION" block.`,
+- Ignore the "SUBSIDY INFORMATION" block.
+- All of the above is normal for fuel receipts: never add a warning about the subsidy line or that block.`,
   pharmacy: `This is a pharmacy receipt.
 - Medicine bought over the counter is otc_medication. Use prescribed_medication (flags.prescribed=true) only when a prescription or prescribing doctor is printed.`,
   clinic_hospital: `This is a clinic or hospital bill.

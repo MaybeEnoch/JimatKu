@@ -35,6 +35,8 @@ it("cleans up a misread petrol receipt with a fuel subsidy", () => {
       "Currency is RM, not MYR",
       "This may be a fuel station invoice",
       "No patient or payer name found",
+      "Subsidy information block is present but not part of the receipt content per rules.",
+      "Receipt shows 'BUDI95 Subsidy' as a separate line, which is treated as a discount.",
       "Blurry bottom",
     ],
   });

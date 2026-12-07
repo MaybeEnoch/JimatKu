@@ -43,7 +43,7 @@ Rules:
 2. Money in integer sen (RM12.30 -> 1230). Each line item: description, quantity (integer, default 1), unitPriceSen, amountSen (= the line total as printed), expenseType, flags, confidence (0-1).
    amountSen is the amount printed to the right on the same line as the item, never a unit price or a litre figure. Detail lines under an item (litres x price, weight, "2 x 5.00") are never line items.
    Bill-level amounts are never line items: discountSen = every discount, voucher, rebate or subsidy taken off, added together, as a positive number (never the amount paid or the total); taxSen = SST, service tax or service charge added on top of the items (also fill it when the receipt says the tax is already included); roundingSen = the rounding adjustment exactly as printed, NEGATIVE when rounded down ("Rounding Adj -0.02" -> -2, "Rounding 0.01" -> 1).
-3. Dates: Malaysian receipts print DD/MM/YYYY. Return YYYY-MM-DD. For hospital bills, date = admission date and dischargeDate = discharge date.
+3. Dates: Malaysian receipts print DD/MM/YYYY. Return YYYY-MM-DD, or null when no date is printed: never fill in today's date. For hospital bills, date = admission date and dischargeDate = discharge date.
 4. documentType: one of receipt, tax_invoice, official_receipt, hospital_bill, quotation, payment_slip, not_a_receipt.
 5. patientName: the patient/child/member/customer the service was for, if printed. payerName: "Paid by" if printed.
 6. expenseType must be one of: {{EXPENSE_TYPES}}.
