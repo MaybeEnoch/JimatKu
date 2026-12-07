@@ -279,6 +279,13 @@ export function checkReceipt(receiptId: number): CheckResult {
       const company = getActiveVersion("company")?.config as CompanyPolicy | undefined;
       throw new AppError(422, "receipt_incomplete", "review the receipt before checking it", reviewIssues(r, items, company ?? null));
     }
+    const packed = db.prepare(`SELECT p.id FROM claim_packs p JOIN claim_pack_items i ON i.pack_id = p.id
+      WHERE i.receipt_id = ? AND p.status IN ('submitted','paid')`).get(receiptId);
+    if (packed) {
+      const existing = currentCheck(r);
+      if (existing) return existing;
+      throw new AppError(409, "pack_locked", "this receipt belongs to a submitted claim pack");
+    }
     const items = getLineItems(receiptId);
     const dateIssues = receiptDateIssues(r);
     if (dateIssues.length > 0) throw new AppError(422, "receipt_incomplete", "review the receipt dates before checking it", dateIssues);

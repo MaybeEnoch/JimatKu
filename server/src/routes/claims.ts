@@ -142,6 +142,9 @@ claimsRouter.patch(
       .get(id, DEFAULT_USER_ID) as ClaimRow | undefined;
     if (!claim) throw notFound("not_found", "claim not found");
 
+    const packed = db.prepare(`SELECT p.id FROM claim_packs p JOIN claim_pack_items i ON i.pack_id = p.id
+      WHERE i.receipt_id = ? AND p.status IN ('submitted','paid')`).get(claim.receipt_id);
+    if (claim.channel === "company" && packed) throw conflict("pack_locked", "update this claim through its claim pack");
     const allowed = TRANSITIONS[claim.status] ?? [];
     if (!allowed.includes(body.status)) {
       throw conflict("invalid_transition", `cannot move claim from ${claim.status} to ${body.status}`);

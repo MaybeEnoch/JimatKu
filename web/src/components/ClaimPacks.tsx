@@ -158,21 +158,27 @@ function Builder({ pick, toggle, onBack, onCreated }: { pick: Set<number>; toggl
   const [title, setTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [claimAmounts, setClaimAmounts] = useState<Record<number, number>>({});
 
   useEffect(() => {
-    api
-      .receipts({ status: "checked" })
-      .then((r) => setReceipts(r.receipts.filter((x) => x.date)))
+    Promise.all([api.receipts({ status: "checked" }), api.claims(), api.claimPacks()])
+      .then(([r, claims, packs]) => {
+        const amounts: Record<number, number> = {};
+        const packed = new Set(packs.packs.flatMap(p => p.receipts.map(r => r.id)));
+        for (const c of claims) if (c.channel === "company" && c.status === "pending") amounts[c.receiptId] = (amounts[c.receiptId] ?? 0) + c.amountSen;
+        setClaimAmounts(amounts);
+        setReceipts(r.receipts.filter(x => x.date && x.fileUrl && amounts[x.id] > 0 && !packed.has(x.id)));
+      })
       .catch((e: Error) => setError(e.message));
   }, []);
 
   const picked = useMemo(() => (receipts ?? []).filter((r) => pick.has(r.id)), [receipts, pick]);
-  const total = picked.reduce((s, r) => s + (r.totalSen ?? 0), 0);
+  const total = picked.reduce((s, r) => s + (claimAmounts[r.id] ?? 0), 0);
 
   const create = async () => {
     setCreating(true);
     try {
-      await api.createClaimPack({ title: title.trim() || t("packs.defaultTitle"), receiptIds: [...pick] });
+      await api.createClaimPack({ title: title.trim() || t("packs.defaultTitle"), receiptIds: picked.map(r => r.id) });
       toast.success(t("packs.created"));
       onCreated();
     } catch (e) {
@@ -223,7 +229,7 @@ function Builder({ pick, toggle, onBack, onCreated }: { pick: Set<number>; toggl
                     <span className="block truncate text-sm font-semibold text-ink">{r.merchantName ?? t("packs.unnamed")}</span>
                     <span className="block text-[11px] text-ink-faint">{r.date}</span>
                   </span>
-                  <span className="shrink-0 text-sm font-bold tabular-nums text-ink">{formatRM(r.totalSen ?? 0)}</span>
+                  <span className="shrink-0 text-sm font-bold tabular-nums text-ink">{formatRM(claimAmounts[r.id] ?? 0)}</span>
                 </button>
               </li>
             ))}
