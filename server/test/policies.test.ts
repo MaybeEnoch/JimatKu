@@ -76,6 +76,11 @@ describe("company handbook", () => {
     const versions = await testRequest(app).get("/api/policies/company/versions");
     const byVersion = Object.fromEntries(versions.body.versions.map((v: { version: number; status: string }) => [v.version, v.status]));
     expect(byVersion).toEqual({ 1: "archived", 2: "active" });
+
+    const idOf = (n: number) => versions.body.versions.find((v: { version: number }) => v.version === n).id;
+    const diff = await testRequest(app).get(`/api/policies/company/versions/${idOf(2)}/diff?from=${idOf(1)}`).expect(200);
+    expect(diff.body.changes).toContainEqual(expect.objectContaining({ before: "RM300.00", after: "RM500.00" }));
+    await testRequest(app).get(`/api/policies/company/versions/${idOf(2)}/diff?from=9999`).expect(404);
   });
 
   it("rejects a text file named .png with 415 and saves nothing", async () => {

@@ -96,6 +96,15 @@ policiesRouter.get("/:kind/versions/:id", (req, res) => {
   res.json({ ...versionMeta(v), config: v.config });
 });
 
+// GET /:kind/versions/:id/diff?from=<versionId>: what changed from that version to this one
+policiesRouter.get("/:kind/versions/:id/diff", (req, res) => {
+  const kind = kindOf(req);
+  const to = getVersion(kind, versionIdOf(req.params.id));
+  const from = getVersion(kind, versionIdOf(String(req.query.from)));
+  if (!to || !from) throw notFound("version_not_found", "policy version not found");
+  res.json({ changes: diffPolicies(kind, from.config, to.config) });
+});
+
 // POST /:kind/versions/:id/activate
 policiesRouter.post("/:kind/versions/:id/activate", (req, res) => {
   const kind = kindOf(req);

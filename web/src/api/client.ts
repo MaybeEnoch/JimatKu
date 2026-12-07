@@ -426,6 +426,7 @@ export const policyApi = (kind: PolicyKind) => ({
   catalog: () => get<Catalog>(`/api/policies/${kind}/catalog`),
   versions: () => get<{ versions: VersionMeta[] }>(`/api/policies/${kind}/versions`),
   version: (id: number) => get<VersionMeta & { config: PolicyConfig }>(`/api/policies/${kind}/versions/${id}`),
+  versionDiff: (fromId: number, toId: number) => get<{ changes: DiffEntry[] }>(`/api/policies/${kind}/versions/${toId}/diff?from=${fromId}`),
   activate: (id: number) =>
     post<{ activated: true; versionId: number; version: number; pendingReceiptsAffected: number }>(`/api/policies/${kind}/versions/${id}/activate`),
   createDraft: (from: "active" | "template" | number) => post<VersionMeta & { config: PolicyConfig }>(`/api/policies/${kind}/drafts`, { from }),

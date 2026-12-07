@@ -60,6 +60,7 @@ Every endpoint below this section acts for one profile, chosen by the `X-Profile
 | GET | `/api/policies/:kind/template` | | `{ config }`: an empty valid starting point |
 | GET | `/api/policies/:kind/versions` | | `{ versions: [{ id, version, status (draft, active, archived), source (seed, ai, fallback, manual), createdAt, activatedAt, documentIds, summary }] }` |
 | GET | `/api/policies/:kind/versions/:id` | | the version with its `config` |
+| GET | `/api/policies/:kind/versions/:id/diff?from=<id>` | | `{ changes: [{ path, label, before, after }] }`: what changed from version `from` to this one |
 | POST | `/api/policies/:kind/versions/:id/activate` | | `{ activated, versionId, version, pendingReceiptsAffected }`. Archived versions can be activated again (rollback). |
 | POST | `/api/policies/:kind/drafts` | `{ from: "active" \| "template" \| <versionId> }` | 201 with the new draft and its `config` |
 | PUT | `/api/policies/:kind/draft/:versionId` | the full config | the saved draft, plus `diffVsActive: [{ path, label, before, after }]`. 422 `policy_invalid` with field paths; 409 `version_not_draft`. |

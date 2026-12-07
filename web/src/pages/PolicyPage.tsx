@@ -4,12 +4,13 @@
  */
 import { AnimatePresence, Reorder, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, api, policyApi, type DiffEntry, type ExtractionJob, type PolicyConfig, type PolicyDocument, type PolicyKind, type VersionMeta } from "../api/client";
+import { ApiError, api, policyApi, type DiffEntry, type ExtractionJob, type PolicyConfig, type PolicyDocument, type PolicyKind } from "../api/client";
 import { fileFromUrl, uploadFiles } from "../api/upload";
 import FileDropzone, { kindOf, type DropItem, type Rejected } from "../components/FileDropzone";
 import { CheckIcon, ExternalIcon, GripIcon, HistoryIcon, SparkleIcon, TrashIcon } from "../components/Icons";
 import PolicyEditor from "../components/PolicyEditor";
-import { Button, ErrorBanner, Modal, Notice, PageHeader, ProgressBar, SkeletonCard, StatusChip, useConfirm, useToast } from "../components/ui";
+import { Button, ErrorBanner, Modal, Notice, PageHeader, ProgressBar, SidePanel, SkeletonCard, StatusChip, useConfirm, useToast } from "../components/ui";
+import VersionHistory from "../components/VersionHistory";
 import { useAppState, useLoad } from "../lib/appState";
 import { formatDate, formatRM } from "../lib/format";
 import { resolvePath, pathId, setAt } from "../lib/paths";
@@ -44,6 +45,8 @@ let keySeq = 0;
 interface Draft {
   versionId: number;
   config: PolicyConfig;
+  /** A draft started from scratch is edited in the side panel, every other draft on the page. */
+  scratch?: boolean;
 }
 
 export default function PolicyPage({ kind }: { kind: PolicyKind }) {
@@ -59,6 +62,7 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
   const [jobStart, setJobStart] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [errors, setErrors] = useState<Map<string, string>>(new Map());
+  const [panelOpen, setPanelOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [history, setHistory] = useState(false);
   const [activateOpen, setActivateOpen] = useState(false);
@@ -200,7 +204,8 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
     setBusy(from);
     try {
       const v = await papi.createDraft(from);
-      setDraft({ versionId: v.id, config: v.config });
+      setDraft({ versionId: v.id, config: v.config, scratch: from === "template" });
+      setPanelOpen(from === "template");
       setJob(null);
       setErrors(new Map());
     } catch (e) {
@@ -228,7 +233,7 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
     setBusy("save");
     try {
       const saved = await papi.saveDraft(draft.versionId, draft.config);
-      setDraft({ versionId: saved.id, config: saved.config });
+      setDraft({ versionId: saved.id, config: saved.config, scratch: draft.scratch });
       setDraftDiff(saved.diffVsActive);
       setErrors(new Map());
       return true;
@@ -290,6 +295,44 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
     setDraft({ ...draft, config: setAt(draft.config, resolvePath(draft.config, path), value) });
     toast.info("Updated the draft");
   };
+
+  const editor = draft && (
+    <PolicyEditor
+      kind={kind}
+      catalog={catalog.data}
+      config={draft.config}
+      onChange={(config) => setDraft({ ...draft, config })}
+      documents={docs}
+      errors={errors}
+      familyMembers={profile?.members.map((m) => ({ name: m.name, relationship: m.relationship, dob: m.dob })) ?? []}
+    />
+  );
+  const draftActions = (
+    <>
+      {errors.size > 0 && <span className="mr-auto text-sm font-semibold text-rose-600">{errors.size} field{errors.size === 1 ? "" : "s"} to fix</span>}
+      <Button variant="ghost" onClick={() => setDraft(null)}>
+        Discard draft
+      </Button>
+      <Button
+        variant="secondary"
+        onClick={async () => {
+          if (await saveDraft()) toast.success("Draft saved");
+        }}
+        busy={busy === "save"}
+      >
+        Save draft
+      </Button>
+      <Button
+        onClick={async () => {
+          // Save first so validation errors show before the dialog, and the dialog lists the real changes.
+          if (await saveDraft()) setActivateOpen(true);
+        }}
+        busy={busy === "activate" || busy === "save"}
+      >
+        Activate
+      </Button>
+    </>
+  );
 
   return (
     <div className="pb-28">
@@ -368,8 +411,9 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
           <Button variant="secondary" onClick={() => startDraft("active")} busy={busy === "active"} disabled={!a.config}>
             Edit current settings without AI
           </Button>
-          <Button variant="ghost" onClick={() => startDraft("template")} busy={busy === "template"}>
-            Start from scratch
+          {/* Closing the panel keeps the draft, so the same button brings it back. */}
+          <Button variant="ghost" onClick={() => (draft?.scratch ? setPanelOpen(true) : startDraft("template"))} busy={busy === "template"}>
+            {draft?.scratch ? "Continue your draft" : "Start from scratch"}
           </Button>
         </div>
       </section>
@@ -503,60 +547,44 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
       )}
 
       {/* Editor */}
-      {draft && (
+      {draft && !draft.scratch && (
         <section className="mt-6">
           <div className="mb-3 flex items-center gap-2">
             <h3 className="text-xs font-bold uppercase tracking-widest text-ink-faint">Settings draft</h3>
             <StatusChip status="draft" />
           </div>
-          <PolicyEditor
-            kind={kind}
-            catalog={catalog.data}
-            config={draft.config}
-            onChange={(config) => setDraft({ ...draft, config })}
-            documents={docs}
-            errors={errors}
-            familyMembers={profile?.members.map((m) => ({ name: m.name, relationship: m.relationship, dob: m.dob })) ?? []}
-          />
+          {editor}
         </section>
       )}
 
       {/* Sticky footer */}
       <AnimatePresence>
-        {draft && (
+        {draft && !draft.scratch && (
           <motion.div initial={{ y: 80 }} animate={{ y: 0 }} exit={{ y: 80 }} className="fixed inset-x-0 bottom-20 z-30 sm:bottom-24 md:bottom-4 md:left-56 lg:left-64">
             <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 lg:max-w-[60vw]">
               <div className="flex flex-wrap items-center justify-end gap-2 rounded-2xl border border-stone-200 bg-white/95 p-3 shadow-card backdrop-blur">
-                {errors.size > 0 && <span className="mr-auto text-sm font-semibold text-rose-600">{errors.size} field{errors.size === 1 ? "" : "s"} to fix</span>}
-                <Button variant="ghost" onClick={() => setDraft(null)}>
-                  Discard draft
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={async () => {
-                    if (await saveDraft()) toast.success("Draft saved");
-                  }}
-                  busy={busy === "save"}
-                >
-                  Save draft
-                </Button>
-                <Button
-                  onClick={async () => {
-                    // Save first so validation errors show before the dialog, and the dialog lists the real changes.
-                    if (await saveDraft()) setActivateOpen(true);
-                  }}
-                  busy={busy === "activate" || busy === "save"}
-                >
-                  Activate
-                </Button>
+                {draftActions}
               </div>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
+      <SidePanel
+        open={panelOpen && !!draft?.scratch}
+        onClose={() => setPanelOpen(false)}
+        title={
+          <>
+            {kind === "company" ? "New company handbook" : "New insurance policy"} <StatusChip status="draft" />
+          </>
+        }
+        footer={draftActions}
+      >
+        {editor}
+      </SidePanel>
+
       <ActivateDialog open={activateOpen} onClose={() => setActivateOpen(false)} onConfirm={activate} diff={draftDiff} version={a.version} />
-      <HistoryDrawer
+      <VersionHistory
         kind={kind}
         open={history}
         onClose={() => setHistory(false)}
@@ -614,61 +642,6 @@ function ActivateDialog({
         <input type="checkbox" className="mt-0.5" checked={recheck} onChange={(e) => setRecheck(e.target.checked)} />
         Receipts with pending claims were checked under the old settings. Re-check them now.
       </label>
-    </Modal>
-  );
-}
-
-function HistoryDrawer({ kind, open, onClose, onActivated }: { kind: PolicyKind; open: boolean; onClose: () => void; onActivated: () => void }) {
-  const toast = useToast();
-  const papi = policyApi(kind);
-  const [versions, setVersions] = useState<VersionMeta[] | null>(null);
-  const [viewing, setViewing] = useState<(VersionMeta & { config: PolicyConfig }) | null>(null);
-  useEffect(() => {
-    if (open) papi.versions().then((r) => setVersions(r.versions)).catch((e: Error) => toast.error(e.message));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, kind]);
-  const activate = async (id: number) => {
-    try {
-      const r = await papi.activate(id);
-      toast.success(`Version ${r.version} is now active`);
-      onActivated();
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
-  };
-  return (
-    <Modal open={open} onClose={onClose} title="Version history">
-      {!versions ? (
-        <SkeletonCard />
-      ) : (
-        <ul className="divide-y divide-stone-100">
-          {versions.map((v) => (
-            <li key={v.id} className="py-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-bold">v{v.version}</span>
-                <StatusChip status={v.status} />
-                <span className="text-xs text-ink-faint">
-                  {v.source} · {formatDate(v.createdAt.slice(0, 10))}
-                </span>
-                <div className="ml-auto flex gap-1.5">
-                  <Button size="sm" variant="ghost" onClick={async () => setViewing(await papi.version(v.id))}>
-                    View
-                  </Button>
-                  {v.status !== "active" && (
-                    <Button size="sm" variant="secondary" onClick={() => activate(v.id)}>
-                      Activate
-                    </Button>
-                  )}
-                </div>
-              </div>
-              <p className="mt-0.5 text-xs text-ink-soft">{v.summary}</p>
-            </li>
-          ))}
-        </ul>
-      )}
-      {viewing && (
-        <pre className="mt-3 max-h-80 overflow-auto rounded-xl bg-stone-900 p-3 text-[11px] text-stone-100">{JSON.stringify(viewing.config, null, 2)}</pre>
-      )}
     </Modal>
   );
 }
