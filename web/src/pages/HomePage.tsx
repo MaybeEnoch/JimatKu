@@ -5,7 +5,7 @@ import { api, type FeedItem, type TxType } from "../api/client";
 import Insights, { NO_FILTERS } from "../components/Insights";
 import PayReceiptModal from "../components/PayReceiptModal";
 import TransactionModal from "../components/TransactionModal";
-import { AlertIcon, ArrowDownIcon, ArrowUpIcon, CameraIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, ReceiptIcon, SearchIcon, TransferIcon } from "../components/Icons";
+import { ArrowDownIcon, ArrowUpIcon, CameraIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, ReceiptIcon, SearchIcon, TransferIcon } from "../components/Icons";
 import { Button, EmptyState, ErrorBanner, SkeletonList } from "../components/ui";
 import { useAppState, useLoad } from "../lib/appState";
 import { formatMoney, formatRM } from "../lib/format";
@@ -15,7 +15,7 @@ import { navigate } from "../lib/router";
 import { useLedgerRefs } from "../lib/useLedgerRefs";
 
 const PAGE = 120;
-type Filter = "all" | TxType;
+type Filter = "all" | TxType | "unassigned";
 type HomePeriod = "month" | "year";
 export type HomeView = "transactions" | "insights";
 const VIEWS: { id: HomeView; href: string }[] = [
@@ -37,7 +37,6 @@ export default function HomePage({ view }: { view: HomeView }) {
     remembered = { profileId, period, anchor };
   }, [profileId, period, anchor]);
   const [insightFilters, setInsightFilters] = useState(NO_FILTERS);
-  const [onlyUnassigned, setOnlyUnassigned] = useState(false);
   const refs = useLedgerRefs();
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -60,12 +59,10 @@ export default function HomePage({ view }: { view: HomeView }) {
   const search = query.trim();
   const feed = useLoad(() => api.transactions({ q: search || undefined }), [search]);
   const all = useMemo(() => feed.data?.items ?? [], [feed.data]);
-  const unassigned = useMemo(() => all.filter((i) => i.kind === "receipt"), [all]);
-  const showUnassigned = onlyUnassigned && !search && unassigned.length > 0;
-  const ofType = useMemo(() => (filter === "all" ? all : all.filter((i) => i.type === filter)), [all, filter]);
+  const ofType = useMemo(() => (filter === "all" ? all : all.filter((i) => (filter === "unassigned" ? i.kind === "receipt" : i.type === filter))), [all, filter]);
   const items = useMemo(
-    () => (showUnassigned ? unassigned : search ? ofType : ofType.filter((i) => i.date >= range.from && i.date <= range.to)),
-    [showUnassigned, unassigned, search, ofType, range.from, range.to]
+    () => (search ? ofType : ofType.filter((i) => i.date >= range.from && i.date <= range.to)),
+    [search, ofType, range.from, range.to]
   );
   const latest = (view === "insights" ? all.find((i) => i.type !== "transfer") : ofType[0])?.date;
 
@@ -125,7 +122,7 @@ export default function HomePage({ view }: { view: HomeView }) {
   };
   const openItem = (item: FeedItem) => (item.kind === "receipt" ? navigate(`/receipts/${item.receiptId}`) : setEditing({ item, type: item.type, n: Date.now() }));
 
-  const FILTERS: Filter[] = ["all", "expense", "income", "transfer"];
+  const FILTERS: Filter[] = ["all", "expense", "income", "transfer", "unassigned"];
 
   return (
     <div className="space-y-5 pb-32">
@@ -198,20 +195,21 @@ export default function HomePage({ view }: { view: HomeView }) {
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <div className="relative min-w-56 flex-1">
+            <div className="relative min-w-48 flex-1">
               <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
-              <input className="input-base pl-9" value={query} onChange={(e) => (setQuery(e.target.value), setOnlyUnassigned(false), setShown(PAGE))} placeholder={t("home.search")} aria-label={t("home.search")} />
+              <input className="input-base pl-9" value={query} onChange={(e) => (setQuery(e.target.value), setShown(PAGE))} placeholder={t("home.search")} aria-label={t("home.search")} />
             </div>
-            <div className="flex flex-wrap gap-1" role="tablist" aria-label={t("home.filter")}>
+            <div className="flex flex-wrap sm:gap-1" role="tablist" aria-label={t("home.filter")}>
               {FILTERS.map((f) => (
                 <button
                   key={f}
                   role="tab"
-                  aria-selected={filter === f && !showUnassigned}
-                  onClick={() => (setFilter(f), setOnlyUnassigned(false), setShown(PAGE))}
-                  className={`min-h-9 shrink-0 rounded-full px-3 text-sm font-semibold transition-colors ${filter === f && !showUnassigned ? "bg-brand-100 text-brand-800" : "text-ink-soft hover:bg-brand-50 hover:text-brand-700"}`}
+                  aria-selected={filter === f}
+                  title={f === "unassigned" ? t("home.unassignedHint") : undefined}
+                  onClick={() => (setFilter(f), setShown(PAGE))}
+                  className={`min-h-9 shrink-0 rounded-full px-2 text-sm sm:px-3 font-semibold transition-colors ${filter === f ? "bg-brand-100 text-brand-800" : "text-ink-soft hover:bg-brand-50 hover:text-brand-700"}`}
                 >
-                  {f === "all" ? t("home.all") : t(`money.type.${f}`)}
+                  {f === "all" || f === "unassigned" ? t(`home.${f}`) : t(`money.type.${f}`)}
                 </button>
               ))}
             </div>
@@ -221,16 +219,6 @@ export default function HomePage({ view }: { view: HomeView }) {
           {feed.loading && !feed.data && <SkeletonList rows={5} />}
 
           {search && feed.data && <p className="text-xs text-ink-soft">{t("home.searchAll")}</p>}
-          {!search && unassigned.length > 0 && (
-            <div className="!mt-2 flex flex-wrap items-center gap-x-2 px-1 text-sm text-ink-soft">
-              <AlertIcon className="h-4 w-4 shrink-0 text-amber-700" />
-              <span>{t("home.needAccount", { count: unassigned.length })}</span>
-              <button type="button" className="min-h-9 px-1 font-bold text-brand-700 underline-offset-2 hover:underline" onClick={() => (setOnlyUnassigned(!showUnassigned), setShown(PAGE))}>
-                {showUnassigned ? t("home.backTo", { period: label }) : t("home.showThem")}
-              </button>
-            </div>
-          )}
-
           {feed.data &&
             total === 0 &&
             (search ? (

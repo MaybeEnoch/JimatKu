@@ -126,14 +126,14 @@ The isolated offline smoke check verified all 12 bundled receipts in sequence, i
 
 The repository also contains:
 
-- English, Bahasa Melayu and Simplified Chinese interface/lesson resources.
+- English and Bahasa Melayu interface/lesson resources.
 - A glossary and guided tax explanations, including help for first-time filers.
 - An EA decoder with review, manual entry and a fictional sample.
 - A simplified annual pay-or-refund estimate using selected reliefs, PCB and zakat inputs.
 - Pre-filing evidence checks and a printable practice sheet with copyable values.
 - Claim-pack CSV and printable HTML exports.
 
-These extend the benefits workflow into preparation and understanding. The app does not submit tax returns, HR requests or insurance claims automatically. Language coverage is incomplete in some screens, generated reasons and exports; native BM/Chinese lesson review is pending.
+These extend the benefits workflow into preparation and understanding. The app does not submit tax returns, HR requests or insurance claims automatically. Language coverage is incomplete in some screens, generated reasons and exports; native BM lesson review is pending.
 
 ## 9. Technology and prototype status
 
@@ -161,7 +161,7 @@ The prototype already contains the core receipt/policy checker, balances and tra
 | Evidence checks | Correct false reimbursement-overlap findings and ensure changed financial facts reopen dismissed audit findings |
 | Tax estimates | Reconcile profile-based receipt savings with EA-based annual estimates; correct relief caps and year selection |
 | Ledger reliability | Verify possible/confirmed totals across displays and exports, improve CSV conventions and duplicate checks |
-| Usability | Observe receipt review and claim preparation tasks; inspect printed output and review BM/Chinese content |
+| Usability | Observe receipt review and claim preparation tasks; inspect printed output and review BM content |
 | Real-user readiness | Add authentication, user isolation, document access controls and reviewed retention/deletion processes |
 
 The current app has one shared demo account without authentication. Receipt/policy documents are retained on the server, and live extraction sends source files to ILMU. Device-only storage, anonymous processing and employer-only aggregate reporting are not implemented guarantees. Use fictional documents until the personal-data workflow is ready.
@@ -186,6 +186,6 @@ Start with observed tasks using fictional policies and receipts: can employees f
 
 ## 12. The next ask
 
-Seek an employer pilot partner, employees willing to test receipt and claim-preparation tasks, a Malaysian tax practitioner to review relief rules, and native BM/Chinese reviewers for the content. Measure extraction, hosting and support costs before setting prices.
+Seek an employer pilot partner, employees willing to test receipt and claim-preparation tasks, a Malaysian tax practitioner to review relief rules, and native BM reviewers for the content. Measure extraction, hosting and support costs before setting prices.
 
 JimatKu's central promise is straightforward: **turn receipts and scattered benefit rules into clear claim opportunities, organised evidence and practical next steps.**

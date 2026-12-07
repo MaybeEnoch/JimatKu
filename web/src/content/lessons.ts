@@ -5,7 +5,6 @@
  */
 import en from "./lessons.en.json";
 import ms from "./lessons.ms.json";
-import zh from "./lessons.zh.json";
 
 export type CheckKind = "quiz" | "threshold" | "confirm" | "prefiling";
 export type ActionKind = "language" | "income" | "checklist" | "ea" | "waterfall" | "estimate" | "summary";
@@ -48,7 +47,7 @@ export interface LessonFile {
 }
 
 // JSON has no literal types, so the parsed shape is asserted after a structural check at startup.
-const FILES: Record<string, LessonFile> = { en, ms, zh } as Record<string, LessonFile>;
+const FILES: Record<string, LessonFile> = { en, ms } as Record<string, LessonFile>;
 export function lessonsFor(lang: string): LessonFile {
   return FILES[lang] ?? FILES.en;
 }

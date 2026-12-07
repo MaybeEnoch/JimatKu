@@ -1,14 +1,13 @@
 /**
- * i18n for the v3 journey: English, Bahasa Melayu, 中文 (简体).
+ * i18n for the v3 journey: English and Bahasa Melayu.
  * The language is remembered per user in localStorage and synced to the profile.
  */
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import en from "./en.json";
 import ms from "./ms.json";
-import zh from "./zh.json";
 
-export const LANGUAGES = ["en", "ms", "zh"] as const;
+export const LANGUAGES = ["en", "ms"] as const;
 export type Language = (typeof LANGUAGES)[number];
 export const DEFAULT_LANGUAGE: Language = "en";
 
@@ -39,7 +38,6 @@ void i18n.use(initReactI18next).init({
   resources: {
     en: { translation: en },
     ms: { translation: ms },
-    zh: { translation: zh },
   },
   lng: storedLanguage() ?? DEFAULT_LANGUAGE,
   fallbackLng: DEFAULT_LANGUAGE,

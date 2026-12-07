@@ -312,7 +312,7 @@ function Header() {
   );
 }
 
-/** Always-visible language switch (proposal section 7): EN / BM / 中文, as a dropdown. */
+/** Always-visible language switch (proposal section 7): EN / BM, as a dropdown. */
 function LanguageSwitcher({ current, onChange }: { current: Language; onChange: (lang: Language) => void }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -329,8 +329,7 @@ function LanguageSwitcher({ current, onChange }: { current: Language; onChange: 
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
-  // EN / BM labels per the request; 中文 has no short code.
-  const SHORT: Record<Language, string> = { en: "ENG", ms: "BM", zh: "中文" };
+  const SHORT: Record<Language, string> = { en: "ENG", ms: "BM" };
   return (
     <div ref={wrap} className="relative">
       <button

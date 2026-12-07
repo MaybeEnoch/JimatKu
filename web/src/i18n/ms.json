@@ -25,8 +25,7 @@
   },
   "lang": {
     "en": "English",
-    "ms": "Bahasa Melayu",
-    "zh": "中文"
+    "ms": "Bahasa Melayu"
   },
   "header": {
     "tagline": "Satu resit, tiga tuntutan",
@@ -832,10 +831,6 @@
       "transactions": "Transaksi",
       "insights": "Analisis"
     },
-    "needAccount_one": "{{count}} resit perlukan akaun",
-    "needAccount_other": "{{count}} resit perlukan akaun",
-    "showThem": "Tunjuk",
-    "backTo": "Kembali ke {{period}}",
     "emptyPeriod": "Tiada apa-apa dalam {{period}}",
     "goTo": "Pergi ke {{period}}",
     "searchAll": "Mencari semua tarikh.",
@@ -845,6 +840,8 @@
     "search": "Cari transaksi",
     "filter": "Tapis mengikut jenis",
     "all": "Semua",
+    "unassigned": "Tiada akaun",
+    "unassignedHint": "Resit yang belum dikaitkan dengan akaun",
     "noMatch": "Tiada yang sepadan.",
     "emptyTitle": "Belum ada transaksi",
     "emptyBody": "Tekan butang + untuk mengimbas resit atau tambah perbelanjaan pertama anda.",

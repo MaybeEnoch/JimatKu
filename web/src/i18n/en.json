@@ -25,8 +25,7 @@
   },
   "lang": {
     "en": "English",
-    "ms": "Bahasa Melayu",
-    "zh": "中文"
+    "ms": "Bahasa Melayu"
   },
   "header": {
     "tagline": "One receipt, three claims",
@@ -832,10 +831,6 @@
       "transactions": "Transactions",
       "insights": "Insights"
     },
-    "needAccount_one": "{{count}} receipt needs an account",
-    "needAccount_other": "{{count}} receipts need an account",
-    "showThem": "Show",
-    "backTo": "Back to {{period}}",
     "emptyPeriod": "Nothing in {{period}}",
     "goTo": "Go to {{period}}",
     "searchAll": "Searching all dates.",
@@ -845,6 +840,8 @@
     "search": "Search transactions",
     "filter": "Filter by type",
     "all": "All",
+    "unassigned": "Unassigned",
+    "unassignedHint": "Receipts not linked to an account yet",
     "noMatch": "Nothing matches.",
     "emptyTitle": "No transactions yet",
     "emptyBody": "Tap the + button to scan a receipt or add your first expense.",
