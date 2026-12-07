@@ -69,3 +69,21 @@ it("preserves spaces and Enter while typing list fields and cleans them on blur"
   page.render();
   expect(control(id).value).toBe("Email claims\nInsurer portal");
 });
+
+it("removes an optional co-payment only after both percentages are cleared", () => {
+  const page = editor("insurance");
+  const panel = "field-benefits.0.copay.panelPercent";
+  const nonPanel = "field-benefits.0.copay.nonPanelPercent";
+  change(panel, "0");
+  page.render();
+  change(nonPanel, "20");
+  page.render();
+  expect(control(panel).value).toBe("0");
+  change(panel, "");
+  page.render();
+  expect(control(nonPanel).value).toBe("20");
+  expect(page.config().benefits[0]).toMatchObject({ copay: { panelPercent: null, nonPanelPercent: 20 } });
+  change(nonPanel, "");
+  page.render();
+  expect(page.config().benefits[0]).toMatchObject({ copay: null });
+});

@@ -64,7 +64,16 @@ function blankItem(kind: PolicyKind, list: string): Obj {
 
 export default function PolicyEditor({ kind, catalog, config, onChange, documents, errors, familyMembers }: Props) {
   const cfg = config as unknown as Obj;
-  const set = (path: (string | number)[], value: unknown) => onChange(setAt(cfg, path, value) as unknown as PolicyConfig);
+  const set = (path: (string | number)[], value: unknown) => {
+    let next = setAt(cfg, path, value);
+    if (path.at(-2) === "copay") {
+      const parent = path.slice(0, -1);
+      const copay = getAt(next, parent) as Obj;
+      // Removing both percentages removes the optional rule, rather than leaving an invalid object.
+      if (copay.panelPercent == null && copay.nonPanelPercent == null) next = setAt(next, parent, null);
+    }
+    onChange(next as unknown as PolicyConfig);
+  };
 
   // Entries grouped: plain fields per group, and repeatable lists (by list path).
   const groups = useMemo(
