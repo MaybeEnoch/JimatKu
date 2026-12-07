@@ -16,6 +16,7 @@ import { formatDate, formatRM } from "../lib/format";
 import { resolvePath, setAt } from "../lib/paths";
 import { policyFieldLabel, policyFeedbackMessage, refreshPolicyReview, revealPolicyField, stabilizePolicyReview } from "../lib/policyFeedback";
 import DateInput from "../components/DateInput";
+import { usePolling } from "../lib/usePolling";
 
 const ACCEPT = ["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif"];
 
@@ -87,22 +88,19 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
 
   // Poll the extraction job.
   const running = job && (job.status === "queued" || job.status === "running");
-  useEffect(() => {
-    if (!running || !job) return;
-    const t = setInterval(async () => {
-      try {
-        const j = await papi.job(job.id);
-        setJob(j.result ? { ...j, result: stabilizePolicyReview(j.result) } : j);
-        if (j.status === "succeeded" && j.result) {
-          setDraft({ versionId: j.result.draftVersionId, config: j.result.config });
-          toast.success(j.usedFallback ? "Read with saved demo results" : "ILMU AI read your documents");
-        } else if (j.status === "failed") toast.error(j.error?.message ?? "Reading failed");
-      } catch {
-        // retry next tick
-      }
-    }, 1000);
-    return () => clearInterval(t);
-  }, [running, job, papi, toast]);
+  usePolling(
+    () => papi.job(job!.id),
+    j => {
+      if (j.id !== job?.id) return false;
+      setJob(j.result ? { ...j, result: stabilizePolicyReview(j.result) } : j);
+      if (j.status === "succeeded" && j.result) {
+        setDraft({ versionId: j.result.draftVersionId, config: j.result.config });
+        toast.success(j.usedFallback ? "Read with saved demo results" : "ILMU AI read your documents");
+      } else if (j.status === "failed") toast.error(j.error?.message ?? "Reading failed");
+      return j.status === "succeeded" || j.status === "failed";
+    },
+    !!running
+  );
 
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {

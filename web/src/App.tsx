@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "./api/client";
@@ -118,11 +118,9 @@ function Shell() {
           ) : (
             <>
               {active === "tax" && <TaxTabs current={taxTabOf(route)} />}
-              <AnimatePresence mode="wait">
-                <motion.div key={routeKey(route)} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
-                  <Page route={route} />
-                </motion.div>
-              </AnimatePresence>
+              <div key={routeKey(route)}>
+                <Page route={route} />
+              </div>
             </>
           )}
         </main>
