@@ -25,3 +25,22 @@ export function policyFeedbackMessage(message: string): string {
   if (/^(Invalid enum value|Invalid literal value)/.test(message)) return "Choose one of the available options.";
   return message;
 }
+
+/** Native disclosures keep fields mounted so missing-field links can reveal them. */
+export function revealPolicyField(root: ParentNode, config: unknown, path: string): boolean {
+  const resolved = resolvePath(config, path).join(".");
+  const fields = Array.from(root.querySelectorAll<HTMLElement>("[data-policy-field]"));
+  const field = fields.find(e => e.dataset.policyField === resolved)
+    ?? fields.find(e => e.dataset.policyField?.startsWith(`${resolved}.`))
+    ?? fields.filter(e => resolved.startsWith(`${e.dataset.policyField}.`)).sort((a, b) => (b.dataset.policyField?.length ?? 0) - (a.dataset.policyField?.length ?? 0))[0];
+  const section = field?.closest<HTMLDetailsElement>("details") ?? Array.from(root.querySelectorAll<HTMLDetailsElement>("details[data-policy-paths]")).find(e => {
+    const paths = JSON.parse(e.dataset.policyPaths ?? "[]") as string[];
+    return paths.some(p => resolved === p || resolved.startsWith(`${p}.`) || p.startsWith(`${resolved}.`));
+  });
+  if (!field && !section) return false;
+  for (let details = section; details; details = details.parentElement?.closest<HTMLDetailsElement>("details") ?? undefined) details.open = true;
+  const target = field?.querySelector<HTMLElement>("input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])") ?? field ?? section!.querySelector<HTMLElement>("summary")!;
+  target.focus({ preventScroll: true });
+  (field ?? section!).scrollIntoView({ behavior: "smooth", block: "center" });
+  return true;
+}

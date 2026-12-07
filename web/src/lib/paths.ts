@@ -6,7 +6,7 @@
 type Obj = Record<string, unknown>;
 
 export function resolvePath(config: unknown, path: string): (string | number)[] {
-  const parts = path.split(".");
+  const parts = path.replace(/\[(\d+)\]/g, ".$1").split(".");
   const out: (string | number)[] = [];
   let node: unknown = config;
   for (const part of parts) {

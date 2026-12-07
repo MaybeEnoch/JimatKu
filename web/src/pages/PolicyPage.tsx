@@ -13,8 +13,8 @@ import { Button, ErrorBanner, Modal, Notice, PageHeader, ProgressBar, SidePanel,
 import VersionHistory from "../components/VersionHistory";
 import { useAppState, useLoad } from "../lib/appState";
 import { formatDate, formatRM } from "../lib/format";
-import { resolvePath, pathId, setAt } from "../lib/paths";
-import { policyFieldLabel, policyFeedbackMessage } from "../lib/policyFeedback";
+import { resolvePath, setAt } from "../lib/paths";
+import { policyFieldLabel, policyFeedbackMessage, revealPolicyField } from "../lib/policyFeedback";
 import DateInput from "../components/DateInput";
 
 const ACCEPT = ["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif"];
@@ -225,7 +225,7 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
       setErrors(map);
       toast.error(e.message);
       const first = [...map.keys()][0];
-      setTimeout(() => document.getElementById(`field-${first}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+      if (first) setTimeout(() => revealPolicyField(document, draft.config, first), 50);
       return;
     }
     toast.error((e as Error).message);
@@ -288,10 +288,7 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
   const step = stepIndex(job);
   const fillIn = (path: string) => {
     if (!draft) return;
-    const id = pathId(resolvePath(draft.config, path));
-    const el = document.getElementById(id) ?? Array.from(document.querySelectorAll<HTMLElement>("[id^='field-']")).find(e => e.id.startsWith(`${id}.`));
-    el?.scrollIntoView({ behavior: "smooth", block: "center" });
-    (el as HTMLElement | null)?.focus?.();
+    if (!revealPolicyField(document, draft.config, path)) toast.info("Open the settings editor to add this missing information.");
   };
   const pickConflict = (path: string, value: unknown) => {
     if (!draft) return;

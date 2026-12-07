@@ -90,7 +90,7 @@ export default function PolicyEditor({ kind, catalog, config, onChange, document
   return (
     <div className="space-y-3">
       {groups.map((g) => (
-        <Group key={g.id} title={g.label} count={g.repeatable ? ((getAt(cfg, g.repeatable.split(".")) as unknown[]) ?? []).length : undefined} defaultOpen={g.repeatable === "benefits"}>
+        <Group key={g.id} paths={[...g.plain.map(e => e.path), ...(g.repeatable ? [g.repeatable] : [])]} title={g.label} count={g.repeatable ? ((getAt(cfg, g.repeatable.split(".")) as unknown[]) ?? []).length : undefined} defaultOpen={g.repeatable === "benefits"}>
           {g.plain.length > 0 && (
             <div className="grid gap-3 sm:grid-cols-2">
               {g.plain.map((e) => {
@@ -119,24 +119,17 @@ export default function PolicyEditor({ kind, catalog, config, onChange, document
   );
 }
 
-function Group({ title, count, defaultOpen, children }: { title: string; count?: number; defaultOpen?: boolean; children: React.ReactNode }) {
-  const [open, setOpen] = useState(!!defaultOpen);
+function Group({ title, paths, count, defaultOpen, children }: { title: string; paths: string[]; count?: number; defaultOpen?: boolean; children: React.ReactNode }) {
   return (
-    <section className="card">
-      <button type="button" className="flex w-full items-center justify-between px-4 py-3 text-left" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+    <details className="card group" open={defaultOpen} data-policy-paths={JSON.stringify(paths)}>
+      <summary className="flex w-full cursor-pointer list-none items-center justify-between px-4 py-3 text-left [&::-webkit-details-marker]:hidden">
         <span className="font-bold">
           {title} {count != null && <span className="text-sm font-normal text-ink-faint">({count})</span>}
         </span>
-        <ChevronDownIcon className={`h-5 w-5 transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-            <div className="border-t border-stone-100 p-4">{children}</div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </section>
+        <ChevronDownIcon className="h-5 w-5 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="border-t border-stone-100 p-4">{children}</div>
+    </details>
   );
 }
 
@@ -180,7 +173,7 @@ function RepeatableList({
             return (
               <motion.div key={String(item.id ?? i)} layout initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className={`rounded-2xl border p-4 ${anyError ? "border-rose-300" : "border-stone-200"} ${item.enabled === false ? "bg-stone-50" : "bg-white"}`}>
                 <div className="mb-3 flex flex-wrap items-center gap-2">
-                  {hasEnabled && <Toggle checked={item.enabled !== false} onChange={(v) => set([...itemPath, "enabled"], v)} label="Enabled" />}
+                  {hasEnabled && <div data-policy-field={[...itemPath, "enabled"].join(".")} tabIndex={-1}><Toggle checked={item.enabled !== false} onChange={(v) => set([...itemPath, "enabled"], v)} label="Enabled" /></div>}
                   <div className="min-w-0 flex-1">
                     {header.map((e) => {
                       const p = [...itemPath, ...e.path.slice(listPath.length + 3).split(".")];
@@ -414,7 +407,7 @@ function FieldControl({
 
   if (compact) {
     return (
-      <div>
+      <div data-policy-field={path.join(".")} tabIndex={-1}>
         {control}
         {error && <p className="mt-1 text-xs text-rose-600">{error}</p>}
       </div>
@@ -422,7 +415,7 @@ function FieldControl({
   }
   const wide = WIDE.has(entry.control) || key === "source" || key === "frequency" || key === "relationshipEffectiveFrom" || key === "notes" || key === "text";
   return (
-    <div className={wide ? "sm:col-span-2" : ""}>
+    <div className={wide ? "sm:col-span-2" : ""} data-policy-field={path.join(".")} tabIndex={-1}>
       <label htmlFor={id} className="label-base" title={entry.help}>
         {entry.label}
       </label>
