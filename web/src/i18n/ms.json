@@ -269,7 +269,7 @@
   },
   "audit": {
     "title": "Semakan pra-fail",
-    "greenTick": "Sedia untuk fail",
+    "greenTick": "Tiada isu dikesan",
     "attention": "Perlu perhatian",
     "passed": "Semua semakan lulus. Tiada isu tinggi terbuka.",
     "fixIt": "Baiki",
@@ -350,9 +350,9 @@
   },
   "statement": {
     "title": "Penyata bulanan",
-    "income": "Pendapatan",
+    "income": "Anggaran pendapatan kasar bulanan (EA tahunan ÷ 12)",
     "spent": "Perbelanjaan",
-    "net": "Bersih",
+    "net": "Pendapatan kasar tolak belanja direkod (anggaran)",
     "setAside": "Simpan {{amount}} sebulan untuk cukai",
     "refundNote": "Anggaran anda bayaran balik — tidak perlu simpan.",
     "findings": "Semakan bulan ini",
@@ -386,7 +386,10 @@
     "duplicate": "Pendua",
     "skipped": "Dilangkau",
     "confirm": "Import {{count}} baris",
-    "done": "{{count}} entri diimport"
+    "done": "{{count}} entri diimport",
+    "amountSign": "Format amaun perbelanjaan",
+    "positiveExpenses": "Perbelanjaan bernilai positif",
+    "negativeExpenses": "Perbelanjaan bernilai negatif"
   },
   "budgets": {
     "title": "Bajet bulanan"

@@ -9,6 +9,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/index.js";
 import { currentUserId } from "../lib/userContext.js";
+import { getTaxFacts } from "../config/taxFacts.js";
 import { env } from "../config/env.js";
 import { sniffMime, upload } from "../lib/files.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
@@ -67,7 +68,7 @@ const rowApi = (r: EaRow) => ({
 });
 
 function getRow(): EaRow | undefined {
-  return db.prepare("SELECT * FROM ea_records WHERE user_id = ? ORDER BY id DESC LIMIT 1").get(currentUserId()) as
+  return db.prepare("SELECT * FROM ea_records WHERE user_id = ? AND ya = ? ORDER BY id DESC LIMIT 1").get(currentUserId(), getTaxFacts()?.taxYear ?? 2026) as
     | EaRow
     | undefined;
 }
@@ -135,7 +136,7 @@ eaRouter.get(
 );
 
 const confirmSchema = z.object({
-  ya: z.number().int().min(2024).max(2030).default(2026),
+  ya: z.number().int().refine(ya => ya === getTaxFacts()?.taxYear, "tax rules are not available for this year").default(2026),
   extraction: eaExtractionSchema,
 });
 

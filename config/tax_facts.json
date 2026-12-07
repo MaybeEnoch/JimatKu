@@ -40,6 +40,15 @@
       "verified": false,
       "note": "Seed value from earlier years."
     },
+    "relief_life_cap": {
+      "label": "Life insurance / family takaful relief cap",
+      "value": 3000,
+      "unit": "RM",
+      "source_url": "https://www.hasil.gov.my/wp-content/uploads/20261104-PR-5_Taxation-Of-A-Resident-Individualpart-I-Gifts-Or-Contributions-And-Allowable-Deductions.pdf",
+      "last_checked": "2026-12-07",
+      "verified": true,
+      "note": "Section 6.21.3; separate bucket from EPF. Voluntary EPF allocation is not modelled."
+    },
     "relief_epf_cap": {
       "label": "EPF relief cap (within combined life insurance + EPF)",
       "value": 4000,

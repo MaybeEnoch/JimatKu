@@ -87,7 +87,7 @@ export function marginalBandOf(
 export function estimateTax(facts: TaxFacts, inputs: EstimateInputs): EstimateResult {
   // EPF relief is capped at relief_epf_cap; EPF + life insurance together at the combined cap.
   const epfRelief = Math.min(inputs.epfSen, facts.reliefEpfCapSen);
-  const lifeEpfRelief = Math.min(epfRelief + inputs.lifeInsuranceSen, facts.reliefLifeEpfCombinedCapSen);
+  const lifeEpfRelief = Math.min(epfRelief + Math.min(inputs.lifeInsuranceSen, facts.reliefLifeCapSen), facts.reliefLifeEpfCombinedCapSen);
   const socsoEisRelief = Math.min(inputs.socsoEisSen, facts.reliefSocsoEisCapSen);
   const reliefsSen = facts.reliefSelfSen + lifeEpfRelief + socsoEisRelief + inputs.receiptReliefSen;
 

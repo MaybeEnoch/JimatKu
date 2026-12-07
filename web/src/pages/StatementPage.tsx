@@ -179,7 +179,7 @@ function CsvImport({ onImported }: { onImported: () => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [csvText, setCsvText] = useState("");
   const [headers, setHeaders] = useState<string[]>([]);
-  const [map, setMap] = useState({ dateColumn: "", descriptionColumn: "", amountColumn: "" });
+  const [map, setMap] = useState({ dateColumn: "", descriptionColumn: "", amountColumn: "", amountSign: "positive_expenses" as "positive_expenses" | "negative_expenses" });
   const [preview, setPreview] = useState<ImportPreviewRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -200,6 +200,7 @@ function CsvImport({ onImported }: { onImported: () => void }) {
       dateColumn: guess(/date|tarikh/),
       descriptionColumn: guess(/desc|detail|particular|merchant|keterangan/),
       amountColumn: guess(/amount|amt|jumlah|debit/),
+      amountSign: "positive_expenses",
     });
   };
 
@@ -270,6 +271,12 @@ function CsvImport({ onImported }: { onImported: () => void }) {
               ))}
             </div>
           )}
+          {file && <label className="mt-3 block text-sm">{t("import.amountSign")}
+            <select className="input-base" value={map.amountSign} onChange={e => { setMap(m => ({ ...m, amountSign: e.target.value as typeof m.amountSign })); setPreview(null); }}>
+              <option value="positive_expenses">{t("import.positiveExpenses")}</option>
+              <option value="negative_expenses">{t("import.negativeExpenses")}</option>
+            </select>
+          </label>}
           {file && (
             <Button size="sm" className="mt-3" disabled={!map.dateColumn || !map.descriptionColumn || !map.amountColumn || busy} onClick={analyse}>
               {t("import.analyse")}
