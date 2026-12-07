@@ -146,3 +146,8 @@ describe("estimateTax — demo scenario (Aina)", () => {
     expect(r.reliefsSen).toBe(facts.reliefSelfSen + facts.reliefLifeEpfCombinedCapSen);
   });
 });
+
+it("caps life insurance independently when EPF is absent", () => {
+  const r = estimateTax(facts!, { ...baseInputs(6000000), lifeInsuranceSen: 700000 });
+  expect(r.reliefsSen).toBe(facts!.reliefSelfSen + facts!.reliefLifeCapSen);
+});

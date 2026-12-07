@@ -33,6 +33,7 @@ const taxFactsFileSchema = z.object({
     filing_threshold: factMetaSchema.extend({ value: rmAmount, unit: z.string().optional() }),
     tax_bands: factMetaSchema.extend({ value: z.array(bandSchema).min(1) }),
     relief_self: factMetaSchema.extend({ value: rmAmount, unit: z.string().optional() }),
+    relief_life_cap: factMetaSchema.extend({ value: rmAmount, unit: z.string().optional() }),
     relief_epf_cap: factMetaSchema.extend({ value: rmAmount, unit: z.string().optional() }),
     relief_life_epf_combined_cap: factMetaSchema.extend({ value: rmAmount, unit: z.string().optional() }),
     relief_socso_eis_cap: factMetaSchema.extend({ value: rmAmount, unit: z.string().optional() }),
@@ -61,6 +62,7 @@ export interface TaxFacts {
   bands: TaxBand[];
   filingThresholdSen: number;
   reliefSelfSen: number;
+  reliefLifeCapSen: number;
   reliefEpfCapSen: number;
   reliefLifeEpfCombinedCapSen: number;
   reliefSocsoEisCapSen: number;
@@ -82,6 +84,7 @@ function loadTaxFacts(): { facts: TaxFacts; file: TaxFactsFile } | null {
         bands: f.tax_bands.value,
         filingThresholdSen: rmToSen(f.filing_threshold.value),
         reliefSelfSen: rmToSen(f.relief_self.value),
+        reliefLifeCapSen: rmToSen(f.relief_life_cap.value),
         reliefEpfCapSen: rmToSen(f.relief_epf_cap.value),
         reliefLifeEpfCombinedCapSen: rmToSen(f.relief_life_epf_combined_cap.value),
         reliefSocsoEisCapSen: rmToSen(f.relief_socso_eis_cap.value),
