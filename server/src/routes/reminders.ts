@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db } from "../db/index.js";
-import { DEFAULT_USER_ID } from "../db/seed.js";
+import { currentUserId } from "../lib/userContext.js";
 import { addDays, diffDays, today } from "../lib/dates.js";
 import { formatRM } from "../lib/money.js";
 import { getReliefTables } from "../config/reliefs.js";
@@ -38,7 +38,7 @@ export function buildReminders(): Reminder[] {
          FROM claims c JOIN receipts r ON r.id = c.receipt_id
         WHERE c.user_id = ? AND c.status = 'pending' AND c.deadline IS NOT NULL`
     )
-    .all(DEFAULT_USER_ID) as { id: number; channel: string; benefit_id: string | null; amount_sen: number; deadline: string; merchant_name: string | null; receipt_id: number }[];
+    .all(currentUserId()) as { id: number; channel: string; benefit_id: string | null; amount_sen: number; deadline: string; merchant_name: string | null; receipt_id: number }[];
   for (const c of claims) {
     const days = diffDays(c.deadline, now);
     const severity: Severity = days <= 7 ? "urgent" : days <= 30 ? "warning" : "info";
@@ -125,7 +125,7 @@ export function buildReminders(): Reminder[] {
   // Receipts waiting for review
   const review = db
     .prepare("SELECT id, merchant_name, file_name FROM receipts WHERE user_id = ? AND status = 'needs_review' ORDER BY id")
-    .all(DEFAULT_USER_ID) as { id: number; merchant_name: string | null; file_name: string | null }[];
+    .all(currentUserId()) as { id: number; merchant_name: string | null; file_name: string | null }[];
   for (const r of review) {
     out.push({
       id: `review:${r.id}`,

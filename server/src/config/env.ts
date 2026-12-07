@@ -21,6 +21,11 @@ const EnvSchema = z.object({
     .optional()
     .transform((v) => v !== "0"),
   PORT: z.coerce.number().int().default(4000),
+  // 1 = public demo server: seeds the Demo profile at start and refuses to create or delete real profiles.
+  DEMO_ONLY: z
+    .string()
+    .optional()
+    .transform((v) => v === "1"),
   JIMATKU_DB_PATH: z.string().default("server/data/jimatku.sqlite").transform(fromRepoRoot),
   JIMATKU_UPLOAD_DIR: z.string().default("server/data/uploads").transform(fromRepoRoot),
   JIMATKU_TODAY: z

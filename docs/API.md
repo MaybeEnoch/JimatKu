@@ -31,6 +31,16 @@ Receipt and policy reading errors are stored on the receipt or job, not thrown: 
 | GET | `/api/health` | `{ "status": "ok" }` |
 | GET | `/api/ai/status` | `{ configured, baseUrl, receiptModel, docModel, reachable, availableModels, fallbackEnabled }`. Reachability is cached for 5 minutes; always 200; never contains the key. |
 
+## Profiles (who is using the app)
+
+Every endpoint below this section acts for one profile, chosen by the `X-Profile-Id` header or the `jimatku_profile` cookie (the web app sets the cookie). With neither it uses profile 1; an id that does not exist is `404 profile_not_found`, and no profile at all is `409 no_profile`. These endpoints need no profile:
+
+- `GET /api/profiles` -> `{ profiles: [{ id, name, employerName, isDemo, createdAt }], demoOnly }`
+- `POST /api/profiles` `{ name, dob, employerName?, employmentType?, employmentStartDate?, estAnnualChargeableIncomeSen? }` -> 201 `{ profile }`: an empty profile with only its owner as the "self" member. `403 profiles_disabled` when `demoOnly`.
+- `POST /api/profiles/demo` -> `{ profile }`: the Demo profile (created on first call, then returned as is).
+- `POST /api/profiles/:id/reset` -> `{ profile }`: Demo only; wipes it back to the starting state. `409 not_demo` otherwise.
+- `DELETE /api/profiles/:id` -> 204: deletes the profile, its rows and stored files. `403` for real profiles when `demoOnly`.
+
 ## Profile
 
 | Method | Path | Body | Response |

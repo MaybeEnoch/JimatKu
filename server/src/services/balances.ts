@@ -1,5 +1,5 @@
 import { db } from "../db/index.js";
-import { DEFAULT_USER_ID } from "../db/seed.js";
+import { currentUserId } from "../lib/userContext.js";
 import { today } from "../lib/dates.js";
 import { matchMember } from "../domain/matchMember.js";
 import { getReliefTable, marginalTaxRatePercent } from "../config/reliefs.js";
@@ -17,7 +17,7 @@ function sumsByPool(channel: string, periodKey: string): Map<string, StatusSums>
         WHERE user_id = ? AND channel = ? AND period_key = ? AND status IN ('pending','submitted','paid')
         GROUP BY pool_key, status`
     )
-    .all(DEFAULT_USER_ID, channel, periodKey) as { pool_key: string; status: string; s: number }[];
+    .all(currentUserId(), channel, periodKey) as { pool_key: string; status: string; s: number }[];
   const out = new Map<string, StatusSums>();
   for (const r of rows) {
     if (!out.has(r.pool_key)) out.set(r.pool_key, { pendingSen: 0, submittedSen: 0, paidSen: 0 });
@@ -47,7 +47,7 @@ export interface CompanyBalanceRow {
 export function companyBalances(): CompanyBalanceRow[] {
   const company = getActiveVersion("company")?.config as CompanyPolicy | undefined;
   if (!company) return [];
-  const startDate = (db.prepare("SELECT employment_start_date FROM users WHERE id = ?").get(DEFAULT_USER_ID) as { employment_start_date: string | null }).employment_start_date;
+  const startDate = (db.prepare("SELECT employment_start_date FROM users WHERE id = ?").get(currentUserId()) as { employment_start_date: string | null }).employment_start_date;
   const sums = sumsByPool("company", companyPeriodKey(company));
   const members = activeMembers();
   const rows: CompanyBalanceRow[] = [];
@@ -95,7 +95,7 @@ export function insuranceBalances() {
             `SELECT pool_key, benefit_id, amount_sen, insured_share_sen FROM claims
               WHERE user_id = ? AND channel = 'insurance' AND period_key = ? AND member_id IN (${ids.map(() => '?').join(',')}) AND status IN ('pending','submitted','paid')`
           )
-          .all(DEFAULT_USER_ID, period.key, ...ids) as { pool_key: string; benefit_id: string; amount_sen: number; insured_share_sen: number }[])
+          .all(currentUserId(), period.key, ...ids) as { pool_key: string; benefit_id: string; amount_sen: number; insured_share_sen: number }[])
       : [];
     const used = claims.reduce((s, c) => s + c.amount_sen, 0);
     const coIns = claims.filter((c) => c.benefit_id === "hospitalisation").reduce((s, c) => s + c.insured_share_sen, 0);
@@ -133,7 +133,7 @@ export function taxBalances(ya: number) {
         WHERE t.user_id = ? AND t.ya = ? AND t.status <> 'cancelled'
         GROUP BY t.pool_code, t.item_code`
     )
-    .all(DEFAULT_USER_ID, ya) as { pool_code: string; item_code: string; confirmed: number; possible: number }[];
+    .all(currentUserId(), ya) as { pool_code: string; item_code: string; confirmed: number; possible: number }[];
   const sum = (key: "confirmed" | "possible", pool: string, item?: string) =>
     rows.filter((r) => r.pool_code === pool && (!item || r.item_code === item)).reduce((s, r) => s + r[key], 0);
   const pools = table.pools.map((p) => {
@@ -158,7 +158,7 @@ export function taxBalances(ya: number) {
       }),
     };
   });
-  const income = (db.prepare("SELECT est_annual_chargeable_income_sen AS i FROM users WHERE id = ?").get(DEFAULT_USER_ID) as { i: number }).i;
+  const income = (db.prepare("SELECT est_annual_chargeable_income_sen AS i FROM users WHERE id = ?").get(currentUserId()) as { i: number }).i;
   const rate = marginalTaxRatePercent(table, income);
   const total = pools.reduce((s, p) => s + p.usedSen, 0);
   return {

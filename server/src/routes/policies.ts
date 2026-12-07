@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import path from "node:path";
 import { z } from "zod";
 import { db } from "../db/index.js";
-import { DEFAULT_USER_ID } from "../db/seed.js";
+import { currentUserId } from "../lib/userContext.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
 import { AppError, badRequest, conflict, notFound } from "../lib/errors.js";
 import { deleteFileIfUnreferenced, saveFile, sniffMime, upload } from "../lib/files.js";
@@ -177,7 +177,7 @@ policiesRouter.post(
         (
           db
             .prepare("SELECT COALESCE(MAX(precedence), 0) AS p FROM policy_documents WHERE user_id = ? AND kind = ?")
-            .get(DEFAULT_USER_ID, kind) as { p: number }
+            .get(currentUserId(), kind) as { p: number }
         ).p + 1;
       for (const { file, mime, sha256 } of checked) {
         const existing = findDocumentBySha(kind, sha256);
@@ -185,14 +185,14 @@ policiesRouter.post(
           uploaded.push({ ...documentJson(existing), duplicate: true });
           continue;
         }
-        const saved = saveFile(DEFAULT_USER_ID, file.buffer, file.originalname, mime, filePurposeFor(kind));
+        const saved = saveFile(currentUserId(), file.buffer, file.originalname, mime, filePurposeFor(kind));
         savedFileIds.push(saved.id);
         const docId = randomBytes(12).toString("hex");
         const title = path.parse(file.originalname).name || file.originalname;
         db.prepare(
           `INSERT INTO policy_documents (id, user_id, kind, file_id, title, issued_on, precedence)
            VALUES (?, ?, ?, ?, ?, NULL, ?)`
-        ).run(docId, DEFAULT_USER_ID, kind, saved.id, title, nextPrecedence++);
+        ).run(docId, currentUserId(), kind, saved.id, title, nextPrecedence++);
         savedDocIds.push(docId);
         uploaded.push({ ...documentJson(getDocumentRow(kind, docId)!), duplicate: false });
       }

@@ -1,5 +1,5 @@
 import { db } from "../db/index.js";
-import { DEFAULT_USER_ID } from "../db/seed.js";
+import { currentUserId } from "../lib/userContext.js";
 import { fileUrl } from "../lib/files.js";
 import { today } from "../lib/dates.js";
 import { formatRM } from "../lib/money.js";
@@ -84,22 +84,22 @@ export interface MemberRow {
 export const memberView = (m: MemberRow) => ({ id: m.id, name: m.name, aliases: JSON.parse(m.aliases) as string[] });
 
 export function activeMembers(): MemberRow[] {
-  return db.prepare("SELECT * FROM family_members WHERE user_id = ? AND archived = 0 ORDER BY id").all(DEFAULT_USER_ID) as MemberRow[];
+  return db.prepare("SELECT * FROM family_members WHERE user_id = ? AND archived = 0 ORDER BY id").all(currentUserId()) as MemberRow[];
 }
 
 export function getMember(id: number | null): MemberRow | null {
   if (id == null) return null;
-  return (db.prepare("SELECT * FROM family_members WHERE id = ? AND user_id = ?").get(id, DEFAULT_USER_ID) as MemberRow | undefined) ?? null;
+  return (db.prepare("SELECT * FROM family_members WHERE id = ? AND user_id = ?").get(id, currentUserId()) as MemberRow | undefined) ?? null;
 }
 
 /** All family entries for one insured person, including archived entries with older claims. */
 export function insuranceMemberIds(policy: InsurancePolicy, insured: InsurancePolicy["insuredPersons"][number]): number[] {
-  const members = db.prepare("SELECT * FROM family_members WHERE user_id = ?").all(DEFAULT_USER_ID) as MemberRow[];
+  const members = db.prepare("SELECT * FROM family_members WHERE user_id = ?").all(currentUserId()) as MemberRow[];
   return members.filter((m) => policy.insuredPersons.find((p) => matchMember(p.name, [memberView(m)])) === insured).map((m) => m.id);
 }
 
 export function getReceiptRow(id: number): ReceiptRow | null {
-  return (db.prepare("SELECT * FROM receipts WHERE id = ? AND user_id = ?").get(id, DEFAULT_USER_ID) as ReceiptRow | undefined) ?? null;
+  return (db.prepare("SELECT * FROM receipts WHERE id = ? AND user_id = ?").get(id, currentUserId()) as ReceiptRow | undefined) ?? null;
 }
 
 export function getLineItems(receiptId: number): LineItemRow[] {
@@ -216,7 +216,7 @@ export function findDuplicates(receiptId: number, merchant: string | null, date:
   const target = normalizeName(merchant);
   const rows = db
     .prepare("SELECT id, merchant_name, receipt_date, total_sen, receipt_no FROM receipts WHERE user_id = ? AND id <> ? AND merchant_name IS NOT NULL")
-    .all(DEFAULT_USER_ID, receiptId) as { id: number; merchant_name: string; receipt_date: string | null; total_sen: number; receipt_no: string | null }[];
+    .all(currentUserId(), receiptId) as { id: number; merchant_name: string; receipt_date: string | null; total_sen: number; receipt_no: string | null }[];
   return rows
     .filter((o) => normalizeName(o.merchant_name) === target)
     .filter((o) => (date && o.receipt_date === date && o.total_sen === totalSen) || (receiptNo && o.receipt_no === receiptNo))

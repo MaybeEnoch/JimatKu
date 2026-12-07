@@ -467,9 +467,29 @@ export interface ReceiptPatch {
   }[];
 }
 
+export interface ProfileSummary {
+  id: number;
+  name: string;
+  employerName: string | null;
+  isDemo: boolean;
+  createdAt: string;
+}
+
+export interface NewProfile {
+  name: string;
+  dob: string;
+  employerName?: string;
+}
+
 export const api = {
   aiStatus: () => get<AiStatus>("/api/ai/status"),
-  reset: () => post<unknown>("/api/dev/reset"),
+
+  // Profiles: who is using the app. Everything below acts for the one chosen (cookie jimatku_profile).
+  profiles: () => get<{ profiles: ProfileSummary[]; demoOnly: boolean }>("/api/profiles"),
+  createProfile: (body: NewProfile) => post<{ profile: ProfileSummary }>("/api/profiles", body),
+  openDemoProfile: () => post<{ profile: ProfileSummary }>("/api/profiles/demo"),
+  resetDemoProfile: (id: number) => post<{ profile: ProfileSummary }>(`/api/profiles/${id}/reset`),
+  deleteProfile: (id: number) => del<unknown>(`/api/profiles/${id}`),
 
   profile: () => get<ProfileResponse>("/api/profile"),
   updateProfile: (body: Partial<Omit<UserProfile, "marginalTaxRatePercent">>) => patch<ProfileResponse>("/api/profile", body),

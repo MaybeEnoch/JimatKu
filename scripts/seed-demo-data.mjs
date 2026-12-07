@@ -7,12 +7,21 @@
  *   entries cannot be "submitted" (no receipt for HR), so those stay pending
  * - 3 hand-added entries left unconfirmed as "possible" relief for the radar
  *
+ * It fills the Demo profile: it creates the Demo profile if needed, resets it to its
+ * starting state and fills it. Other profiles are never touched.
+ *
  * Usage: node scripts/seed-demo-data.mjs [base]   (default http://localhost:4000)
  */
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
 const BASE = process.argv[2] ?? "http://localhost:4000";
+// Set in main(): the Demo profile this run fills, sent on every request.
+let PROFILE_ID = 0;
+const asProfile = () => ({ "X-Profile-Id": String(PROFILE_ID) });
+// The entries below name family members by position (1 Aina, 2 Hakim, 3 Danish, 4 Farah, 5 Rohani);
+// main() maps them to the Demo profile's real member ids.
+let MEMBER = {};
 const root = fileURLToPath(new URL("..", import.meta.url));
 const exampleDir = join(root, "web", "public", "examples", "receipts");
 const file = (name) => join(exampleDir, name);
@@ -76,7 +85,7 @@ const EXAMPLES = [
 async function j(method, path, body) {
   const res = await fetch(`${BASE}${path}`, {
     method,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    headers: { ...(PROFILE_ID ? asProfile() : {}), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text();
@@ -94,7 +103,7 @@ async function uploadExamples() {
       const bytes = await (await import("node:fs/promises")).readFile(file(name));
       form.append("files", new Blob([bytes]), name);
     }
-    const res = await fetch(`${BASE}/api/receipts/batch`, { method: "POST", body: form });
+    const res = await fetch(`${BASE}/api/receipts/batch`, { method: "POST", headers: asProfile(), body: form });
     const data = await res.json();
     if (!res.ok) throw new Error(`batch upload failed: ${JSON.stringify(data).slice(0, 200)}`);
     for (const item of data.items) if (item.receiptId) receiptIds.push(item.receiptId);
@@ -122,7 +131,7 @@ async function uploadExamples() {
       confirmed++;
     } catch {
       // needs review: acknowledge warnings and retry
-      await j("PATCH", `/api/receipts/${id}`, { acknowledgeWarnings: true, patientMemberId: r.patientMemberId ?? 1 });
+      await j("PATCH", `/api/receipts/${id}`, { acknowledgeWarnings: true, patientMemberId: r.patientMemberId ?? MEMBER[1] });
       try {
         await j("POST", `/api/receipts/${id}/confirm`, {});
         confirmed++;
@@ -136,8 +145,13 @@ async function uploadExamples() {
 }
 
 async function main() {
-  await fetch(`${BASE}/api/dev/reset`, { method: "POST" });
-  console.log("DB reset.");
+  const demo = await j("POST", "/api/profiles/demo");
+  const reset = await j("POST", `/api/profiles/${demo.profile.id}/reset`);
+  PROFILE_ID = reset.profile.id;
+  const { members } = await j("GET", "/api/profile");
+  const byName = (name) => members.find((m) => m.name.startsWith(name))?.id;
+  MEMBER = { 1: byName("Aina"), 2: byName("Hakim"), 3: byName("Danish"), 4: byName("Farah"), 5: byName("Rohani") };
+  console.log(`Demo profile ${PROFILE_ID} reset.`);
 
   // 1. Example receipts (with files) — these can have submitted/paid claims.
   const exampleIds = await uploadExamples();
@@ -150,7 +164,7 @@ async function main() {
       date,
       merchantName: merchant,
       totalSen: amountSen,
-      patientMemberId: memberId,
+      patientMemberId: MEMBER[memberId],
       lineItems: [{ description: note, quantity: 1, unitPriceSen: amountSen, amountSen, expenseType }],
     });
     created.push({ id: r.id, date });
@@ -165,7 +179,7 @@ async function main() {
       date,
       merchantName: merchant,
       totalSen: amountSen,
-      patientMemberId: memberId,
+      patientMemberId: MEMBER[memberId],
       lineItems: [{ description: note, quantity: 1, unitPriceSen: amountSen, amountSen, expenseType }],
     });
   }
@@ -200,7 +214,13 @@ async function main() {
   let kept = 0, filed = 0;
   for (const r of reliefs) {
     if (r.status !== "planned") continue;
-    await j("PATCH", `/api/tax-relief/${r.id}`, { status: "kept" });
+    try {
+      await j("PATCH", `/api/tax-relief/${r.id}`, { status: "kept" });
+    } catch (e) {
+      // Hand-added entries have no receipt file, and the server only lets relief be kept or filed with one.
+      if (String(e.message).includes("receipt_required")) continue;
+      throw e;
+    }
     kept++;
     if (kept <= 4) {
       await j("PATCH", `/api/tax-relief/${r.id}`, { status: "filed" });
