@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, type Category, type Review } from "../api/client";
+import FilterMenu from "../components/FilterMenu";
 import { ChevronLeftIcon, ChevronRightIcon } from "../components/Icons";
 import { EmptyState, ErrorBanner, SkeletonList } from "../components/ui";
 import { useLoad } from "../lib/appState";
@@ -17,10 +18,16 @@ export default function DashboardPage() {
   const refs = useLedgerRefs();
   const [period, setPeriod] = useState<"month" | "year">("month");
   const [anchor, setAnchor] = useState(() => new Date());
+  const [cats, setCats] = useState<string[]>([]);
+  const [accs, setAccs] = useState<number[]>([]);
   const range = rangeFor(period, anchor);
   const canGoNext = rangeFor(period, shiftAnchor(period, anchor, 1)).from <= rangeFor(period, new Date()).from;
-  const review = useLoad(() => api.review(range), [range.from, range.to]);
+  const review = useLoad(() => api.review({ ...range, categories: cats, accounts: accs }), [range.from, range.to, cats.join(","), accs.join(",")]);
   const data = review.data;
+  const categoryOptions = [...refs.categories.filter((c) => c.kind === "expense"), ...refs.categories.filter((c) => c.kind === "income")].map((c) => ({
+    value: c.key,
+    label: categoryLabel(t, c.key, refs.categories),
+  }));
 
   const label = useMemo(() => {
     const loc = i18n.language;
@@ -56,14 +63,24 @@ export default function DashboardPage() {
         ))}
       </div>
 
-      <div className="flex items-center justify-between rounded-2xl border border-stone-200 bg-white px-2 py-1.5">
-        <button className="rounded-xl p-2 text-ink-soft hover:bg-brand-50" aria-label={t("review.prev")} onClick={() => setAnchor((a) => shiftAnchor(period, a, -1))}>
-          <ChevronLeftIcon className="h-5 w-5" />
-        </button>
-        <span className="text-sm font-extrabold text-ink" aria-live="polite">{label}</span>
-        <button className="rounded-xl p-2 text-ink-soft hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent" aria-label={t("review.next")} disabled={!canGoNext} onClick={() => setAnchor((a) => clampToCurrentPeriod(period, shiftAnchor(period, a, 1)))}>
-          <ChevronRightIcon className="h-5 w-5" />
-        </button>
+      <div className="flex items-stretch gap-2">
+        <div className="flex min-w-0 flex-1 items-center justify-between rounded-2xl border border-stone-200 bg-white px-2 py-1.5">
+          <button className="rounded-xl p-2 text-ink-soft hover:bg-brand-50" aria-label={t("review.prev")} onClick={() => setAnchor((a) => shiftAnchor(period, a, -1))}>
+            <ChevronLeftIcon className="h-5 w-5" />
+          </button>
+          <span className="text-sm font-extrabold text-ink" aria-live="polite">{label}</span>
+          <button className="rounded-xl p-2 text-ink-soft hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent" aria-label={t("review.next")} disabled={!canGoNext} onClick={() => setAnchor((a) => clampToCurrentPeriod(period, shiftAnchor(period, a, 1)))}>
+            <ChevronRightIcon className="h-5 w-5" />
+          </button>
+        </div>
+        <FilterMenu
+          categories={categoryOptions}
+          accounts={refs.accounts.map((a) => ({ value: a.id, label: a.name }))}
+          selectedCategories={cats}
+          selectedAccounts={accs}
+          onCategories={setCats}
+          onAccounts={setAccs}
+        />
       </div>
 
       {review.error && <ErrorBanner message={review.error} onRetry={review.refresh} />}

@@ -223,7 +223,6 @@ function GuideOverview({ t, lessonFile, progress, completedSteps, facts, learnOp
                 <span className="block text-sm font-bold text-ink">{lesson.title}</span>
                 <span className="block text-xs text-ink-faint">{t("journey.timeEstimate", { minutes: lesson.minutes })}</span>
               </span>
-              {isNext && <span className="chip bg-brand-600 text-white">{t("journey.next")}</span>}
             </button>
           );
         })}
@@ -547,7 +546,7 @@ function TinCard({ onActed }: { onActed: () => void }) {
           href="https://mytax.hasil.gov.my/"
           target="_blank"
           rel="noreferrer"
-          className="font-bold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:text-brand-800"
+          className="ml-1 font-boldtext-brand-700 underline decoration-brand-300 underline-offset-2 hover:text-brand-800"
         >
           {t("journey.tinFallbackLink")}
         </a>

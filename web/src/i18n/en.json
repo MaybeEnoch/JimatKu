@@ -310,7 +310,7 @@
     "pendingCount": "Pending — waiting for paper receipts"
   },
   "packs": {
-    "title": "Claim packs (报账)",
+    "title": "Claim packs",
     "hint": "Pick receipts, submit them to your company, track Draft → Submitted → Paid.",
     "new": "New pack",
     "empty": "No packs yet. Build one from your receipts.",
@@ -436,16 +436,16 @@
     "created": "Goal created",
     "deleted": "Goal deleted",
     "emptyTitle": "No goals yet",
-    "emptyBody": "Set a goal and put money away for it in one of your accounts.",
-    "putAway": "Put away",
-    "takeBack": "Take back",
-    "putAwayTitle": "Put money away for {{name}}",
-    "takeBackTitle": "Take money back from {{name}}",
-    "putAwayDone": "Money put away",
-    "tookBackDone": "Money taken back",
+    "emptyBody": "Set a goal, then add money to it from one of your accounts.",
+    "putAway": "Add",
+    "takeBack": "Withdraw",
+    "putAwayTitle": "Add money to {{name}}",
+    "takeBackTitle": "Withdraw money from {{name}}",
+    "putAwayDone": "Money added",
+    "tookBackDone": "Money withdrawn",
     "stays": "The money stays in {{account}}; it is just reserved for this goal.",
     "notEnough": "There is not enough free money in that account.",
-    "belowZero": "That is more than you have put away.",
+    "belowZero": "That is more than you have added.",
     "needName": "Give the goal a name.",
     "needTarget": "Enter a target above zero.",
     "deleteTitle": "Delete this goal?",
@@ -459,8 +459,8 @@
     "companyPays": "Company pays",
     "taxReliefYa": "Tax relief YA{{ya}}",
     "reliefDisclaimer": "Tax relief lowers your taxable income; it is not cash back. Figures are estimates.",
-    "receiptsCount": "{{count}} receipts · you paid {{amount}} yourself",
-    "receiptOne": "1 receipt · you paid {{amount}} yourself",
+    "receiptsCount": "{{count}} receipts · you paid {{amount}}",
+    "receiptOne": "1 receipt · you paid {{amount}}",
     "missingLink": "{{count}} possible relief entries need a receipt",
     "missingLinkOne": "1 possible relief entry needs a receipt",
     "needReview": "{{count}} need review",
@@ -889,6 +889,9 @@
     "categories": "Categories",
     "accounts": "Accounts",
     "clear": "Clear filters",
+    "allCategories": "All categories",
+    "allAccounts": "All accounts",
+    "selected": "{{count}} selected",
     "badRange": "The start date must not be after the end date.",
     "emptyTitle": "Nothing in this period",
     "emptyBody": "Try another period or clear the filters.",
@@ -899,9 +902,9 @@
     "avgDay": "Average per day",
     "vsPrev": "{{percent}}% vs previous",
     "overTime": "Over time",
-    "byCategory": "Where it went",
+    "byCategory": "Categories",
     "noSpending": "No spending in this period.",
-    "byAccount": "By account",
+    "byAccount": "Account",
     "noAccount": "No account (receipts)",
     "largest": "Largest expenses",
     "statementLink": "Monthly statement"
@@ -1026,11 +1029,11 @@
     },
     "goals": {
       "title": "Savings goals",
-      "body": "Create a goal and put money away for it. The money stays in its account; the goal just reserves it so you do not spend it by mistake."
+      "body": "Create a goal, then Add money to it or Withdraw it. The money stays in its account; the goal just reserves it so you do not spend it by mistake."
     },
     "review": {
       "title": "Review your spending",
-      "body": "Dashboard shows where the money went. Switch between day, week, month, 3 months, 6 months and year, or pick a date range, and filter by category or account."
+      "body": "Dashboard shows where the money went. Switch between month and year, and use Filters to narrow by category or account."
     },
     "recurring": {
       "title": "Set up repeating payments",
@@ -1042,7 +1045,7 @@
     },
     "theme": {
       "title": "Light and dark",
-      "body": "Tap the sun or moon in the header, or choose a theme in Settings."
+      "body": "Tap the sun or moon in the header."
     }
   },
   "whatsNew": {
@@ -1054,8 +1057,8 @@
         "Five tabs: Home, Accounts, Dashboard, Tax and Settings",
         "Home shows every transaction by date, with a round + button to scan a receipt or add an expense, income or transfer",
         "Accounts: cash, bank, card, savings, top-up, investment and outstanding balances, with net assets",
-        "Goals that put money away in an account",
-        "Dashboard reviews your spending by day, week, month, 3 months, 6 months or year, with category and account filters",
+        "Savings goals that reserve money in an account",
+        "Dashboard reviews your spending by month or year, with category and account filters",
         "Budgets, groups, currencies, categories, recurring transactions and instalments in Settings",
         "Statement import into an account, and data export and import",
         "Light and dark themes"

@@ -310,7 +310,7 @@
     "pendingCount": "Menunggu — menunggu resit kertas"
   },
   "packs": {
-    "title": "Pek tuntutan (报账)",
+    "title": "Pek tuntutan",
     "hint": "Pilih resit, hantar kepada syarikat, jejak Draf → Dihantar → Dibayar.",
     "new": "Pek baharu",
     "empty": "Tiada pek lagi. Bina satu daripada resit anda.",
@@ -436,16 +436,16 @@
     "created": "Matlamat dicipta",
     "deleted": "Matlamat dipadam",
     "emptyTitle": "Belum ada matlamat",
-    "emptyBody": "Tetapkan matlamat dan asingkan wang untuknya dalam salah satu akaun anda.",
-    "putAway": "Asingkan",
-    "takeBack": "Ambil balik",
-    "putAwayTitle": "Asingkan wang untuk {{name}}",
-    "takeBackTitle": "Ambil balik wang daripada {{name}}",
-    "putAwayDone": "Wang diasingkan",
-    "tookBackDone": "Wang diambil balik",
+    "emptyBody": "Tetapkan matlamat, kemudian tambah wang kepadanya daripada salah satu akaun anda.",
+    "putAway": "Tambah",
+    "takeBack": "Keluarkan",
+    "putAwayTitle": "Tambah wang kepada {{name}}",
+    "takeBackTitle": "Keluarkan wang daripada {{name}}",
+    "putAwayDone": "Wang ditambah",
+    "tookBackDone": "Wang dikeluarkan",
     "stays": "Wang kekal dalam {{account}}; ia hanya ditempah untuk matlamat ini.",
     "notEnough": "Wang bebas dalam akaun itu tidak mencukupi.",
-    "belowZero": "Jumlah itu melebihi yang telah diasingkan.",
+    "belowZero": "Jumlah itu melebihi yang telah ditambah.",
     "needName": "Beri nama pada matlamat.",
     "needTarget": "Masukkan sasaran melebihi sifar.",
     "deleteTitle": "Padam matlamat ini?",
@@ -459,8 +459,8 @@
     "companyPays": "Syarikat bayar",
     "taxReliefYa": "Pelepasan cukai YA{{ya}}",
     "reliefDisclaimer": "Pelepasan cukai merendahkan pendapatan bercukai anda; ia bukan wang balik. Angka adalah anggaran.",
-    "receiptsCount": "{{count}} resit · anda bayar {{amount}} sendiri",
-    "receiptOne": "1 resit · anda bayar {{amount}} sendiri",
+    "receiptsCount": "{{count}} resit · anda bayar {{amount}}",
+    "receiptOne": "1 resit · anda bayar {{amount}}",
     "missingLink": "{{count}} entri pelepasan mungkin perlukan resit",
     "missingLinkOne": "1 entri pelepasan mungkin perlukan resit",
     "needReview": "{{count}} perlu semakan",
@@ -889,6 +889,9 @@
     "categories": "Kategori",
     "accounts": "Akaun",
     "clear": "Kosongkan tapisan",
+    "allCategories": "Semua kategori",
+    "allAccounts": "Semua akaun",
+    "selected": "{{count}} dipilih",
     "badRange": "Tarikh mula tidak boleh selepas tarikh akhir.",
     "emptyTitle": "Tiada apa-apa dalam tempoh ini",
     "emptyBody": "Cuba tempoh lain atau kosongkan tapisan.",
@@ -899,9 +902,9 @@
     "avgDay": "Purata sehari",
     "vsPrev": "{{percent}}% berbanding sebelumnya",
     "overTime": "Mengikut masa",
-    "byCategory": "Ke mana perginya",
+    "byCategory": "Kategori",
     "noSpending": "Tiada perbelanjaan dalam tempoh ini.",
-    "byAccount": "Mengikut akaun",
+    "byAccount": "Akaun",
     "noAccount": "Tiada akaun (resit)",
     "largest": "Perbelanjaan terbesar",
     "statementLink": "Penyata bulanan"
@@ -1026,11 +1029,11 @@
     },
     "goals": {
       "title": "Matlamat simpanan",
-      "body": "Cipta matlamat dan asingkan wang untuknya. Wang kekal dalam akaunnya; matlamat hanya menempahnya supaya tidak terbelanja."
+      "body": "Cipta matlamat, kemudian Tambah wang kepadanya atau Keluarkan. Wang kekal dalam akaunnya; matlamat hanya menempahnya supaya tidak terbelanja."
     },
     "review": {
       "title": "Semak perbelanjaan",
-      "body": "Papan pemuka menunjukkan ke mana wang pergi. Tukar antara hari, minggu, bulan, 3 bulan, 6 bulan dan tahun, atau pilih julat tarikh, dan tapis mengikut kategori atau akaun."
+      "body": "Papan pemuka menunjukkan ke mana wang pergi. Tukar antara bulan dan tahun, dan guna Tapisan untuk menapis mengikut kategori atau akaun."
     },
     "recurring": {
       "title": "Sediakan bayaran berulang",
@@ -1042,7 +1045,7 @@
     },
     "theme": {
       "title": "Cerah dan gelap",
-      "body": "Tekan matahari atau bulan di pengepala, atau pilih tema di Tetapan."
+      "body": "Tekan matahari atau bulan di pengepala."
     }
   },
   "whatsNew": {
@@ -1054,8 +1057,8 @@
         "Lima tab: Utama, Akaun, Papan pemuka, Cukai dan Tetapan",
         "Utama menunjukkan setiap transaksi mengikut tarikh, dengan butang + bulat untuk mengimbas resit atau menambah perbelanjaan, pendapatan atau pemindahan",
         "Akaun: tunai, bank, kad, simpanan, tambah nilai, pelaburan dan baki tertunggak, dengan aset bersih",
-        "Matlamat yang mengasingkan wang dalam akaun",
-        "Papan pemuka menyemak perbelanjaan mengikut hari, minggu, bulan, 3 bulan, 6 bulan atau tahun, dengan tapisan kategori dan akaun",
+        "Matlamat simpanan yang menempah wang dalam akaun",
+        "Papan pemuka menyemak perbelanjaan mengikut bulan atau tahun, dengan tapisan kategori dan akaun",
         "Bajet, kumpulan, mata wang, kategori, transaksi berulang dan ansuran di Tetapan",
         "Import penyata ke akaun, serta eksport dan import data",
         "Tema cerah dan gelap"

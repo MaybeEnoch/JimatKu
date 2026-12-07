@@ -11,6 +11,7 @@ import { useAppState, useLoad } from "../lib/appState";
 import { formatDate, formatRM } from "../lib/format";
 import { navigate } from "../lib/router";
 import { usePolling } from "../lib/usePolling";
+import DateInput from "../components/DateInput";
 
 const PAYER_NAME = { insurance: "Insurance", company: "Your company" } as const;
 
@@ -521,11 +522,11 @@ function ReviewMode({
               <input id="rno" className="input-base" value={d.receiptNo} onChange={(e) => set("receiptNo", e.target.value)} />
             </Field>
             <Field label="Date" error={errorFor("date")} htmlFor="date">
-              <input id="date" type="date" className={`input-base ${outline(!!errorFor("date"))}`} value={d.date} onChange={(e) => set("date", e.target.value)} />
+              <DateInput id="date" className={outline(!!errorFor("date"))} value={d.date} onChange={(e) => set("date", e.target.value)} />
             </Field>
             {(d.documentType === "hospital_bill" || d.dischargeDate) && (
               <Field label="Discharge date" htmlFor="discharge">
-                <input id="discharge" type="date" className="input-base" value={d.dischargeDate} onChange={(e) => set("dischargeDate", e.target.value)} />
+                <DateInput id="discharge" value={d.dischargeDate} onChange={(e) => set("dischargeDate", e.target.value)} />
               </Field>
             )}
             <Field label="Paid by" htmlFor="payer">

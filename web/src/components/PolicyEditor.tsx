@@ -9,6 +9,7 @@ import type { SourceCitation } from "../api/policyTypes";
 import { getAt, pathId, setAt } from "../lib/paths";
 import { ChevronDownIcon, CopyIcon, ExternalIcon, PlusIcon, SearchIcon, TrashIcon } from "./Icons";
 import { Button, ConfidenceBadge, Modal, MoneyInput, Toggle } from "./ui";
+import DateInput from "./DateInput";
 
 type Obj = Record<string, unknown>;
 
@@ -286,6 +287,27 @@ function FieldControl({
     return null;
   } else if (key === "frequency") {
     control = <FrequencyRows value={(value as Obj[] | undefined) ?? []} onChange={onChange} catalog={catalog} />;
+  } else if (key === "relationshipEffectiveFrom") {
+    // Stored as one date per relationship, e.g. { child: "2026-07-01" }, so it needs a box for each.
+    const dates = (value as Record<string, string> | null | undefined) ?? {};
+    control = (
+      <div id={id} className="grid gap-2 sm:grid-cols-2">
+        {catalog.relationships.map((o) => (
+          <label key={o.value} className="block min-w-0">
+            <span className="mb-1 block text-xs text-ink-soft">{o.label}</span>
+            <DateInput
+              className={invalid ? "border-rose-400 ring-2 ring-rose-100" : ""}
+              value={dates[o.value] ?? ""}
+              onChange={(e) => {
+                const next = { ...dates, [o.value]: e.target.value };
+                if (!e.target.value) delete next[o.value];
+                onChange(Object.keys(next).length ? next : null);
+              }}
+            />
+          </label>
+        ))}
+      </div>
+    );
   } else {
     switch (entry.control) {
       case "money":
@@ -307,7 +329,7 @@ function FieldControl({
         );
         break;
       case "date":
-        control = <input id={id} type="date" className={cls} value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value || null)} />;
+        control = <DateInput id={id} className={cls} value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value || null)} />;
         break;
       case "boolean":
         control = (
@@ -389,7 +411,7 @@ function FieldControl({
       </div>
     );
   }
-  const wide = WIDE.has(entry.control) || key === "source" || key === "frequency" || key === "notes" || key === "text";
+  const wide = WIDE.has(entry.control) || key === "source" || key === "frequency" || key === "relationshipEffectiveFrom" || key === "notes" || key === "text";
   return (
     <div className={wide ? "sm:col-span-2" : ""}>
       <label htmlFor={id} className="label-base" title={entry.help}>
