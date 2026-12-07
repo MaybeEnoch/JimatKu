@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { api } from "../api/client";
 import type { Member, UserProfile } from "../api/types";
-import { FamilyIcon, PencilIcon, PlusIcon, TrashIcon } from "../components/Icons";
+import { FamilyIcon, PencilIcon, PlusIcon, QuestionIcon, TrashIcon } from "../components/Icons";
 import { Button, Field, Modal, MoneyInput, PageHeader, SkeletonCard, Toggle, useConfirm, useToast } from "../components/ui";
 import { useAppState } from "../lib/appState";
 import { formatDate } from "../lib/format";
@@ -201,10 +202,18 @@ function MemberDialog({ member, onClose, onSaved }: { member: Partial<Member>; o
         </Field>
         <div className="space-y-2">
           <label className="flex items-center justify-between text-sm">
-            Disabled (OKU) <Toggle checked={!!m.isDisabled} onChange={(v) => setM({ ...m, isDisabled: v })} label="Disabled" />
+            <HelpTip label="Disabled (OKU)" id="m-oku-help">
+              Turn on if this person is registered as disabled (OKU) with JKM. Supporting equipment you buy for them, like a wheelchair or hearing aid, can then count
+              for LHDN tax relief of up to RM6,000 a year.
+            </HelpTip>
+            <Toggle checked={!!m.isDisabled} onChange={(v) => setM({ ...m, isDisabled: v })} label="Disabled" />
           </label>
           <label className="flex items-center justify-between text-sm">
-            Studying full time <Toggle checked={!!m.isStudying} onChange={(v) => setM({ ...m, isStudying: v })} label="Studying" />
+            <HelpTip label="Studying full time" id="m-study-help">
+              Turn on for a child in full-time study after school (diploma, degree or higher). Your company then keeps covering them for longer: up to age 23
+              instead of 21 under the Acme handbook.
+            </HelpTip>
+            <Toggle checked={!!m.isStudying} onChange={(v) => setM({ ...m, isStudying: v })} label="Studying" />
           </label>
         </div>
         <div className="sm:col-span-2">
@@ -233,5 +242,65 @@ function MemberDialog({ member, onClose, onSaved }: { member: Partial<Member>; o
         </div>
       </div>
     </Modal>
+  );
+}
+
+const TIP_WIDTH = 240;
+
+/**
+ * A label with a small question mark at its top-right corner. Hovering the mark, or focusing or tapping it, shows a short explanation.
+ * The note is drawn in a portal so the dialog's scroll area can't clip it, and it sits inside a <label>, so a click on the mark is kept
+ * from flipping the switch.
+ */
+function HelpTip({ label, id, children }: { label: string; id: string; children: ReactNode }) {
+  const [pos, setPos] = useState<{ left: number; top: number; below: boolean } | null>(null);
+  const show = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    const below = r.top < 150;
+    setPos({ left: Math.max(8, Math.min(r.left - 12, window.innerWidth - TIP_WIDTH - 8)), top: below ? r.bottom + 8 : r.top - 8, below });
+  };
+  const hide = () => setPos(null);
+
+  // The note is placed once; hide it rather than leave it floating when the page or dialog scrolls.
+  useEffect(() => {
+    if (!pos) return;
+    window.addEventListener("scroll", hide, true);
+    return () => window.removeEventListener("scroll", hide, true);
+  }, [pos]);
+
+  return (
+    <span className="inline-flex items-start gap-0.5">
+      {label}
+      <span
+        role="button"
+        tabIndex={0}
+        aria-label={`What does ${label} mean?`}
+        aria-describedby={id}
+        onMouseEnter={(e) => show(e.currentTarget)}
+        onMouseLeave={hide}
+        onFocus={(e) => show(e.currentTarget)}
+        onBlur={hide}
+        onClick={(e) => {
+          e.preventDefault();
+          show(e.currentTarget);
+        }}
+        onKeyDown={(e) => e.key === "Escape" && hide()}
+        className="-mt-1 cursor-help rounded-full text-ink-faint outline-none transition-colors hover:text-brand-700 focus-visible:text-brand-700 focus-visible:ring-2 focus-visible:ring-brand-500"
+      >
+        <QuestionIcon className="h-3.5 w-3.5" />
+      </span>
+      {createPortal(
+        <span
+          role="tooltip"
+          id={id}
+          hidden={!pos}
+          style={pos ? { left: pos.left, top: pos.top, width: TIP_WIDTH, transform: pos.below ? undefined : "translateY(-100%)" } : undefined}
+          className="pointer-events-none fixed z-[70] rounded-xl bg-ink px-3 py-2 text-xs font-normal leading-relaxed text-white shadow-lg"
+        >
+          {children}
+        </span>,
+        document.body
+      )}
+    </span>
   );
 }
