@@ -53,6 +53,8 @@
     "viewReceipts": "View receipts",
     "openMytax": "Open MyTax (official site)",
     "getTinLink": "Click to get your TIN",
+    "tinFallback": "Link not working?",
+    "tinFallbackLink": "Find your TIN on MyTax",
     "tinHint": "Find your tax number (TIN) once, save it here, and copy it whenever you need it.",
     "tinPlaceholder": "Your TIN, e.g. OG 1234567890",
     "tinSaved": "TIN saved on this device",

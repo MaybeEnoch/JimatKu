@@ -532,12 +532,24 @@ function TinCard({ onActed }: { onActed: () => void }) {
       <p className="text-sm text-ink-soft">{t("journey.tinHint")}</p>
       <p className="mt-2">
         <a
-          href="https://www.hasil.gov.my/en/individu/daftar-cukai/"
+          href="https://www.hasil.gov.my/en/individu/pendaftaran/"
           target="_blank"
           rel="noreferrer"
           className="font-bold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:text-brand-800"
         >
           {t("journey.getTinLink")}
+        </a>
+      </p>
+      {/* A page can't tell whether another site's link is broken, so the fallback is always shown. */}
+      <p className="mt-1 text-xs text-ink-soft">
+        {t("journey.tinFallback")}{" "}
+        <a
+          href="https://mytax.hasil.gov.my/"
+          target="_blank"
+          rel="noreferrer"
+          className="font-bold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:text-brand-800"
+        >
+          {t("journey.tinFallbackLink")}
         </a>
       </p>
       <div className="mt-3 flex gap-2">

@@ -53,6 +53,8 @@
     "viewReceipts": "Lihat resit",
     "openMytax": "Buka MyTax (laman rasmi)",
     "getTinLink": "Klik untuk dapatkan TIN anda",
+    "tinFallback": "Pautan tidak berfungsi?",
+    "tinFallbackLink": "Cari TIN anda di MyTax",
     "tinHint": "Cari nombor cukai anda (TIN) sekali, simpan di sini, dan salin bila-bila masa diperlukan.",
     "tinPlaceholder": "TIN anda, cth. OG 1234567890",
     "tinSaved": "TIN disimpan pada peranti ini",

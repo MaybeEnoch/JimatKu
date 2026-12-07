@@ -53,6 +53,8 @@
     "viewReceipts": "查看收据",
     "openMytax": "打开 MyTax（官方网站）",
     "getTinLink": "点击获取你的税号 (TIN)",
+    "tinFallback": "链接打不开？",
+    "tinFallbackLink": "在 MyTax 查找税号",
     "tinHint": "只需找到一次你的税号 (TIN)，保存在这里，随时复制使用。",
     "tinPlaceholder": "你的 TIN，例如 OG 1234567890",
     "tinSaved": "TIN 已保存在本设备",
