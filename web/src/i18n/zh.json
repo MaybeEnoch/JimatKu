@@ -324,9 +324,9 @@
   },
   "statement": {
     "title": "月结单",
-    "income": "收入",
+    "income": "估算月度税前收入（年度 EA ÷ 12）",
     "spent": "支出",
-    "net": "结余",
+    "net": "税前收入减已记录支出（估算）",
     "setAside": "每月留出 {{amount}} 作为税款",
     "refundNote": "你的估算是退税——无需另外存钱。",
     "findings": "本月检查",

@@ -142,7 +142,7 @@ statementsRouter.get(
     }
     for (const [cat, agg] of threeMonthByCategory) {
       if (agg.months.size === 0) continue;
-      const avg = agg.total / agg.months.size;
+      const avg = agg.total / 3;
       const thisMonth = byCategory.get(cat) ?? 0;
       if (avg > 5000 && thisMonth > avg * 2) {
         findings.push({ rule: "R7", severity: "medium", category: cat, values: { category: cat, thisMonth, average: Math.round(avg) } });

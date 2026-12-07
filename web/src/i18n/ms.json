@@ -324,9 +324,9 @@
   },
   "statement": {
     "title": "Penyata bulanan",
-    "income": "Pendapatan",
+    "income": "Anggaran pendapatan kasar bulanan (EA tahunan ÷ 12)",
     "spent": "Perbelanjaan",
-    "net": "Bersih",
+    "net": "Pendapatan kasar tolak belanja direkod (anggaran)",
     "setAside": "Simpan {{amount}} sebulan untuk cukai",
     "refundNote": "Anggaran anda bayaran balik — tidak perlu simpan.",
     "findings": "Semakan bulan ini",

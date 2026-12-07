@@ -324,9 +324,9 @@
   },
   "statement": {
     "title": "Monthly statement",
-    "income": "Income",
+    "income": "Estimated monthly gross income (annual EA ÷ 12)",
     "spent": "Spent",
-    "net": "Net",
+    "net": "Gross income less recorded spending (estimate)",
     "setAside": "Set aside {{amount}} a month for tax",
     "refundNote": "Your estimate is a refund — no need to set money aside.",
     "findings": "This month's check",
