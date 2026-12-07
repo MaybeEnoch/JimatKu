@@ -14,6 +14,7 @@ import VersionHistory from "../components/VersionHistory";
 import { useAppState, useLoad } from "../lib/appState";
 import { formatDate, formatRM } from "../lib/format";
 import { resolvePath, pathId, setAt } from "../lib/paths";
+import { policyFieldLabel, policyFeedbackMessage } from "../lib/policyFeedback";
 import DateInput from "../components/DateInput";
 
 const ACCEPT = ["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif"];
@@ -111,6 +112,7 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
   if (active.error) return <ErrorBanner message={active.error} onRetry={active.refresh} />;
   if (!active.data || !catalog.data) return <SkeletonCard />;
   const a = active.data;
+  const catalogData = catalog.data;
   const title = kind === "company" ? "Company handbook" : "Insurance";
 
   // ---------- Documents ----------
@@ -219,7 +221,7 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
   const showErrors = (e: unknown) => {
     if (e instanceof ApiError && Array.isArray(e.details) && draft) {
       const map = new Map<string, string>();
-      for (const d of e.details as { path: string; message: string }[]) map.set(resolvePath(draft.config, d.path).join("."), d.message);
+      for (const d of e.details as { path: string; message: string }[]) map.set(resolvePath(draft.config, d.path).join("."), policyFeedbackMessage(d.message));
       setErrors(map);
       toast.error(e.message);
       const first = [...map.keys()][0];
@@ -287,7 +289,7 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
   const fillIn = (path: string) => {
     if (!draft) return;
     const id = pathId(resolvePath(draft.config, path));
-    const el = document.getElementById(id);
+    const el = document.getElementById(id) ?? Array.from(document.querySelectorAll<HTMLElement>("[id^='field-']")).find(e => e.id.startsWith(`${id}.`));
     el?.scrollIntoView({ behavior: "smooth", block: "center" });
     (el as HTMLElement | null)?.focus?.();
   };
@@ -513,7 +515,10 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
             <ul className="mt-2 space-y-2">
               {result.missing.map((m) => (
                 <li key={m.path} className="flex items-start justify-between gap-2 text-sm">
-                  <span>{m.message}</span>
+                  <div>
+                    <p className="font-semibold">{policyFieldLabel(catalogData.entries, draft.config, m.path)}</p>
+                    <p className="text-ink-soft">{policyFeedbackMessage(m.message)}</p>
+                  </div>
                   <button type="button" className="shrink-0 text-xs font-semibold text-brand-700 hover:underline" onClick={() => fillIn(m.path)}>
                     Fill in
                   </button>
@@ -523,7 +528,10 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
             {result.warnings.length > 0 && (
               <ul className="mt-3 space-y-1 border-t border-stone-100 pt-3 text-xs text-amber-800">
                 {result.warnings.map((w, i) => (
-                  <li key={i}>{w.message}</li>
+                  <li key={i} className="flex items-start justify-between gap-2">
+                    <span>{w.path && <strong>{policyFieldLabel(catalogData.entries, draft.config, w.path)}: </strong>}{policyFeedbackMessage(w.message)}</span>
+                    {w.path && <button type="button" className="shrink-0 font-semibold text-brand-700 hover:underline" onClick={() => fillIn(w.path!)}>Fill in</button>}
+                  </li>
                 ))}
               </ul>
             )}

@@ -87,3 +87,17 @@ describe("policy schemas", () => {
     expect(errorsOf("company", c).map((e) => e.path)).toContain("dependants.childMaxAge");
   });
 });
+
+it("explains missing extracted policy fields without exposing validator type names", () => {
+  const c = company();
+  c.employer.name = null;
+  c.benefitYear.carryForward = null;
+  c.claimRules.submissionWindowDays = null;
+  c.coordination = "not-a-valid-option";
+  const errors = errorsOf("company", c);
+  expect(errors).toContainEqual({ path: "employer.name", message: "Enter this information from your document." });
+  expect(errors).toContainEqual({ path: "benefitYear.carryForward", message: "Choose Yes or No." });
+  expect(errors).toContainEqual({ path: "claimRules.submissionWindowDays", message: "Enter a valid number." });
+  expect(errors).toContainEqual({ path: "coordination", message: "Choose one of the available options." });
+  expect(errors.every(e => !/received null|^Required$|Invalid enum/.test(e.message))).toBe(true);
+});

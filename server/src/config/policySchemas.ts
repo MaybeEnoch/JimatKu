@@ -425,6 +425,23 @@ export function validatePolicy<K extends PolicyKind>(kind: K, config: unknown): 
   }
   return {
     ok: false,
-    errors: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+    errors: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: policyIssueMessage(i) })),
   };
+}
+
+/** Keep validator implementation details out of policy review and editor messages. */
+function policyIssueMessage(issue: z.ZodIssue): string {
+  if (issue.code === "invalid_type") {
+    const missing = issue.received === "null" || issue.received === "undefined";
+    switch (issue.expected) {
+      case "string": return missing ? "Enter this information from your document." : "Enter text for this field.";
+      case "number": return "Enter a valid number.";
+      case "boolean": return "Choose Yes or No.";
+      case "object": return "Add the missing details for this section.";
+      case "array": return "Check the items in this list.";
+      default: return "Check this value against your document.";
+    }
+  }
+  if (issue.code === "invalid_enum_value" || issue.code === "invalid_literal") return "Choose one of the available options.";
+  return issue.message;
 }
