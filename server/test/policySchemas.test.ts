@@ -87,3 +87,40 @@ describe("policy schemas", () => {
     expect(errorsOf("company", c).map((e) => e.path)).toContain("dependants.childMaxAge");
   });
 });
+
+it("explains missing extracted policy fields without exposing validator type names", () => {
+  const c = company();
+  c.employer.name = null;
+  c.benefitYear.carryForward = null;
+  c.claimRules.submissionWindowDays = null;
+  c.coordination = "not-a-valid-option";
+  const errors = errorsOf("company", c);
+  expect(errors).toContainEqual({ path: "employer.name", message: "Enter this information from your document." });
+  expect(errors).toContainEqual({ path: "benefitYear.carryForward", message: "Choose Yes or No." });
+  expect(errors).toContainEqual({ path: "claimRules.submissionWindowDays", message: "Enter a valid number." });
+  expect(errors).toContainEqual({ path: "coordination", message: "Choose one of the available options." });
+  expect(errors.every(e => !/received null|^Required$|Invalid enum/.test(e.message))).toBe(true);
+});
+
+describe("insurance day limits", () => {
+  it("rejects negative and fractional benefit time windows", () => {
+    for (const key of ["daysBeforeAdmission", "daysAfterDischarge", "hoursAfterAccident"]) {
+      for (const value of [-1, 1.5]) {
+        const config = insurance();
+        config.benefits[0].timeWindow = { [key]: value };
+        expect(errorsOf("insurance", config).map(e => e.path)).toContain(`benefits.0.timeWindow.${key}`);
+      }
+    }
+  });
+  it("accepts zero-day treatment windows but requires a positive submission window", () => {
+    const config = insurance();
+    config.benefits[0].timeWindow = { daysBeforeAdmission: 0, daysAfterDischarge: 0, hoursAfterAccident: 0 };
+    expect(validatePolicy("insurance", config).ok).toBe(true);
+    for (const value of [-1, 0, 1.5]) {
+      config.claimRules.submissionWindowDays = value;
+      expect(errorsOf("insurance", config).map(e => e.path)).toContain("claimRules.submissionWindowDays");
+    }
+    config.claimRules.submissionWindowDays = 1;
+    expect(validatePolicy("insurance", config).ok).toBe(true);
+  });
+});

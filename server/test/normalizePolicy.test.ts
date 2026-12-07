@@ -77,3 +77,12 @@ describe("policy prompts", () => {
     }
   });
 });
+
+it("carries friendly, field-addressable validation warnings into extraction results", () => {
+  const raw = acme();
+  raw.employer.name = null;
+  const result = normalizePolicy("company", raw, docs);
+  expect(result.valid).toBe(false);
+  expect(result.warnings).toContainEqual({ path: "employer.name", message: "Enter this information from your document." });
+  expect(result.config.employer.name).toBeNull(); // Keep the unknown value for review; never invent it.
+});
