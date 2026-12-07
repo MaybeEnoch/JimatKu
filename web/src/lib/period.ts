@@ -55,3 +55,8 @@ function clampMonth(anchor: Date, months: number): Date {
   const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   return new Date(first.getFullYear(), first.getMonth(), Math.min(anchor.getDate(), last));
 }
+
+/** Keep dashboard month/year selections at or before the current period. */
+export function clampToCurrentPeriod(period: "month" | "year", anchor: Date, today = new Date()): Date {
+  return rangeFor(period, anchor).from > rangeFor(period, today).from ? today : anchor;
+}
