@@ -171,6 +171,23 @@ function RepeatableList({
   const header = entries.filter((e) => /\[\]\.(name|text|employmentType|kind)$/.test(e.path));
   const rest = entries.filter((e) => !header.includes(e) && !/\[\]\.(enabled|confidence)$/.test(e.path));
   const hasEnabled = entries.some((e) => e.path.endsWith("[].enabled"));
+  const remove = (index: number) => {
+    const id = list[index].id;
+    let next = setAt(cfg, base, list.filter((_, i) => i !== index));
+    if (kind === "company" && listPath === "benefits") {
+      const rules = (getAt(cfg, ["eligibility", "rules"]) as Obj[] | undefined) ?? [];
+      next = setAt(next, ["eligibility", "rules"], rules.map(rule => ({
+        ...rule,
+        eligibleBenefitIds: Array.isArray(rule.eligibleBenefitIds) ? rule.eligibleBenefitIds.filter(value => value !== id) : rule.eligibleBenefitIds,
+      })));
+      const parents = (getAt(cfg, ["dependants", "parentsCoveredOnlyBy"]) as string[] | undefined) ?? [];
+      next = setAt(next, ["dependants", "parentsCoveredOnlyBy"], parents.filter(value => value !== id));
+    }
+    if (kind === "insurance" && listPath === "limitGroups") {
+      next = setAt(next, ["benefits"], ((cfg.benefits as Obj[]) ?? []).map(benefit => benefit.limitGroupId === id ? { ...benefit, limitGroupId: null } : benefit));
+    }
+    set([], next);
+  };
 
   return (
     <div className="space-y-3">
@@ -206,7 +223,7 @@ function RepeatableList({
                     >
                       <CopyIcon className="h-4 w-4" />
                     </button>
-                    <button type="button" className="rounded-lg p-1.5 text-ink-faint hover:bg-rose-50 hover:text-rose-600" title="Delete" onClick={() => setList(list.filter((_, j) => j !== i))} aria-label="Delete">
+                    <button type="button" className="rounded-lg p-1.5 text-ink-faint hover:bg-rose-50 hover:text-rose-600" title="Delete" onClick={() => remove(i)} aria-label={`Delete ${String(item.name ?? item.text ?? "item")}`}>
                       <TrashIcon />
                     </button>
                   </div>

@@ -54,6 +54,12 @@ function change(id: string, value: string) {
   (control(id).onChange as (event: unknown) => void)({ target: { value, valueAsNumber: Number(value) } });
 }
 
+function click(label: string) {
+  const button = captured.find(element => element.type === "button" && element.props["aria-label"] === label);
+  if (!button) throw new Error(`Missing button ${label}`);
+  (button.props.onClick as () => void)();
+}
+
 it("preserves spaces and Enter while typing list fields and cleans them on blur", () => {
   const page = editor("insurance");
   const id = "field-claimRules.channels";
@@ -86,4 +92,34 @@ it("removes an optional co-payment only after both percentages are cleared", () 
   change(nonPanel, "");
   page.render();
   expect(page.config().benefits[0]).toMatchObject({ copay: null });
+});
+
+it("cleans company benefit references when deleting, preserving all-benefits eligibility", () => {
+  const page = editor("company");
+  const before = page.config();
+  if (!("eligibility" in before)) throw new Error("Expected company policy");
+  before.eligibility.rules[0].eligibleBenefitIds = ["family_care", "optical"];
+  before.eligibility.rules[1].eligibleBenefitIds = "all";
+  page.render();
+  click(`Delete ${before.benefits.find(b => b.id === "family_care")!.name}`);
+  const after = page.config();
+  if (!("eligibility" in after)) throw new Error("Expected company policy");
+  expect(after.benefits.some(b => b.id === "family_care")).toBe(false);
+  expect(after.eligibility.rules[0].eligibleBenefitIds).toEqual(["optical"]);
+  expect(after.eligibility.rules[1].eligibleBenefitIds).toBe("all");
+  expect(after.dependants.parentsCoveredOnlyBy).not.toContain("family_care");
+});
+
+it("clears insurance references when deleting a shared limit group", () => {
+  const page = editor("insurance");
+  const before = page.config();
+  if (!("limitGroups" in before)) throw new Error("Expected insurance policy");
+  const group = before.limitGroups[0];
+  const referenced = before.benefits.filter(b => b.limitGroupId === group.id).map(b => b.id);
+  expect(referenced.length).toBeGreaterThan(0);
+  click(`Delete ${group.name}`);
+  const after = page.config();
+  if (!("limitGroups" in after)) throw new Error("Expected insurance policy");
+  expect(after.limitGroups.some(g => g.id === group.id)).toBe(false);
+  for (const id of referenced) expect(after.benefits.find(b => b.id === id)!.limitGroupId).toBeNull();
 });
