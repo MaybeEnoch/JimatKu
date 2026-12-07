@@ -6,7 +6,7 @@ import { EmptyState, ErrorBanner, SkeletonList } from "../components/ui";
 import { useLoad } from "../lib/appState";
 import { formatDate, formatMoney } from "../lib/format";
 import { categoryLabel } from "../lib/ledger";
-import { rangeFor, shiftAnchor } from "../lib/period";
+import { clampToCurrentPeriod, rangeFor, shiftAnchor } from "../lib/period";
 import { useLedgerRefs } from "../lib/useLedgerRefs";
 
 /** Palette for category slices: distinct hues that hold up in light and dark. */
@@ -18,6 +18,7 @@ export default function DashboardPage() {
   const [period, setPeriod] = useState<"month" | "year">("month");
   const [anchor, setAnchor] = useState(() => new Date());
   const range = rangeFor(period, anchor);
+  const canGoNext = rangeFor(period, shiftAnchor(period, anchor, 1)).from <= rangeFor(period, new Date()).from;
   const review = useLoad(() => api.review(range), [range.from, range.to]);
   const data = review.data;
 
@@ -47,7 +48,7 @@ export default function DashboardPage() {
             key={p}
             role="tab"
             aria-selected={period === p}
-            onClick={() => setPeriod(p)}
+            onClick={() => { setAnchor((a) => clampToCurrentPeriod(p, a)); setPeriod(p); }}
             className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${period === p ? "border-brand-600 bg-brand-600 text-white" : "border-stone-200 bg-white text-ink-soft hover:border-brand-300"}`}
           >
             {t(`review.periods.${p}`)}
@@ -60,7 +61,7 @@ export default function DashboardPage() {
           <ChevronLeftIcon className="h-5 w-5" />
         </button>
         <span className="text-sm font-extrabold text-ink" aria-live="polite">{label}</span>
-        <button className="rounded-xl p-2 text-ink-soft hover:bg-brand-50" aria-label={t("review.next")} onClick={() => setAnchor((a) => shiftAnchor(period, a, 1))}>
+        <button className="rounded-xl p-2 text-ink-soft hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent" aria-label={t("review.next")} disabled={!canGoNext} onClick={() => setAnchor((a) => clampToCurrentPeriod(period, shiftAnchor(period, a, 1)))}>
           <ChevronRightIcon className="h-5 w-5" />
         </button>
       </div>
