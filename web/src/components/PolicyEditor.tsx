@@ -320,9 +320,18 @@ function FieldControl({
             <input
               id={id}
               type="number"
+              min={key === "submissionWindowDays" ? 1 : 0}
+              max={entry.control === "percent" ? 100 : undefined}
+              step={entry.control === "integer" ? 1 : "any"}
               className={cls}
               value={value == null ? "" : String(value)}
-              onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
+              onChange={(e) => {
+                if (e.target.value === "") { onChange(null); return; }
+                const next = e.target.valueAsNumber;
+                const min = key === "submissionWindowDays" ? 1 : 0;
+                if (!Number.isFinite(next) || next < min || (entry.control === "integer" && !Number.isInteger(next)) || (entry.control === "percent" && next > 100)) return;
+                onChange(next);
+              }}
             />
             {entry.unit && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-ink-faint">{entry.unit}</span>}
           </div>
