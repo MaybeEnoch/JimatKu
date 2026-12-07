@@ -30,7 +30,7 @@ const BANDS: [number, number][] = [
 const previewRate = (sen: number) => BANDS.find(([upTo]) => sen <= upTo)?.[1] ?? 30;
 
 export default function ProfilePage() {
-  const { profile, setProfile } = useAppState();
+  const { profile, setProfile, refreshProfiles } = useAppState();
   const toast = useToast();
   const { confirm, dialog } = useConfirm();
   const [user, setUser] = useState<UserProfile | null>(profile?.user ?? null);
@@ -46,6 +46,7 @@ export default function ProfilePage() {
       const { marginalTaxRatePercent: _ignored, ...body } = user;
       void _ignored;
       setProfile(await api.updateProfile({ ...body, employerName: body.employerName ?? undefined, employmentStartDate: body.employmentStartDate ?? undefined }));
+      void refreshProfiles(); // the sidebar shows the name and employer
       toast.success("Profile saved");
     } catch (e) {
       toast.error((e as Error).message);

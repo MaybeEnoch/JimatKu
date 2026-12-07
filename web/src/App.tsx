@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "./api/client";
 import { BankIcon, ChartIcon, HomeIcon, MoonIcon, PercentIcon, RefreshIcon, SettingsIcon, SunIcon } from "./components/Icons";
@@ -263,13 +263,14 @@ function Header() {
           </div>
         </a>
         <div className="ml-auto flex items-center gap-1.5">
+          {/* From md up the sidebar shows who is signed in. */}
           {gate === "ready" && activeProfile && (
             <button
               type="button"
               onClick={openPicker}
               title={t("profiles.switch")}
               aria-label={t("profiles.switch")}
-              className="flex max-w-[9.5rem] items-center gap-1.5 rounded-xl border border-stone-200 bg-white p-1 sm:pr-2.5 text-xs font-bold text-ink-soft transition-colors hover:bg-brand-50 hover:text-brand-700"
+              className="flex max-w-[9.5rem] items-center gap-1.5 rounded-xl border border-stone-200 bg-white p-1 sm:pr-2.5 text-xs font-bold text-ink-soft transition-colors hover:bg-brand-50 hover:text-brand-700 md:hidden"
             >
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[11px] font-extrabold text-brand-700">
                 {activeProfile.name.trim().charAt(0).toUpperCase() || "?"}
@@ -317,10 +318,23 @@ function Header() {
 function LanguageSwitcher({ current, onChange }: { current: Language; onChange: (lang: Language) => void }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  // Listen on the document: the header's backdrop blur would trap a full-screen click catcher inside the header.
+  useEffect(() => {
+    if (!open) return;
+    const onPress = (e: PointerEvent) => !wrap.current?.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", onPress, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPress, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
   // EN / BM labels per the request; 中文 has no short code.
   const SHORT: Record<Language, string> = { en: "ENG", ms: "BM", zh: "中文" };
   return (
-    <div className="relative">
+    <div ref={wrap} className="relative">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -335,28 +349,25 @@ function LanguageSwitcher({ current, onChange }: { current: Language; onChange: 
         </svg>
       </button>
       {open && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div role="listbox" className="absolute right-0 z-50 mt-1.5 w-36 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-pop">
-            {LANGUAGES.map((lang) => (
-              <button
-                key={lang}
-                role="option"
-                aria-selected={lang === current}
-                onClick={() => {
-                  setOpen(false);
-                  onChange(lang);
-                }}
-                className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-sm font-semibold transition-colors ${
-                  lang === current ? "bg-brand-50 text-brand-700" : "text-ink hover:bg-stone-50"
-                }`}
-              >
-                {t(`lang.${lang}`)}
-                {lang === current && <span className="text-brand-600">✓</span>}
-              </button>
-            ))}
-          </div>
-        </>
+        <div role="listbox" className="absolute right-0 z-50 mt-1.5 w-36 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-pop">
+          {LANGUAGES.map((lang) => (
+            <button
+              key={lang}
+              role="option"
+              aria-selected={lang === current}
+              onClick={() => {
+                setOpen(false);
+                onChange(lang);
+              }}
+              className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-sm font-semibold transition-colors ${
+                lang === current ? "bg-brand-50 text-brand-700" : "text-ink hover:bg-stone-50"
+              }`}
+            >
+              {t(`lang.${lang}`)}
+              {lang === current && <span className="text-brand-600">✓</span>}
+            </button>
+          ))}
+        </div>
       )}
     </div>
   );
@@ -364,17 +375,33 @@ function LanguageSwitcher({ current, onChange }: { current: Language; onChange: 
 
 function SideNav({ active, showLinks }: { active: Tab; showLinks: boolean }) {
   const { t } = useTranslation();
+  const { activeProfile, openPicker } = useAppState();
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 flex-col border-r border-stone-200/80 bg-white md:flex lg:w-64">
-      <a href="#/" className="flex items-center gap-2.5 px-5 py-4">
+      <a href="#/" className="flex items-center gap-2.5 px-5 pb-5 pt-6">
         <Logo />
         <div>
           <h1 className="text-xl font-extrabold tracking-tight text-ink">JimatKu</h1>
           <p className="-mt-0.5 hidden whitespace-nowrap text-xs font-medium text-ink-soft lg:block">{t("header.tagline")}</p>
         </div>
       </a>
+      {showLinks && activeProfile && (
+        <button
+          type="button"
+          onClick={openPicker}
+          title={t("profiles.switch")}
+          aria-label={`${activeProfile.name}. ${t("profiles.switch")}`}
+          className="mx-3 mb-6 flex items-center gap-3 rounded-xl border border-ink-faint/70 px-3 py-3 text-left transition-colors hover:border-brand-600 hover:bg-brand-50 dark:border-ink-soft dark:hover:border-brand-600"
+        >
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-extrabold text-brand-700">{activeProfile.name.trim().charAt(0).toUpperCase() || "?"}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-bold text-ink">{activeProfile.name}</span>
+            <span className="block truncate text-xs text-ink-soft">{activeProfile.isDemo ? t("profiles.demoBadge") : (activeProfile.employerName ?? t("profiles.noEmployer"))}</span>
+          </span>
+        </button>
+      )}
       {showLinks && (
-        <nav aria-label="Main" className="flex flex-col gap-1 px-3 pt-2">
+        <nav aria-label="Main" className="flex flex-col gap-3 px-3">
           {NAV.map(({ tab, href, labelKey, Icon }) => {
             const on = active === tab;
             return (
@@ -382,7 +409,7 @@ function SideNav({ active, showLinks }: { active: Tab; showLinks: boolean }) {
                 key={tab}
                 href={`#${href}`}
                 aria-current={on ? "page" : undefined}
-                className={`relative flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
+                className={`relative flex min-h-12 items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition-colors ${
                   on ? "text-white" : "text-ink-soft hover:bg-brand-50 hover:text-brand-700"
                 }`}
               >
