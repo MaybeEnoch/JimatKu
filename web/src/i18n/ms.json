@@ -243,7 +243,7 @@
   },
   "audit": {
     "title": "Semakan pra-fail",
-    "greenTick": "Sedia untuk fail",
+    "greenTick": "Tiada isu dikesan",
     "attention": "Perlu perhatian",
     "passed": "Semua semakan lulus. Tiada isu tinggi terbuka.",
     "fixIt": "Baiki",

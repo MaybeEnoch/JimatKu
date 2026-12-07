@@ -112,8 +112,8 @@ describe("GET /api/audit/prefiling", () => {
     const r5 = res.body.openFindings.find((f: { rule: string }) => f.rule === "R5");
     expect(r5).toBeTruthy();
     expect(r5.severity).toBe("low");
-    // low severity alone keeps the green tick
-    expect(res.body.greenTick).toBe(true);
+    // All unresolved findings require attention
+    expect(res.body.greenTick).toBe(false);
   });
 
   it("R6: cosmetic dental line item is not eligible", async () => {
@@ -138,13 +138,13 @@ describe("GET /api/audit/prefiling", () => {
     expect(after.body.openFindings).toEqual([]);
     expect(after.body.pendingFindings).toEqual([]);
     expect(after.body.dismissedCount).toBe(1);
-    expect(after.body.greenTick).toBe(true);
+    expect(after.body.greenTick).toBe(false);
     await request(app).post(`/api/audit/prefiling/${encodeURIComponent(finding.findingId)}/restore`).expect(200);
     const restored = await request(app).get("/api/audit/prefiling?ya=2026").expect(200);
     expect(restored.body.greenTick).toBe(false);
   });
 
-  it("'I have the paper receipt' counts as pending, not high — green tick stays", async () => {
+  it("deferred evidence stays pending and does not imply readiness", async () => {
     const id = addReceipt({ fileId: null });
     addRelief(id);
     const first = await request(app).get("/api/audit/prefiling?ya=2026").expect(200);
@@ -155,7 +155,7 @@ describe("GET /api/audit/prefiling", () => {
     expect(after.body.openFindings).toEqual([]); // no longer blocking
     expect(after.body.pendingFindings).toHaveLength(1);
     expect(after.body.pendingCount).toBe(1);
-    expect(after.body.greenTick).toBe(true); // pending never blocks
+    expect(after.body.greenTick).toBe(false); // pending still requires attention
     // restore clears the later state too
     await request(app).post(`/api/audit/prefiling/${encodeURIComponent(finding.findingId)}/restore`).expect(200);
     const restored = await request(app).get("/api/audit/prefiling?ya=2026").expect(200);
@@ -220,6 +220,18 @@ describe("claim packs (报账)", () => {
     await request(app).patch(`/api/claim-packs/${created.body.pack.id}`).send({ status: "submitted" }).expect(200);
     await request(app).delete(`/api/claim-packs/${created.body.pack.id}`).expect(400);
   });
+});
+
+it("reopens dismissed findings when relief changes and blocks step completion", async () => {
+  const id = addReceipt({ fileId: null });
+  const relief = addRelief(id, "MED_DENTAL", 1000);
+  const first = await request(app).get("/api/audit/prefiling?ya=2026");
+  const finding = first.body.openFindings.find((f: { rule: string }) => f.rule === "R1");
+  await request(app).post(`/api/audit/prefiling/${finding.findingId}/dismiss?ya=2026`).expect(200);
+  await request(app).post("/api/progress").send({ step: 6 }).expect(400);
+  db.prepare("UPDATE tax_relief_records SET amount_sen = 2000 WHERE id = ?").run(relief);
+  const after = await request(app).get("/api/audit/prefiling?ya=2026");
+  expect(after.body.openFindings.some((f: { rule: string }) => f.rule === "R1")).toBe(true);
 });
 
 it("packs claim amounts, rejects reversals and links PDF evidence", async () => {

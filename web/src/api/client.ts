@@ -530,9 +530,9 @@ export const api = {
 
   // v3 audit + claim packs
   prefiling: (ya?: number) => get<PrefilingResponse>(`/api/audit/prefiling${ya ? `?ya=${ya}` : ""}`),
-  dismissFinding: (findingId: string) => post<{ status: "ok" }>(`/api/audit/prefiling/${encodeURIComponent(findingId)}/dismiss`),
-  laterFinding: (findingId: string) => post<{ status: "ok" }>(`/api/audit/prefiling/${encodeURIComponent(findingId)}/later`),
-  restoreFinding: (findingId: string) => post<{ status: "ok" }>(`/api/audit/prefiling/${encodeURIComponent(findingId)}/restore`),
+  dismissFinding: (findingId: string, ya = 2026) => post<{ status: "ok" }>(`/api/audit/prefiling/${encodeURIComponent(findingId)}/dismiss?ya=${ya}`),
+  laterFinding: (findingId: string, ya = 2026) => post<{ status: "ok" }>(`/api/audit/prefiling/${encodeURIComponent(findingId)}/later?ya=${ya}`),
+  restoreFinding: (findingId: string, ya = 2026) => post<{ status: "ok" }>(`/api/audit/prefiling/${encodeURIComponent(findingId)}/restore?ya=${ya}`),
   claimPacks: () => get<{ packs: ClaimPack[] }>("/api/claim-packs"),
   createClaimPack: (body: { title: string; receiptIds: number[]; note?: string }) => post<{ pack: ClaimPack }>("/api/claim-packs", body),
   updateClaimPack: (id: number, status: "draft" | "submitted" | "paid") => patch<{ pack: ClaimPack }>(`/api/claim-packs/${id}`, { status }),

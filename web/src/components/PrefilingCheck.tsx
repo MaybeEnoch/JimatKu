@@ -36,7 +36,7 @@ export default function PrefilingCheck({ refreshKey }: { refreshKey: number }) {
 
   const dismiss = async (f: PrefilingFinding) => {
     try {
-      await api.dismissFinding(f.findingId);
+      await api.dismissFinding(f.findingId, data?.ya);
       load();
     } catch (e) {
       setError((e as Error).message);
@@ -45,7 +45,7 @@ export default function PrefilingCheck({ refreshKey }: { refreshKey: number }) {
 
   const later = async (f: PrefilingFinding) => {
     try {
-      await api.laterFinding(f.findingId);
+      await api.laterFinding(f.findingId, data?.ya);
       load();
     } catch (e) {
       setError((e as Error).message);

@@ -243,7 +243,7 @@
   },
   "audit": {
     "title": "报税前检查",
-    "greenTick": "可以报税了",
+    "greenTick": "未发现问题",
     "attention": "需要处理",
     "passed": "全部通过，没有未解决的高级别问题。",
     "fixIt": "去处理",

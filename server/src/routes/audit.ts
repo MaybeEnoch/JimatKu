@@ -3,13 +3,14 @@
  * Findings can be dismissed (marked as resolved by the user); dismissed ones come
  * back when their underlying data changes. Code decides, no AI.
  */
+import { createHash } from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/index.js";
 import { DEFAULT_USER_ID } from "../db/seed.js";
 import { getTaxFacts } from "../config/taxFacts.js";
 import { getReliefTable } from "../config/reliefs.js";
-import { runPrefilingChecks, ruleSeverity, type PrefilingInput } from "../engine/prefiling.js";
+import { runPrefilingChecks, type PrefilingInput } from "../engine/prefiling.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
 import { badRequest } from "../lib/errors.js";
 
@@ -52,7 +53,7 @@ interface ClaimRow {
   status: string;
 }
 
-function gatherInput(ya: number): PrefilingInput | null {
+export function gatherInput(ya: number): PrefilingInput | null {
   const facts = getTaxFacts();
   if (!facts) return null;
   const table = getReliefTable(ya);
@@ -150,20 +151,20 @@ auditRouter.get(
     // Two user states per finding: dismissed (resolved/ignored) and later
     // ("I have the paper receipt, I'll upload it later" — pending, not high).
     const stateRows = db
-      .prepare(`SELECT finding_id, dismissed, later FROM audit_findings WHERE user_id = ? AND ya = ?`)
-      .all(DEFAULT_USER_ID, year) as { finding_id: string; dismissed: number; later: number }[];
-    const dismissed = new Set(stateRows.filter((r) => r.dismissed === 1).map((r) => r.finding_id));
-    const later = new Set(stateRows.filter((r) => r.later === 1 && r.dismissed === 0).map((r) => r.finding_id));
+      .prepare(`SELECT finding_id, dismissed, later, updated_at FROM audit_findings WHERE user_id = ? AND ya = ?`)
+      .all(DEFAULT_USER_ID, year) as { finding_id: string; dismissed: number; later: number; updated_at: string | null }[];
+    const currentStates = stateRows.filter(r => findings.some(f => f.findingId === r.finding_id && fingerprint(input, f.findingId) === r.updated_at));
+    const dismissed = new Set(currentStates.filter((r) => r.dismissed === 1).map((r) => r.finding_id));
+    const later = new Set(currentStates.filter((r) => r.later === 1 && r.dismissed === 0).map((r) => r.finding_id));
 
     const dismissedFindings = findings.filter((f) => dismissed.has(f.findingId));
     const pendingFindings = findings.filter((f) => later.has(f.findingId) && !dismissed.has(f.findingId));
     const open = findings.filter((f) => !dismissed.has(f.findingId) && !later.has(f.findingId));
-    const highOpen = open.some((f) => f.severity === "high");
-    // "later" R1s stay visible as pending but never block the green tick.
+    // A dismissed/deferred finding is still a finding, not proof of readiness.
     res.json({
       ya: year,
-      checksPassed: open.length === 0 && pendingFindings.length === 0,
-      greenTick: !highOpen,
+      checksPassed: findings.length === 0,
+      greenTick: findings.length === 0,
       openFindings: open,
       pendingFindings,
       pendingCount: pendingFindings.length,
@@ -172,41 +173,25 @@ auditRouter.get(
   })
 );
 
-// POST /api/audit/prefiling/:findingId/dismiss — user marked it resolved/ignored.
-auditRouter.post(
-  "/prefiling/:findingId/dismiss",
-  asyncHandler(async (req, res) => {
+// Store the evidence fingerprint, so changes reopen a dismissed/deferred warning.
+function fingerprint(input: PrefilingInput, findingId: string): string {
+  const target = Number(findingId.split(":")[1]);
+  return createHash("sha256").update(JSON.stringify({
+    findings: runPrefilingChecks(input).filter(f => f.findingId === findingId),
+    receipt: input.receipts.find(r => r.id === target),
+    claims: input.claims.filter(c => c.receiptId === target),
+    reliefs: input.reliefRecords.filter(r => r.receiptId === target),
+  })).digest("hex");
+}
+for (const action of ["dismiss", "later", "restore"] as const) {
+  auditRouter.post(`/prefiling/:findingId/${action}`, asyncHandler(async (req, res) => {
     const findingId = z.string().min(1).max(120).parse(req.params.findingId);
-    db.prepare(
-      `INSERT INTO audit_findings (user_id, ya, finding_id, dismissed, later) VALUES (?, ?, ?, 1, 0)
-       ON CONFLICT(user_id, ya, finding_id) DO UPDATE SET dismissed = 1, later = 0`
-    ).run(DEFAULT_USER_ID, getTaxFacts()?.taxYear ?? 2026, findingId);
+    const { ya } = z.object({ ya: z.coerce.number().int().min(2000).max(2100).default(getTaxFacts()?.taxYear ?? 2026) }).parse(req.query);
+    const input = gatherInput(ya);
+    if (!input || !runPrefilingChecks(input).some(f => f.findingId === findingId)) throw badRequest("finding_not_found", "this finding no longer exists");
+    db.prepare(`INSERT INTO audit_findings (user_id, ya, finding_id, dismissed, later, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(user_id, ya, finding_id) DO UPDATE SET dismissed = excluded.dismissed, later = excluded.later, updated_at = excluded.updated_at`)
+      .run(DEFAULT_USER_ID, ya, findingId, action === "dismiss" ? 1 : 0, action === "later" ? 1 : 0, fingerprint(input, findingId));
     res.json({ status: "ok" });
-  })
-);
-
-// POST /api/audit/prefiling/:findingId/later — "I have the paper receipt, I'll upload it later."
-auditRouter.post(
-  "/prefiling/:findingId/later",
-  asyncHandler(async (req, res) => {
-    const findingId = z.string().min(1).max(120).parse(req.params.findingId);
-    db.prepare(
-      `INSERT INTO audit_findings (user_id, ya, finding_id, dismissed, later) VALUES (?, ?, ?, 0, 1)
-       ON CONFLICT(user_id, ya, finding_id) DO UPDATE SET later = 1, dismissed = 0`
-    ).run(DEFAULT_USER_ID, getTaxFacts()?.taxYear ?? 2026, findingId);
-    res.json({ status: "ok" });
-  })
-);
-
-// POST /api/audit/prefiling/:findingId/restore
-auditRouter.post(
-  "/prefiling/:findingId/restore",
-  asyncHandler(async (req, res) => {
-    const findingId = z.string().min(1).max(120).parse(req.params.findingId);
-    db.prepare(
-      `INSERT INTO audit_findings (user_id, ya, finding_id, dismissed, later) VALUES (?, ?, ?, 0, 0)
-       ON CONFLICT(user_id, ya, finding_id) DO UPDATE SET dismissed = 0, later = 0`
-    ).run(DEFAULT_USER_ID, getTaxFacts()?.taxYear ?? 2026, findingId);
-    res.json({ status: "ok" });
-  })
-);
+  }));
+}
