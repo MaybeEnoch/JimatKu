@@ -13,8 +13,8 @@ import { Button, ErrorBanner, Modal, Notice, PageHeader, ProgressBar, SidePanel,
 import VersionHistory from "../components/VersionHistory";
 import { useAppState, useLoad } from "../lib/appState";
 import { formatDate, formatRM } from "../lib/format";
-import { resolvePath, pathId, setAt } from "../lib/paths";
-import { policyFieldLabel, policyFeedbackMessage } from "../lib/policyFeedback";
+import { resolvePath, setAt } from "../lib/paths";
+import { policyFieldLabel, policyFeedbackMessage, refreshPolicyReview, revealPolicyField, stabilizePolicyReview } from "../lib/policyFeedback";
 import DateInput from "../components/DateInput";
 
 const ACCEPT = ["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif"];
@@ -90,7 +90,7 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
     const t = setInterval(async () => {
       try {
         const j = await papi.job(job.id);
-        setJob(j);
+        setJob(j.result ? { ...j, result: stabilizePolicyReview(j.result) } : j);
         if (j.status === "succeeded" && j.result) {
           setDraft({ versionId: j.result.draftVersionId, config: j.result.config });
           toast.success(j.usedFallback ? "Read with saved demo results" : "ILMU AI read your documents");
@@ -221,11 +221,11 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
   const showErrors = (e: unknown) => {
     if (e instanceof ApiError && Array.isArray(e.details) && draft) {
       const map = new Map<string, string>();
-      for (const d of e.details as { path: string; message: string }[]) map.set(resolvePath(draft.config, d.path).join("."), policyFeedbackMessage(d.message));
+      for (const d of e.details as { path: string; message: string }[]) map.set((resolvePath(draft.config, d.path) ?? [d.path]).join("."), policyFeedbackMessage(d.message));
       setErrors(map);
       toast.error(e.message);
       const first = [...map.keys()][0];
-      setTimeout(() => document.getElementById(`field-${first}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+      if (first) setTimeout(() => revealPolicyField(document, draft.config, first), 50);
       return;
     }
     toast.error((e as Error).message);
@@ -239,6 +239,9 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
       setDraft({ versionId: saved.id, config: saved.config, scratch: draft.scratch });
       setDraftDiff(saved.diffVsActive);
       setErrors(new Map());
+      setJob(current => current?.result?.draftVersionId === saved.id
+        ? { ...current, result: refreshPolicyReview(current.result, saved.config, saved.diffVsActive) }
+        : current);
       return true;
     } catch (e) {
       showErrors(e);
@@ -288,14 +291,13 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
   const step = stepIndex(job);
   const fillIn = (path: string) => {
     if (!draft) return;
-    const id = pathId(resolvePath(draft.config, path));
-    const el = document.getElementById(id) ?? Array.from(document.querySelectorAll<HTMLElement>("[id^='field-']")).find(e => e.id.startsWith(`${id}.`));
-    el?.scrollIntoView({ behavior: "smooth", block: "center" });
-    (el as HTMLElement | null)?.focus?.();
+    if (!revealPolicyField(document, draft.config, path)) toast.info("Open the settings editor to add this missing information.");
   };
   const pickConflict = (path: string, value: unknown) => {
     if (!draft) return;
-    setDraft({ ...draft, config: setAt(draft.config, resolvePath(draft.config, path), value) });
+    const resolved = resolvePath(draft.config, path);
+    if (!resolved) { toast.info("This item was removed from the draft."); return; }
+    setDraft({ ...draft, config: setAt(draft.config, resolved, value) });
     toast.info("Updated the draft");
   };
 
@@ -475,7 +477,9 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
             {result.conflicts.map((c) => {
               const current = (() => {
                 let n: unknown = draft.config;
-                for (const p of resolvePath(draft.config, c.path)) n = (n as Record<string, unknown> | undefined)?.[p as string];
+                const path = resolvePath(draft.config, c.path);
+                if (!path) return undefined;
+                for (const p of path) n = (n as Record<string, unknown> | undefined)?.[p as string];
                 return n;
               })();
               return (

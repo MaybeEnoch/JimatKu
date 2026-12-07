@@ -5,14 +5,14 @@
  */
 type Obj = Record<string, unknown>;
 
-export function resolvePath(config: unknown, path: string): (string | number)[] {
-  const parts = path.split(".");
+export function resolvePath(config: unknown, path: string): (string | number)[] | null {
+  const parts = path.replace(/\[(\d+)\]/g, ".$1").split(".");
   const out: (string | number)[] = [];
   let node: unknown = config;
   for (const part of parts) {
     if (Array.isArray(node)) {
-      let idx = /^\d+$/.test(part) ? Number(part) : node.findIndex((x) => (x as Obj | null)?.id === part);
-      if (idx < 0) idx = 0;
+      const idx = /^\d+$/.test(part) ? Number(part) : node.findIndex((x) => (x as Obj | null)?.id === part);
+      if (idx < 0 || idx >= node.length) return null;
       out.push(idx);
       node = node[idx];
     } else {

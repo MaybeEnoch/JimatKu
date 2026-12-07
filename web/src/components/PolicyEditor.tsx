@@ -64,7 +64,16 @@ function blankItem(kind: PolicyKind, list: string): Obj {
 
 export default function PolicyEditor({ kind, catalog, config, onChange, documents, errors, familyMembers }: Props) {
   const cfg = config as unknown as Obj;
-  const set = (path: (string | number)[], value: unknown) => onChange(setAt(cfg, path, value) as unknown as PolicyConfig);
+  const set = (path: (string | number)[], value: unknown) => {
+    let next = setAt(cfg, path, value);
+    if (path.at(-2) === "copay") {
+      const parent = path.slice(0, -1);
+      const copay = getAt(next, parent) as Obj;
+      // Removing both percentages removes the optional rule, rather than leaving an invalid object.
+      if (copay.panelPercent == null && copay.nonPanelPercent == null) next = setAt(next, parent, null);
+    }
+    onChange(next as unknown as PolicyConfig);
+  };
 
   // Entries grouped: plain fields per group, and repeatable lists (by list path).
   const groups = useMemo(
@@ -90,7 +99,7 @@ export default function PolicyEditor({ kind, catalog, config, onChange, document
   return (
     <div className="space-y-3">
       {groups.map((g) => (
-        <Group key={g.id} title={g.label} count={g.repeatable ? ((getAt(cfg, g.repeatable.split(".")) as unknown[]) ?? []).length : undefined} defaultOpen={g.repeatable === "benefits"}>
+        <Group key={g.id} paths={[...g.plain.map(e => e.path), ...(g.repeatable ? [g.repeatable] : [])]} title={g.label} count={g.repeatable ? ((getAt(cfg, g.repeatable.split(".")) as unknown[]) ?? []).length : undefined} defaultOpen={g.repeatable === "benefits"}>
           {g.plain.length > 0 && (
             <div className="grid gap-3 sm:grid-cols-2">
               {g.plain.map((e) => {
@@ -119,24 +128,17 @@ export default function PolicyEditor({ kind, catalog, config, onChange, document
   );
 }
 
-function Group({ title, count, defaultOpen, children }: { title: string; count?: number; defaultOpen?: boolean; children: React.ReactNode }) {
-  const [open, setOpen] = useState(!!defaultOpen);
+function Group({ title, paths, count, defaultOpen, children }: { title: string; paths: string[]; count?: number; defaultOpen?: boolean; children: React.ReactNode }) {
   return (
-    <section className="card">
-      <button type="button" className="flex w-full items-center justify-between px-4 py-3 text-left" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+    <details className="card group" open={defaultOpen} data-policy-paths={JSON.stringify(paths)}>
+      <summary className="flex w-full cursor-pointer list-none items-center justify-between px-4 py-3 text-left [&::-webkit-details-marker]:hidden">
         <span className="font-bold">
           {title} {count != null && <span className="text-sm font-normal text-ink-faint">({count})</span>}
         </span>
-        <ChevronDownIcon className={`h-5 w-5 transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-            <div className="border-t border-stone-100 p-4">{children}</div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </section>
+        <ChevronDownIcon className="h-5 w-5 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="border-t border-stone-100 p-4">{children}</div>
+    </details>
   );
 }
 
@@ -169,6 +171,23 @@ function RepeatableList({
   const header = entries.filter((e) => /\[\]\.(name|text|employmentType|kind)$/.test(e.path));
   const rest = entries.filter((e) => !header.includes(e) && !/\[\]\.(enabled|confidence)$/.test(e.path));
   const hasEnabled = entries.some((e) => e.path.endsWith("[].enabled"));
+  const remove = (index: number) => {
+    const id = list[index].id;
+    let next = setAt(cfg, base, list.filter((_, i) => i !== index));
+    if (kind === "company" && listPath === "benefits") {
+      const rules = (getAt(cfg, ["eligibility", "rules"]) as Obj[] | undefined) ?? [];
+      next = setAt(next, ["eligibility", "rules"], rules.map(rule => ({
+        ...rule,
+        eligibleBenefitIds: Array.isArray(rule.eligibleBenefitIds) ? rule.eligibleBenefitIds.filter(value => value !== id) : rule.eligibleBenefitIds,
+      })));
+      const parents = (getAt(cfg, ["dependants", "parentsCoveredOnlyBy"]) as string[] | undefined) ?? [];
+      next = setAt(next, ["dependants", "parentsCoveredOnlyBy"], parents.filter(value => value !== id));
+    }
+    if (kind === "insurance" && listPath === "limitGroups") {
+      next = setAt(next, ["benefits"], ((cfg.benefits as Obj[]) ?? []).map(benefit => benefit.limitGroupId === id ? { ...benefit, limitGroupId: null } : benefit));
+    }
+    set([], next);
+  };
 
   return (
     <div className="space-y-3">
@@ -180,7 +199,7 @@ function RepeatableList({
             return (
               <motion.div key={String(item.id ?? i)} layout initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className={`rounded-2xl border p-4 ${anyError ? "border-rose-300" : "border-stone-200"} ${item.enabled === false ? "bg-stone-50" : "bg-white"}`}>
                 <div className="mb-3 flex flex-wrap items-center gap-2">
-                  {hasEnabled && <Toggle checked={item.enabled !== false} onChange={(v) => set([...itemPath, "enabled"], v)} label="Enabled" />}
+                  {hasEnabled && <div data-policy-field={[...itemPath, "enabled"].join(".")} tabIndex={-1}><Toggle checked={item.enabled !== false} onChange={(v) => set([...itemPath, "enabled"], v)} label="Enabled" /></div>}
                   <div className="min-w-0 flex-1">
                     {header.map((e) => {
                       const p = [...itemPath, ...e.path.slice(listPath.length + 3).split(".")];
@@ -204,7 +223,7 @@ function RepeatableList({
                     >
                       <CopyIcon className="h-4 w-4" />
                     </button>
-                    <button type="button" className="rounded-lg p-1.5 text-ink-faint hover:bg-rose-50 hover:text-rose-600" title="Delete" onClick={() => setList(list.filter((_, j) => j !== i))} aria-label="Delete">
+                    <button type="button" className="rounded-lg p-1.5 text-ink-faint hover:bg-rose-50 hover:text-rose-600" title="Delete" onClick={() => remove(i)} aria-label={`Delete ${String(item.name ?? item.text ?? "item")}`}>
                       <TrashIcon />
                     </button>
                   </div>
@@ -403,7 +422,8 @@ function FieldControl({
             className={cls}
             placeholder="One per line"
             value={Array.isArray(value) ? (value as unknown[]).map((v) => (typeof v === "string" ? v : JSON.stringify(v))).join("\n") : ""}
-            onChange={(e) => onChange(e.target.value.split("\n").map((s) => s.trim()).filter(Boolean))}
+            onChange={(e) => onChange(e.target.value.split("\n"))}
+            onBlur={(e) => onChange(e.target.value.split("\n").map((s) => s.trim()).filter(Boolean))}
           />
         );
         break;
@@ -414,7 +434,7 @@ function FieldControl({
 
   if (compact) {
     return (
-      <div>
+      <div data-policy-field={path.join(".")} tabIndex={-1}>
         {control}
         {error && <p className="mt-1 text-xs text-rose-600">{error}</p>}
       </div>
@@ -422,7 +442,7 @@ function FieldControl({
   }
   const wide = WIDE.has(entry.control) || key === "source" || key === "frequency" || key === "relationshipEffectiveFrom" || key === "notes" || key === "text";
   return (
-    <div className={wide ? "sm:col-span-2" : ""}>
+    <div className={wide ? "sm:col-span-2" : ""} data-policy-field={path.join(".")} tabIndex={-1}>
       <label htmlFor={id} className="label-base" title={entry.help}>
         {entry.label}
       </label>

@@ -6,7 +6,7 @@
  */
 import { z } from "zod";
 import { EXPENSE_TYPES } from "../config/policyTypes.js";
-import { validatePolicy } from "../config/policySchemas.js";
+import { isOptionalPolicyField, validatePolicy } from "../config/policySchemas.js";
 import { labelForPath } from "../config/policyCatalog.js";
 import { formatRM, rmToSen } from "../lib/money.js";
 import type { PolicyConfig, PolicyKind } from "../services/policyStore.js";
@@ -163,7 +163,7 @@ export function normalizePolicy(kind: PolicyKind, raw: unknown, docs: UploadedDo
   fixCitations(cfg, resolveDoc);
 
   const conflicts = normalizeConflicts(rawConflicts, resolveDoc);
-  const missing = normalizeMissing(rawMissing);
+  const missing = normalizeMissing(rawMissing).filter((field) => !isOptionalPolicyField(kind, field.path));
   if (kind === "company" && isObj(cfg.claimRules) && cfg.claimRules.yearEndCutoff == null) {
     if (!missing.some((m) => m.path === "claimRules.yearEndCutoff")) {
       missing.push({ path: "claimRules.yearEndCutoff", message: "No year-end cut-off date found in your documents." });
