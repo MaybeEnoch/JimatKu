@@ -1,5 +1,16 @@
 import { expect, it, vi } from "vitest";
 import { revealPolicyField } from "./policyFeedback";
+import { resolvePath } from "./paths";
+
+it("does not redirect a removed item or an out-of-range index to another item", () => {
+  const config = { benefits: [{ id: "remaining" }] };
+  expect(resolvePath(config, "benefits.deleted.annualLimitSen")).toBeNull();
+  expect(resolvePath(config, "benefits.1.annualLimitSen")).toBeNull();
+  const root = { querySelectorAll: vi.fn() } as unknown as ParentNode;
+  expect(revealPolicyField(root, config, "benefits.deleted.annualLimitSen")).toBe(false);
+  expect(root.querySelectorAll).not.toHaveBeenCalled();
+  expect(resolvePath(config, "benefits.remaining.annualLimitSen")).toEqual(["benefits", 0, "annualLimitSen"]);
+});
 
 it("opens a collapsed section before focusing and scrolling to its input", () => {
   const section = { open: false, parentElement: null };

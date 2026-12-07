@@ -221,7 +221,7 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
   const showErrors = (e: unknown) => {
     if (e instanceof ApiError && Array.isArray(e.details) && draft) {
       const map = new Map<string, string>();
-      for (const d of e.details as { path: string; message: string }[]) map.set(resolvePath(draft.config, d.path).join("."), policyFeedbackMessage(d.message));
+      for (const d of e.details as { path: string; message: string }[]) map.set((resolvePath(draft.config, d.path) ?? [d.path]).join("."), policyFeedbackMessage(d.message));
       setErrors(map);
       toast.error(e.message);
       const first = [...map.keys()][0];
@@ -292,7 +292,9 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
   };
   const pickConflict = (path: string, value: unknown) => {
     if (!draft) return;
-    setDraft({ ...draft, config: setAt(draft.config, resolvePath(draft.config, path), value) });
+    const resolved = resolvePath(draft.config, path);
+    if (!resolved) { toast.info("This item was removed from the draft."); return; }
+    setDraft({ ...draft, config: setAt(draft.config, resolved, value) });
     toast.info("Updated the draft");
   };
 
@@ -472,7 +474,9 @@ export default function PolicyPage({ kind }: { kind: PolicyKind }) {
             {result.conflicts.map((c) => {
               const current = (() => {
                 let n: unknown = draft.config;
-                for (const p of resolvePath(draft.config, c.path)) n = (n as Record<string, unknown> | undefined)?.[p as string];
+                const path = resolvePath(draft.config, c.path);
+                if (!path) return undefined;
+                for (const p of path) n = (n as Record<string, unknown> | undefined)?.[p as string];
                 return n;
               })();
               return (
