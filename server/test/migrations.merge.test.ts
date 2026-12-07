@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { runMigrations } from "../src/db/migrations.js";
 import { seedIfEmptyDb } from "../src/db/seed.js";
 
-it.each(["fresh", "main", "LYF"])("keeps both branches' changes when upgrading a %s database", (branch) => {
+it.each(["fresh", "main", "LYF", "rounding-first", "repair-as-11"])("keeps both branches' changes when upgrading a %s database", (branch) => {
   const db = new Database(":memory:");
   try {
     runMigrations(db);
@@ -16,6 +16,12 @@ it.each(["fresh", "main", "LYF"])("keeps both branches' changes when upgrading a
       const config = JSON.parse(row.config_json);
       config.benefits.find((b: { id: string }) => b.id === "outpatient_cancer").requires = { seriousDisease: true };
       db.prepare("UPDATE policy_versions SET config_json = ? WHERE id = ?").run(JSON.stringify(config), row.id);
+    } else if (branch === "rounding-first") {
+      // A database that ran the rounding migration as version 9, then 10: no 'later' column.
+      db.exec("ALTER TABLE audit_findings DROP COLUMN later; DELETE FROM schema_version WHERE version > 10;");
+    } else if (branch === "repair-as-11") {
+      // A database that ran the 'later' repair as version 11: no profiles column.
+      db.exec("ALTER TABLE users DROP COLUMN is_demo; DELETE FROM schema_version WHERE version > 11;");
     } else if (branch === "LYF") {
       db.exec(`
         DROP TABLE claim_pack_items; DROP TABLE claim_packs; DROP TABLE audit_findings;
@@ -30,10 +36,11 @@ it.each(["fresh", "main", "LYF"])("keeps both branches' changes when upgrading a
     }
     runMigrations(db);
     runMigrations(db);
-    expect(db.prepare("SELECT MAX(version) AS v FROM schema_version").get()).toEqual({ v: 13 });
+    expect(db.prepare("SELECT MAX(version) AS v FROM schema_version").get()).toEqual({ v: 14 });
     for (const table of ["ea_records", "lesson_progress", "audit_findings", "claim_packs", "claim_pack_items", "import_batches", "budgets", "goals"]) {
       expect(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)).toBeTruthy();
     }
+    expect(db.prepare("SELECT is_demo FROM users WHERE id = 1").get()).toBeTruthy();
     expect(db.prepare("SELECT language, tax_year FROM users WHERE id = 1").get()).toEqual({ language: "en", tax_year: 2026 });
     expect(db.prepare("SELECT later FROM audit_findings LIMIT 1").get()).toBeUndefined(); // table exists, empty
     expect(db.prepare("SELECT spending_category, total_sen FROM receipts WHERE id = ?").get(receiptId)).toEqual({ spending_category: null, total_sen: 1234 });

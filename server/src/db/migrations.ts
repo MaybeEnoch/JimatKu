@@ -396,6 +396,11 @@ const migration8 = (db: Database.Database): void => {
   }
 };
 
+const addIsDemo = (db: Database.Database): void => {
+  const columns = db.prepare("PRAGMA table_info(users)").all() as { name: string }[];
+  if (!columns.some((c) => c.name === "is_demo")) db.exec("ALTER TABLE users ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0");
+};
+
 const migrations: Migration[] = [
   {
     version: 2,
@@ -444,10 +449,7 @@ const migrations: Migration[] = [
   {
     version: 11,
     name: "profiles: mark the built-in demo profile",
-    up: (db) => {
-      const columns = db.prepare("PRAGMA table_info(users)").all() as { name: string }[];
-      if (!columns.some((c) => c.name === "is_demo")) db.exec("ALTER TABLE users ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0");
-    },
+    up: addIsDemo,
   },
   {
     version: 12,
@@ -585,6 +587,17 @@ const migrations: Migration[] = [
         );
         CREATE INDEX IF NOT EXISTS instalment_plans_user_idx ON instalment_plans(user_id);
       `);
+    },
+  },
+  {
+    // Two branches shipped a migration 9 (rounding, audit 'later') and two shipped an 11
+    // (profiles, this repair). A database that ran the other one recorded the number and
+    // skipped the column. Both steps are idempotent, so every database ends with both columns.
+    version: 14,
+    name: "repair: audit 'later' and profile 'is_demo' columns skipped by clashing migration numbers",
+    up: (db) => {
+      migration9(db);
+      addIsDemo(db);
     },
   },
 ];
