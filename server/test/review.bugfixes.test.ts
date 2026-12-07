@@ -36,3 +36,20 @@ it("does not use another year's EA or silently calculate unsupported years", asy
   expect(statement.body.incomeSen).toBe(0);
 });
 
+it("supports signed debits and rejects credits, with duplicates caught at preview and confirmation", async () => {
+  const body = { fileName: "bank.csv", csv: "Date,Merchant,Amount\n2026-11-01,Cafe,-10\n2026-11-01,Cafe,-10\n2026-11-02,Salary,1000", map: {
+    dateColumn: "Date", descriptionColumn: "Merchant", amountColumn: "Amount", amountSign: "negative_expenses",
+  }};
+  const preview = await request(app).post("/api/import/csv").send(body).expect(200);
+  expect(preview.body.preview[0]).toMatchObject({ amountSen: 1000, valid: true, duplicate: false });
+  expect(preview.body.preview[1].duplicate).toBe(true);
+  expect(preview.body.preview[2].valid).toBe(false);
+  const row = { date: "2026-11-01", description: "Cafe", amountSen: 1000, category: "food" };
+  const imported = await request(app).post("/api/import/csv/confirm").send({ fileName: "bank.csv", rows: [row, row] }).expect(201);
+  expect(imported.body.imported).toBe(1);
+  const repeated = await request(app).post("/api/import/csv/confirm").send({ fileName: "bank.csv", rows: [row] }).expect(201);
+  expect(repeated.body.imported).toBe(0);
+  db.prepare("UPDATE receipts SET extraction_source = 'ai' WHERE merchant_name = 'Cafe'").run();
+  const again = await request(app).post("/api/import/csv").send(body).expect(200);
+  expect(again.body.preview[0].duplicate).toBe(true);
+});

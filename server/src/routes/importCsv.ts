@@ -103,6 +103,7 @@ const mapSchema = z.object({
   dateColumn: z.string().min(1),
   descriptionColumn: z.string().min(1),
   amountColumn: z.string().min(1),
+  amountSign: z.enum(["positive_expenses", "negative_expenses"]).default("positive_expenses"),
 });
 
 // POST /api/import/csv — upload + column map → parsed preview rows (nothing stored yet).
@@ -123,7 +124,7 @@ importRouter.post(
     const existing = db
       .prepare(
         `SELECT receipt_date, total_sen, merchant_name FROM receipts
-          WHERE user_id = ? AND extraction_source = 'manual' AND receipt_date IS NOT NULL`
+          WHERE user_id = ? AND status <> 'failed' AND receipt_date IS NOT NULL`
       )
       .all(DEFAULT_USER_ID) as { receipt_date: string; total_sen: number; merchant_name: string | null }[];
     const existingKeys = new Set(existing.map((e) => `${e.receipt_date}|${e.total_sen}|${(e.merchant_name ?? "").toLowerCase().trim()}`));
@@ -138,6 +139,7 @@ importRouter.post(
         try {
           amountSen = rmToSen(rawAmount.replace(/[()]/g, "").replace(/-/g, ""));
           if (negative) amountSen = -amountSen;
+          if (map.amountSign === "negative_expenses") amountSen = -amountSen;
         } catch {
           amountSen = null;
         }
@@ -159,6 +161,7 @@ importRouter.post(
       }
 
       const duplicate = iso != null && amountSen != null && existingKeys.has(`${iso}|${amountSen}|${desc.toLowerCase().trim()}`);
+      if (iso != null && amountSen != null) existingKeys.add(`${iso}|${amountSen}|${desc.toLowerCase().trim()}`);
       return {
         row: i + 1,
         date: iso && isRealDate(iso) ? iso : null,
@@ -167,7 +170,7 @@ importRouter.post(
         amountSen,
         category: suggestCategory(desc),
         duplicate,
-        valid: iso != null && isRealDate(iso) && amountSen != null && amountSen > 0,
+        valid: iso != null && isRealDate(iso) && desc.length > 0 && amountSen != null && amountSen > 0,
       };
     });
 
@@ -205,11 +208,14 @@ importRouter.post(
       );
       const ids: number[] = [];
       for (const r of body.rows) {
+        if (db.prepare(`SELECT id FROM receipts WHERE user_id = ? AND receipt_date = ? AND total_sen = ?
+          AND lower(trim(merchant_name)) = lower(trim(?)) AND status <> 'failed'`).get(DEFAULT_USER_ID, r.date, r.amountSen, r.description)) continue;
         const info = insert.run(DEFAULT_USER_ID, r.description, r.date, r.amountSen, r.category);
         ids.push(Number(info.lastInsertRowid));
       }
+      db.prepare("UPDATE import_batches SET rows_imported = ? WHERE id = ?").run(ids.length, batchInfo.lastInsertRowid);
       return { batchId: Number(batchInfo.lastInsertRowid), ids };
     })();
-    res.status(201).json({ batchId: inserted.batchId, imported: body.rows.length });
+    res.status(201).json({ batchId: inserted.batchId, imported: inserted.ids.length });
   })
 );

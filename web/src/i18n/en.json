@@ -360,7 +360,10 @@
     "duplicate": "Duplicate",
     "skipped": "Skipped",
     "confirm": "Import {{count}} rows",
-    "done": "Imported {{count}} entries"
+    "done": "Imported {{count}} entries",
+    "amountSign": "Expense amount convention",
+    "positiveExpenses": "Expenses are positive",
+    "negativeExpenses": "Expenses are negative"
   },
   "budgets": {
     "title": "Monthly budgets"

@@ -360,7 +360,10 @@
     "duplicate": "重复",
     "skipped": "跳过",
     "confirm": "导入 {{count}} 行",
-    "done": "已导入 {{count}} 条"
+    "done": "已导入 {{count}} 条",
+    "amountSign": "支出金额格式",
+    "positiveExpenses": "支出为正数",
+    "negativeExpenses": "支出为负数"
   },
   "budgets": {
     "title": "每月预算"

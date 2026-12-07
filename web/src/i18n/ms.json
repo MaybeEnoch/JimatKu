@@ -360,7 +360,10 @@
     "duplicate": "Pendua",
     "skipped": "Dilangkau",
     "confirm": "Import {{count}} baris",
-    "done": "{{count}} entri diimport"
+    "done": "{{count}} entri diimport",
+    "amountSign": "Format amaun perbelanjaan",
+    "positiveExpenses": "Perbelanjaan bernilai positif",
+    "negativeExpenses": "Perbelanjaan bernilai negatif"
   },
   "budgets": {
     "title": "Bajet bulanan"
