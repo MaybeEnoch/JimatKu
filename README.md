@@ -1,5 +1,7 @@
 # JimatKu
 
+**Current proposal:** [PROPOSAL.md](PROPOSAL.md) centres on company benefits, insurance and tax relief, supported by the Smart Ledger and tax-preparation tools.
+
 Malaysian employees leave money on the table because the rules are spread across three places: the company handbook, the medical insurance policy and LHDN's tax relief list. JimatKu reads all three for you. Upload your handbook and insurance policy once, then snap your receipts: JimatKu works out what insurance pays, what your company reimburses, what you pay yourself, how much of that is LHDN tax relief, and the deadline for each claim.
 
 **Live demo:** https://jimatku-production.up.railway.app/ (one shared demo account, so don't upload personal documents).
@@ -70,7 +72,7 @@ data isolation before uploading personal documents.
 | `server/` | `npm run reset` | Restore the demo data and delete uploaded files |
 | `server/` | `npm run smoke` | End-to-end check against the running server; **resets its data**. Prints `SMOKE OK`. Set `JIMATKU_URL` for another address. |
 
-## The 90-second demo
+## Demo
 
 1. **Account → Company handbook.** Click "Use demo handbook (3 files)", then "Read with ILMU AI". Point at the conflict card: the HR memo raised optical to RM400 and wins over the handbook. Activate.
 2. **Account → Insurance policy.** "Use demo policy (2 files)" → read → activate. Routine dental is excluded; the outpatient rider pays up to RM100 per GP visit with a 20% co-payment at non-panel clinics.
